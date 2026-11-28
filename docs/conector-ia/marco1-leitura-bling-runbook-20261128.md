@@ -46,6 +46,10 @@ Verificado em 2026-11-28: **58/58 testes passam** nos módulos de leitura.
 ## 4. Estado atual e o que falta
 
 - ✅ Código de leitura: presente e verde (58/58).
-- 🔴 **Falta (sua autorização):** registrar o app OAuth e **fornecer/gerar a credencial** do Bling da Mobis; autorizar rodar o `bling-sync` de leitura.
+- ✅ Edge functions deployadas no Supabase (bling-conectar v10, bling-callback v11, bling-sync v14, bling-renovar v8, loja-publica v17).
+- ✅ **Bling MCP conectado (28/11/2026):** leitura real validada — 131 produtos ativos, dados de preço/estoque/descrição fluindo. Consulta sob demanda funcional.
+- ✅ Piloto de 20 produtos lidos com sucesso (nomes, códigos, preços, estoque, descrições).
+- 🟡 **Espelho autônomo Supabase:** as edge functions precisam das credenciais OAuth (`BLING_CLIENT_ID`, `BLING_CLIENT_SECRET`, `CREDENCIAIS_CHAVE_CIFRA`) para funcionar sem o MCP — necessário para a vitrine pública operar de forma independente.
+- 🟡 **Observação do catálogo:** vários produtos sem SKU (código vazio), sem imagem, e alguns com estoque negativo — limpeza cadastral recomendada no Bling antes de publicação.
 
-Enquanto a credencial não é fornecida, o Marco 1 fica **pronto tecnicamente, desligado operacionalmente**.
+O Marco 1 está **parcialmente ativo** (leitura via MCP funcional) e **aguardando credencial OAuth** para espelho autônomo.
