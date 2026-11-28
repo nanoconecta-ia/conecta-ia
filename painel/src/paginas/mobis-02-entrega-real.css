@@ -1,0 +1,132 @@
+/* Masthead segue o grafite oficial #1F2327 em todos os modelos (identidade Mobis);
+   o Modelo 02 mantém só o corpo/cards em gelo. */
+.mobis-v2.m4[data-mobis-modelo="tecnico"] .ms-principal {
+  background:linear-gradient(115deg,#fff,#eaf2f6);
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] .ms-principal-grid {
+  display:flex;
+  align-items:center;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] .ms-principal-grid .ms-especialidade {
+  color:#1f2327;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] .gcv3-painel {
+  background:repeating-linear-gradient(133deg,#ffffff55 0 2px,transparent 2px 75px),
+    linear-gradient(125deg,#fff,#eaf2f6 52%,#bfc3c7);
+  border:1px solid #bfc3c7;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] .gcv3-copy :is(h1,h1 a,p,.gcv3-sku,.gcv3-nota) {
+  color:#1f2327;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] .gcv3-copy {
+  border-inline-start:4px solid #e2181a;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] .gcv3-copy .gcv3-mstyle-logo {
+  display:none;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] .m02-busca {
+  padding-block:12px;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] .m02-busca .ms-pesquisa {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  max-width:780px;
+  margin-inline:auto;
+  padding:6px 9px;
+  border:1px solid #bfc3c7;
+  border-radius:20px;
+  background:#fff;
+  box-shadow:0 4px 12px #1f23271c;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] .m02-busca input[type="search"] {
+  flex:1 1 160px;
+  min-width:0;
+  min-height:44px;
+  color:#1f2327;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] .m02-busca button {
+  min-height:44px;
+  border:0;
+  border-radius:14px;
+  padding-inline:16px;
+  background:#e2181a;
+  color:#fff;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] .m02-busca .ms-codigo-exato {
+  color:#1f2327;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] main .ms-departamentos-faixa {
+  background:transparent;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] main .ms-departamentos-lista {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:8px;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] main .ms-departamentos-lista button {
+  flex:0 1 calc((100% - 48px) / 7);
+  min-width:0;
+  min-height:70px;
+  padding:5px 2px;
+  border:1px solid #333b41;
+  border-bottom:4px solid #e2181a;
+  border-radius:10px;
+  background:linear-gradient(#30383e,#1f2327);
+  color:#fff;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] main .ms-departamentos-lista button img {
+  width:32px;
+  height:32px;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] main .ms-departamentos-lista button span {
+  font-size:clamp(.63rem,1.05vw,.9rem);
+  overflow-wrap:anywhere;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] main .ms-departamentos-lista button small {
+  display:none;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] main .ms-departamentos-lista button[aria-pressed="true"] {
+  outline:2px solid #e2181a;
+  outline-offset:2px;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] .m02-organizacao {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:4px 16px;
+  margin-block:12px;
+  padding:6px 12px;
+  border:1px solid #bfc3c7;
+  border-radius:10px;
+  background:#fff;
+  color:#1f2327;
+}
+.mobis-v2.m4[data-mobis-modelo="tecnico"] .m02-organizacao button {
+  min-height:44px;
+  padding-inline:8px;
+  background:transparent;
+  border:0;
+  color:#1f2327;
+  text-decoration:underline;
+  text-underline-offset:3px;
+  cursor:pointer;
+}
+@media(max-width:900px) {
+  .mobis-v2.m4[data-mobis-modelo="tecnico"] main .ms-departamentos-lista button {
+    flex-basis:calc((100% - 24px) / 4);
+  }
+}
+
+@media(max-width:580px) {
+  .mobis-v2.m4[data-mobis-modelo="tecnico"] .m02-busca input[type="search"] {
+    flex-basis:0;
+  }
+  .mobis-v2.m4[data-mobis-modelo="tecnico"] .m02-busca .ms-codigo-exato {
+    order:1;
+    flex-basis:100%;
+  }
+}

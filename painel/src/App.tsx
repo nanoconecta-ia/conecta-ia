@@ -44,6 +44,7 @@ import { Dispositivos } from "./paginas/Dispositivos.tsx";
 import { DemoCadastro } from "./paginas/DemoCadastro.tsx";
 import { FaixaAgentes } from "./paginas/FaixaAgentes.tsx";
 import { MeuAgente } from "./paginas/MeuAgente.tsx";
+import { Conectores } from "./paginas/Conectores.tsx";
 import { Backup } from "./paginas/Backup.tsx";
 import { PaletaComandos } from "./componentes/PaletaComandos.tsx";
 import { AvisoVersao } from "./componentes/AvisoVersao.tsx";
@@ -56,17 +57,21 @@ import { NanoWorkspace } from "./paginas/NanoWorkspace.tsx";
 // Em domínio de cliente (fora do GitHub Pages/localhost) a raiz é a loja daquele domínio, resolvida pelo servidor.
 const HOSTS_PAINEL = ["nanoconecta-ia.github.io", "localhost", "127.0.0.1"];
 const hostCliente = typeof window !== "undefined" && !HOSTS_PAINEL.includes(window.location.hostname) && !entradaAdministrativa(window.location.pathname) ? window.location.hostname : null;
+// No domínio técnico do GitHub Pages, a entrada /conecta-ia/ também é a vitrine pública.
+// /conecta-ia/conecta.html continua sendo exclusivamente o painel autenticado.
+const entradaPublicaPages = typeof window !== "undefined" && window.location.hostname === "nanoconecta-ia.github.io"
+  && /^\/conecta-ia\/(?:index\.html)?$/.test(window.location.pathname);
 
-const ITENS_PAIR: [string, string][] = [["/meu-agente", "Conectar meu agente"], ["/aprovacoes", "Aprovações"], ["/dispositivos", "Dispositivos"]];
+const ITENS_PAIR: [string, string][] = [["/meu-agente", "Conectar meu agente"], ["/conectores", "Conectores"], ["/aprovacoes", "Aprovações"], ["/dispositivos", "Dispositivos"]];
 const ITENS: [string, string][] = [
   ["/", "Visão geral"],
   ["/catalogo-aplicacao", "Catálogo por aplicação"],
-  ["/visao-geral", "Indicadores da operação"],
+  ["/visao-geral", "Painel da operação"],
   ["/catalogo-espelho", "Espelho ERP · auditoria"],
   ["/ferramentas", "Indexar e enriquecer · Bling"],
   ["/conector", "Nano.IA (homologação)"],
   ["/central", "Central de Inteligência"],
-  ["/indicadores", "Indicadores"],
+  ["/indicadores", "Indicadores detalhados"],
   ["/studio", "Studio de produtos"],
   ["/estudio", "Estúdio do Nano"],
   ["/nanogpt", "NanoGPT · trabalho real"],
@@ -139,7 +144,7 @@ export function App() {
     contexto={{tipo:"empresa",valor:"mobis"}} />;
   const lojaSlug = caminho.match(/^\/loja\/([a-z0-9-]{2,63})$/);
   if (lojaSlug) return lojaSlug[1] === "mobis" ? <LojaMobisNova slug="mobis" /> : <Loja slug={lojaSlug[1]} />;
-  if (hostCliente && !caminho.startsWith("/p/")) return lojaMobisPorHost(hostCliente) ? <LojaMobisNova slug="mobis" /> : <Loja host={hostCliente} />;
+  if ((hostCliente || entradaPublicaPages) && !caminho.startsWith("/p/")) return entradaPublicaPages || lojaMobisPorHost(hostCliente) ? <LojaMobisNova slug="mobis" /> : <Loja host={hostCliente!} />;
   const pub = caminho.match(/^\/p\/([a-z0-9-]+)\/(.+)$/);
   if (caminho === "/demo/vitrine" && import.meta.env.DEV && DEMO) return <VitrineDemo />;
   if (pub) return <ProdutoPublico slug={pub[1]} sku={decodeURIComponent(pub[2])} />;
@@ -179,6 +184,7 @@ export function App() {
           : caminho === "/fila" ? <Fila loja={loja} />
           : PAIR_ATIVO && caminho === "/aprovacoes" ? <Aprovacoes loja={loja} email={sessao?.user.email ?? null} />
           : PAIR_ATIVO && caminho === "/meu-agente" ? <MeuAgente loja={loja} />
+          : PAIR_ATIVO && caminho === "/conectores" ? <Conectores loja={loja} />
           : PAIR_ATIVO && caminho === "/dispositivos" ? <Dispositivos loja={loja} />
           : caminho === "/taxonomia" ? <Taxonomia loja={loja} />
           : caminho === "/conector" ? <ConectorIA loja={loja} query={query} />

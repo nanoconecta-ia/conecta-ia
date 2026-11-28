@@ -5,8 +5,8 @@ import { RodapeMobisEnxuto } from "../componentes/RodapeMobisEnxuto.tsx";
 import type { PoliticasLojaPublicas } from "../componentes/RodapeLoja.tsx";
 import { linkWhatsAppPublico } from "../lib/publicoLoja.ts";
 import { GlassyCarouselMobisV3 } from "../componentes/GlassyCarouselMobisV3.tsx";
-import {CabecalhoMobisV3,AplicacoesMobisV3,SETORES_MOBIS_V3} from "../componentes/LojaMobisInstitucionalV3.tsx";
-import {intervaloPublico} from "../lib/layoutMobis.ts";
+import {CabecalhoMobisV3,BuscaMobisV3,DepartamentosMobisV3,AplicacoesMobisV3,SETORES_MOBIS_V3} from "../componentes/LojaMobisInstitucionalV3.tsx";
+import {intervaloPublico,ordemPublica,modeloVisualDaOrdem,type BlocoComercial} from "../lib/layoutMobis.ts";
 import {paletaPublicada,variaveisPaletaMobis} from "../lib/paletaMobis.ts";
 import fotoHR from "../assets/veiculos-mobis/hyundai-hr.webp";
 import fotoBongo from "../assets/veiculos-mobis/kia-bongo-k2500.webp";
@@ -18,8 +18,12 @@ import "./loja-mobis-clara.css";
 import "./mobis-paleta-dinamica.css";
 import "./mobis-premium-v3.css";
 import "./mobis-ma-identidade.css";
+import "./peliculas-mobis.css";
 import "./mobis-vitrine-completa-v3.css";
 import "./mobis-v3-limpo.css";
+import "./mobis-tres-modelos.css";
+import "./mobis-02-entrega-real.css";
+import "../ma-display-prismatic.css";
 
 /** Vitrine Mobis aprovada: exclusiva da loja pública, sem controles Conecta.IA.
  * Todo dado comercial e aplicação vem da Edge Function loja-publica, que filtra
@@ -28,7 +32,8 @@ import "./mobis-v3-limpo.css";
 type Produto = {sku:string;nome:string;preco:number|null;marca:string|null;descricao:string|null;imagem:string|null;whatsapp:string|null;em_estoque:boolean|null;atualizado_em:string|null;consulta_previa?:boolean;categoria?:string|null;referencias_aprovadas?:{tipo:string;valor:string}[]};
 type Veiculo = {modelo:string;motor:string|null;de:number|null;ate:number|null};
 type Banner = {sku:string;nome:string;preco:number|null;chamada:string|null;flash:boolean;whatsapp:string|null;imagem?:string|null;fim?:string|null};
-type PaginaAplicacao = {slug:string;titulo:string;modelo:string;status:string};
+import { modeloDoAtalho, paginasDaSelecao, rotuloAplicacao } from "../lib/vitrineAplicacoes.ts";
+type PaginaAplicacao = {slug:string;titulo:string;modelo:string;status:string;motorizacao?:string|null;ano_inicial?:number|null;ano_final?:number|null};
 type Resposta = {
   paginas_aplicacao?:Record<string,PaginaAplicacao[]>;
   loja:{nome:string;slug:string;ambiente?:"teste"|"producao";whatsapp?:string|null;venda_habilitada?:boolean};
@@ -70,22 +75,48 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
   const [departamentoAtivo,setDepartamentoAtivo]=useState<string|null>(null);
   const [departamentoPendente,setDepartamentoPendente]=useState<{chave:string;nome:string}|null>(null);
   useEffect(()=>{
-    let ativo=true;setDados(null);setEstado("carregando");
-    fetch(SUPABASE_URL+"/functions/v1/loja-publica",{
-      method:"POST",headers:{"content-type":"application/json",apikey:SUPABASE_CHAVE_PUBLICAVEL},
-      body:JSON.stringify({slug,q:f.q||undefined,referencia_exata:abaBusca==="referencia" && !!f.q,modelo:f.modelo||undefined,motor:f.motor||undefined,
-        ano:f.ano?Number(f.ano):undefined,categoria:f.categoria||undefined,pagina:f.pagina})
-    }).then(async r=>{
-      if(!ativo)return;
-      if(r.status===404){setEstado("naoachada");return;}
-      if(r.status===429){setEstado("limite");return;}
-      if(!r.ok){setEstado("erro");return;}
-      const j=(await r.json()) as Resposta;
-      if(!ativo)return;
-      if(j?.loja?.slug!=="mobis"||!Array.isArray(j.produtos)){setEstado("erro");return;}
-      setDados(j);setEstado("ok");
-    }).catch(()=>ativo&&setEstado("erro"));
-    return ()=>{ativo=false};
+    // A consulta pública pode levar alguns segundos. Uma falha transitória de rede
+    // ou HTTP 5xx recebe UMA nova tentativa, sem ocultar regras do servidor.
+    // Nunca repetir automaticamente 404/429/413 nem alterar o modo de publicação.
+    let ativo=true;
+    let tentativaAtiva:AbortController|undefined;
+    setDados(null);setEstado("carregando");
+    void (async()=>{
+      for(let numero=0;numero<2 && ativo;numero++){
+        const cancelar=new AbortController();
+        tentativaAtiva=cancelar;
+        const limite=window.setTimeout(()=>cancelar.abort(),18000);
+        try{
+          const resposta=await fetch(SUPABASE_URL+"/functions/v1/loja-publica",{
+            method:"POST",signal:cancelar.signal,
+            headers:{"content-type":"application/json",apikey:SUPABASE_CHAVE_PUBLICAVEL},
+            body:JSON.stringify({slug,q:f.q||undefined,referencia_exata:abaBusca==="referencia" && !!f.q,
+              modelo:f.modelo||undefined,motor:f.motor||undefined,ano:f.ano?Number(f.ano):undefined,
+              categoria:f.categoria||undefined,pagina:f.pagina})
+          });
+          if(!ativo)return;
+          if(resposta.status===404){setEstado("naoachada");return;}
+          if(resposta.status===429||resposta.status===413){setEstado("limite");return;}
+          if(!resposta.ok){
+            if(numero===0 && resposta.status>=500 && resposta.status<=599)continue;
+            setEstado("erro");return;
+          }
+          const j=await resposta.json() as Resposta;
+          if(!ativo)return;
+          if(j?.loja?.slug!=="mobis"||!Array.isArray(j.produtos)){
+            setEstado("erro");return;
+          }
+          setDados(j);setEstado("ok");return;
+        }catch{
+          if(!ativo)return;
+          if(numero===1){setEstado("erro");return;}
+        }finally{
+          window.clearTimeout(limite);
+          tentativaAtiva=undefined;
+        }
+      }
+    })();
+    return()=>{ativo=false;tentativaAtiva?.abort()};
   },[slug,f,abaBusca,tentativa]);
   useEffect(()=>{
     if(!dados)return;
@@ -130,9 +161,8 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
     const categoriaEscolhida=no?.slug??chave;
     setDepartamentoAtivo(chave);
     setDepartamentoPendente(no?null:{chave,nome});
-    setModelo("");setMotor("");setAno("");setCategoria(categoriaEscolhida);
-    setBusca("");setAbaBusca("descricao");
-    setF({...VAZIO,categoria:categoriaEscolhida});
+    setCategoria(categoriaEscolhida);
+    setF({...f,q:busca.trim(),modelo,motor,ano,categoria:categoriaEscolhida,pagina:1});
     window.requestAnimationFrame(()=>para("ms-aplicacoes"));
   }
   const whatsapp=linkWhatsAppPublico(dados?.loja.whatsapp,
@@ -140,9 +170,10 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
   const irVitrine=(id:string)=>contexto?.tipo==="empresa"?(window.location.hash="#/loja/mobis"):para(id);
   const paginas=Math.max(1,Math.ceil((dados?.total??0)/(dados?.por_pagina||24)));
 
-  // A MOBIS V3 exibe somente banner e catálogo. Blocos legados do layout no banco
-  // ficam preservados para auditoria, mas não são montados na vitrine pública.
-  const ordemVitrine=["banner","catalogo"] as const;
+  // A ordem só vem de layout PUBLICADO pela rotina existente do Conecta.IA.
+  // Na ausência de versão publicada, a ordem padrão corresponde ao Modelo 02 (Técnico).
+  const ordemVitrine=ordemPublica(dados?.layout?.blocos);
+  const modeloVisual=modeloVisualDaOrdem(ordemVitrine);
   const coresPublicas=paletaPublicada(dados?.paleta);
   // V3 visual somente quando a paleta oficial foi aprovada/publicada pela rotina da loja.
   // A logo e o favicon V3 já são os arquivos originais; cores antigas publicadas não são sobrepostas.
@@ -150,13 +181,14 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
     coresPublicas.cor_fundo==="#eaf2f6" &&
     coresPublicas.cor_botao==="#e2181a" &&
     coresPublicas.cor_acento==="#e2181a";
-  const blocosSite:Record<(typeof ordemVitrine)[number],ReactNode>={
+  const blocosSite:Record<BlocoComercial,ReactNode>={
     banner: <div data-bloco="banner"><GlassyCarouselMobisV3
       banners={banners} veiculos={VEICULOS} paginasPorSku={dados?.paginas_aplicacao??{}}
       intervalo={intervaloPublico(dados?.layout?.intervalo_segundos)}/></div>,
     catalogo: <>
       <section className="m2-wrap m2-secao m2-catalogo" data-bloco="produtos" id="m2-catalogo" aria-live="polite">
-        <div className="m2-cab-secao"><div><span className="m2-kicker">PEÇAS E COMPONENTES</span><h2>Produtos no catálogo</h2><small>{estado==="carregando"?"Consultando…":estado==="ok"?(dados?.total??0)>0?String(dados?.total??0)+" produtos para consulta":"Novos itens em preparação":""}</small></div></div>
+        <div className="m2-cab-secao"><div><span className="m2-kicker">PEÇAS E COMPONENTES</span><h2>{modeloVisual==="tecnico"?"Destaques da loja":"Produtos no catálogo"}</h2><small>{estado==="carregando"?"Consultando…":estado==="ok"?(dados?.total??0)>0?String(dados?.total??0)+" produtos para consulta":"Novos itens em preparação":""}</small></div></div>
+        {(f.q||f.modelo||f.motor||f.ano||f.categoria)&&<p className="m2-busca-selecionada">Busca selecionada: {[f.q,f.modelo,f.motor,f.ano,dados?.categorias.find(c=>c.slug===f.categoria)?.nome??f.categoria].filter(Boolean).join(" · ")}</p>}
         {estado==="carregando"&&<div className="m2-vazio">Consultando catálogo público autorizado…</div>}
         {(estado==="erro"||estado==="limite")&&<div className="m2-vazio"><strong>Não foi possível carregar o catálogo.</strong><p>{estado==="limite"?"Limite de consultas atingido.":"Tente novamente."}</p><button onClick={()=>setTentativa(x=>x+1)}>Tentar novamente</button></div>}
         {estado==="naoachada"&&<div className="m2-vazio">Loja não encontrada.</div>}
@@ -165,61 +197,99 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
             ?"Ainda não há peças liberadas para esses filtros."
             :"Itens em organização por aplicação aprovada."}
         </p>}
-        {dados&&dados.produtos.length>0&&<div className="m2-produto-grade">{dados.produtos.map(p=><article key={p.sku} data-sku-fisico={p.sku} className="m2-produto">
+        {dados&&dados.produtos.length>0&&<div className="m2-produto-grade">{dados.produtos.map(p=>{const fichas=paginasDaSelecao(aplicacoesPublicas(dados.paginas_aplicacao?.[p.sku]),f);const href=fichas.length===1?"#/a/"+fichas[0].slug:"#/p/mobis/"+encodeURIComponent(p.sku);return <article key={p.sku} data-sku-fisico={p.sku} className="m2-produto">
           <div className="m2-foto-produto">
-            <a href={"#/p/mobis/"+encodeURIComponent(p.sku)} aria-label={"Abrir página do produto físico "+p.sku} className="m2-foto-link">
+            <a href={href} aria-label={fichas.length===1?"Abrir ficha de "+rotuloAplicacao(fichas[0]):"Abrir ficha do produto "+p.sku} className="m2-foto-link">
               {p.imagem?<img src={p.imagem} alt={"Foto real aprovada da peça física "+p.sku} loading="lazy"/>:
                 <span className="m2-sem-foto-real" role="status">Foto real da peça em preparação<small>SKU {p.sku}</small></span>}
             </a>
+            <span className="pelicula pelicula-glass" aria-hidden="true"/>
           </div>
           <div><small>SKU {p.sku}{p.marca?" · "+p.marca:""}</small>
             {p.referencias_aprovadas?.length ? <div className="m2-ref-aprovadas" aria-label={"Referências aprovadas do SKU "+p.sku}>
               {p.referencias_aprovadas.map((r,i)=><span key={r.tipo+":"+r.valor+":"+i}>
                 <b>{r.tipo==="fabricante"?"FABRICANTE":r.tipo==="oem"?"OEM":r.tipo.toUpperCase()}</b> {r.valor}
               </span>)}
-            </div>:null}<h3>{aplicacoesPublicas(dados.paginas_aplicacao?.[p.sku]).length
-                ? p.nome
-                : p.nome}</h3>
-            {aplicacoesPublicas(dados.paginas_aplicacao?.[p.sku]).length
+            </div>:null}<h3>{fichas.length===1?fichas[0].titulo:p.nome}</h3>
+            {fichas.length
               ? <div style={{margin:"12px 0",borderTop:"1px solid #e0d9ce",paddingTop:12}}>
                   <p style={{fontWeight:700}}>Páginas por veículo — aplicações aprovadas</p>
                   <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-                    {aplicacoesPublicas(dados.paginas_aplicacao?.[p.sku]).map(ap=>
+                    {fichas.map(ap=>
                       <a key={ap.slug} href={"#/a/"+ap.slug}
                         style={{display:"inline-block",padding:"8px 11px",border:"1px solid #E2181A",borderRadius:6,color:"#b50009",fontWeight:700,fontSize:13,textDecoration:"none"}}>
-                        {ap.modelo} · ver ficha ↗
+                        {rotuloAplicacao(ap)} · ver ficha ↗
                       </a>)}
                   </div>
                 </div>
               : p.descricao&&<p>{p.descricao.slice(0,105)}</p>}
-            <strong>{p.consulta_previa ? "Catálogo enriquecido · sem preço" : "Preço sob consulta"}</strong>
-            <p>{p.consulta_previa
-              ? "Ficha informativa. Aplicações, preço e disponibilidade dependem de confirmação da loja."
-              : "Confirme aplicação e disponibilidade."}</p>
+            <strong>Preço sob consulta</strong>
+            <p>{f.modelo&&!fichas.length?"Ficha específica em preparação. Confirme a aplicação com a equipe.":"Confirme aplicação e disponibilidade."}</p>
             <div>{p.whatsapp&&<a href={p.whatsapp} target="_blank" rel="noopener noreferrer">Consultar no WhatsApp ↗</a>}
-              <a href={"#/p/mobis/"+encodeURIComponent(p.sku)} target="_blank" rel="noopener noreferrer">
-                {p.consulta_previa ? "Ver ficha informativa ↗" : "Abrir ficha em nova aba ↗"}</a>
+              {!p.consulta_previa&&<a href={href} target="_blank" rel="noopener noreferrer">Abrir ficha em nova aba ↗</a>}
             </div>
           </div>
-        </article>)}</div>}
+        </article>})}</div>}
         {dados&&paginas>1&&<nav className="m2-paginas" aria-label="Páginas de produtos"><button disabled={f.pagina<=1} onClick={()=>setF({...f,pagina:f.pagina-1})}>Anterior</button><span>{f.pagina} / {paginas}</span><button disabled={f.pagina>=paginas} onClick={()=>setF({...f,pagina:f.pagina+1})}>Próxima</button></nav>}
       </section>
     </>,
+    montadoras: <section className="m2-wrap m2-modulo-montadoras" id="m2-montadoras" aria-label="Montadoras e modelos de veículos">
+      <div className="m2-modulo-titulo"><span>CATÁLOGO POR VEÍCULO</span><h2>Linhas de veículos</h2>
+        <p>Escolha a linha para buscar produtos. A foto identifica o modelo, não comprova compatibilidade.</p></div>
+      <div className="m2-modulo-veiculos">
+        {VEICULOS.map(v=><a key={v.valor} href={"#/loja/mobis/veiculo/"+encodeURIComponent(modeloDoAtalho(v.valor,opcoes))} aria-label={"Buscar peças da linha "+v.nome}>
+          <img src={v.foto} alt={"Imagem de referência de "+v.nome} width={480} height={360} loading="lazy"/>
+          <strong>{v.nome}</strong><small>Ver linha e consultar aplicação →</small>
+        </a>)}
+      </div>
+    </section>,
+    taxonomia: modeloVisual==="tecnico"?null:<section className="m2-wrap m2-modulo-sistemas" id="m2-sistemas" aria-label="Sistemas de peças">
+      <div className="m2-modulo-titulo"><span>SELEÇÃO POR SISTEMA</span><h2>Escolha o sistema do veículo</h2>
+        <p>Navegue pelas categorias técnicas sem duplicar produtos ou estoque.</p></div>
+      <div className="m2-modulo-sistemas-grid">{SETORES_MOBIS_V3.map(s=><button key={s.chave} type="button"
+        aria-pressed={departamentoAtivo===s.chave} onClick={()=>selecionarDepartamento(s.chave,s.nome)}
+        aria-label={"Filtrar peças de "+s.nome}>
+        <img src={s.icone} width={58} height={58} alt="" aria-hidden="true"/>
+        <span>{s.nome}</span>
+        <span className="pelicula pelicula-brush" aria-hidden="true"/>
+      </button>)}</div>
+    </section>,
+    empresa: <section className="m2-wrap m2-modulo-empresa" aria-label="Informações da Mobis Autopeças">
+      <img src={logoMobis} alt="MOBIS AUTOPEÇAS" width={260} height={104} loading="lazy"/>
+      <div><h2>Peças para picapes, vans e utilitários diesel</h2>
+        <p>Atendimento técnico para identificar a peça correta. Aplicações, códigos e disponibilidade devem ser confirmados antes da compra.</p>
+        <a href="#/loja/mobis/empresa">Conheça a Mobis e nossos canais →</a></div>
+    </section>,
   };
-  return <div className="mobis-v2 m4" id="m2-topo" data-mobis-layout="aprovado-v2" data-mobis-site="v3" data-layout-versionado="true" data-mobis-palette="branco-gelo" data-mobis-visual="claro-v4" data-paleta-publicada={coresPublicas?"sim":"nao"} data-mobis-v3-publicada={v3Publicada?"sim":"nao"} style={coresPublicas?variaveisPaletaMobis(coresPublicas) as CSSProperties:undefined}>
+  const filtrosVeiculo=<AplicacoesMobisV3 categorias={dados?.categorias??[]} opcoes={opcoes} motores={motores}
+    f={{modelo,motor,ano,categoria}} onModelo={v=>{setModelo(v);setMotor("");}} onMotor={setMotor}
+    onAno={setAno} onCategoria={setCategoria} onAplicar={aplicar}
+    departamentoPendente={departamentoPendente}
+    onLimpar={()=>{setF(VAZIO);setBusca("");setModelo("");setMotor("");setAno("");setCategoria("");setAbaBusca("descricao");setDepartamentoAtivo(null);setDepartamentoPendente(null);}}/>;
+  const tecnicoNaVitrine=modeloVisual==="tecnico"&&contexto?.tipo!=="empresa";
+  return <div className="mobis-v2 m4" id="m2-topo" data-mobis-layout="aprovado-v2" data-mobis-modelo={modeloVisual} data-mobis-site="v3" data-layout-versionado="true" data-mobis-palette="branco-gelo" data-mobis-visual="claro-v4" data-paleta-publicada={coresPublicas?"sim":"nao"} data-mobis-v3-publicada={v3Publicada?"sim":"nao"} style={coresPublicas?variaveisPaletaMobis(coresPublicas) as CSSProperties:undefined}>
     <CabecalhoMobisV3
        busca={busca} onBusca={setBusca} onEnviar={aplicar} whatsapp={whatsapp} exata={abaBusca==="referencia"} onExata={v=>setAbaBusca(v?"referencia":"descricao")}
        ir={irVitrine} categorias={dados?.categorias??[]} selecionarDepartamento={selecionarDepartamento}
-       departamentoAtivo={departamentoAtivo??undefined} bannersPresentes={banners.length>0}/>
+       departamentoAtivo={departamentoAtivo??undefined} bannersPresentes={banners.length>0} buscaNaVitrine={tecnicoNaVitrine}/>
     <main>
       {contexto?.tipo==="empresa" ? <EmpresaMobis whatsapp={whatsapp} politicas={dados?.politicas}/> : <>
-       {blocosSite.banner}
-       <AplicacoesMobisV3 categorias={dados?.categorias??[]} opcoes={opcoes} motores={motores}
-         f={{modelo,motor,ano,categoria}} onModelo={v=>{setModelo(v);setMotor("");}} onMotor={setMotor}
-         onAno={setAno} onCategoria={setCategoria} onAplicar={aplicar}
-         departamentoPendente={departamentoPendente}
-         onLimpar={()=>{setF(VAZIO);setBusca("");setModelo("");setMotor("");setAno("");setCategoria("");setAbaBusca("descricao");setDepartamentoAtivo(null);setDepartamentoPendente(null);}}/>
-       {blocosSite.catalogo}
+       {modeloVisual!=="tecnico"&&filtrosVeiculo}
+       {ordemVitrine.map(id=><div key={id} className="m2-bloco-modular" data-modulo={id}>{blocosSite[id]}{id==="banner"&&tecnicoNaVitrine&&<>
+         <div className="m02-busca m2-wrap" data-bloco="busca">
+           <BuscaMobisV3 busca={busca} onBusca={setBusca} onEnviar={aplicar}
+             exata={abaBusca==="referencia"} onExata={v=>setAbaBusca(v?"referencia":"descricao")}/>
+         </div>
+         <DepartamentosMobisV3 categorias={dados?.categorias??[]} selecionarDepartamento={selecionarDepartamento}
+           departamentoAtivo={departamentoAtivo??undefined}/>
+         <nav className="m02-organizacao m2-wrap" aria-label="Organização do catálogo">
+           <strong>Organização do catálogo</strong>
+           <button type="button" onClick={()=>para("ms-departamentos")}>Sistema</button>
+           <button type="button" onClick={()=>para("m2-montadoras")}>Veículo</button>
+           <button type="button" onClick={()=>para("ms-aplicacoes")}>Aplicação</button>
+         </nav>
+         {filtrosVeiculo}
+       </>}</div>)}
       </>}
     </main>
     <RodapeMobisEnxuto nome={dados?.loja.nome??"Mobis Autopeças"} whatsapp={dados?.loja.whatsapp} politicas={dados?.politicas}/>
