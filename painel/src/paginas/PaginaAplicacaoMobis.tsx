@@ -3,8 +3,7 @@ import { SUPABASE_URL, SUPABASE_CHAVE_PUBLICAVEL } from "../config.ts";
 
 import { RodapeMobisEnxuto } from "../componentes/RodapeMobisEnxuto.tsx";
 import type { PoliticasLojaPublicas } from "../componentes/RodapeLoja.tsx";
-import { MarcaMobisOficial } from "../componentes/MarcaMobisOficial.tsx";
-import { FaixaAplicacaoShowroomMobis } from "../componentes/ShowroomProdutoMobis.tsx";
+import logoMobis from "../assets/marcas/mobis-mstyle-v3-sem-slogan.svg";
 import "./loja-mobis-nova.css";
 import "./pagina-aplicacao-mobis-v3.css";
 
@@ -12,9 +11,18 @@ type Aplicacao = {
   slug:string; titulo:string; descricao:string; modelo:string;
   motorizacao:string|null; ano_inicial:number|null; ano_final:number|null;
   status:string; indexavel:boolean; sku_pai:string; marca:string|null;
-  categoria:string|null; fotos:string[]; preco:null; estoque:null; whatsapp:string|null
+  categoria:string|null; fotos:string[]; preco:null; estoque:null; whatsapp:string|null;
+  codigo_oem?:string|null; restricao?:string|null; contraindicacao?:string|null
 };
 type Resposta = {loja:{nome:string;slug:string;ambiente:string;whatsapp?:string|null};pagina_aplicacao:Aplicacao;politicas?:PoliticasLojaPublicas|null};
+
+/** Identificador visual de modelo, sem placa nem fotografia de terceiro. */
+function identidadeVeiculo(modelo:string){
+  if(/^(?:Hyundai\s+)?HR(?:\b|$)/i.test(modelo))return {montadora:"HYUNDAI"};
+  if(/^(?:Kia\s+)?(?:Bongo(?:\s+K2500)?|K2500)(?:\b|$)/i.test(modelo))return {montadora:"KIA"};
+  if(/^Mitsubishi\b/i.test(modelo))return {montadora:"MITSUBISHI"};
+  return {montadora:"MONTADORA A CONFIRMAR"};
+}
 
 export function PaginaAplicacaoMobis({slug}:{slug:string}){
   const [dados,setDados]=useState<Resposta|null>(null);
@@ -22,7 +30,7 @@ export function PaginaAplicacaoMobis({slug}:{slug:string}){
   useEffect(()=>{
     let montado=true;
     document.title="MOBIS AUTOPEÇAS — Aplicação de peça";
-    setEstado("carregando");
+    setDados(null);setEstado("carregando");
     fetch(SUPABASE_URL+"/functions/v1/loja-publica",{
       method:"POST",headers:{"content-type":"application/json",apikey:SUPABASE_CHAVE_PUBLICAVEL},
       body:JSON.stringify({slug:"mobis",aplicacao_slug:slug})
@@ -36,21 +44,24 @@ export function PaginaAplicacaoMobis({slug}:{slug:string}){
   },[slug]);
   const p=dados?.pagina_aplicacao;
   const foto=p?.fotos?.[0]??null;
-
+  const veiculo=identidadeVeiculo(p?.modelo??"");
   return <main className="mobis-v2 mobis-aplicacao-v3" style={{minHeight:"100vh",background:"#eaf2f6",color:"#1f2327",paddingBottom:45}}>
-    <header className="sm-aplicacao-cabecalho">
-      <MarcaMobisOficial compacta complemento="Página de aplicação · showroom técnico" />
-      <a href="#/loja/mobis" className="sm-aplicacao-voltar">← Voltar ao catálogo</a>
+    <header style={{background:"#fff",borderBottom:"1px solid #dfe4e8",padding:"14px max(16px, calc((100vw - 1200px)/2))",display:"flex",alignItems:"center",flexWrap:"wrap",gap:20,justifyContent:"space-between"}}>
+      <img src={logoMobis} alt="MOBIS AUTOPEÇAS" style={{width:"min(310px,75vw)",height:"auto",objectFit:"contain"}} />
+      <a href={p?"#/loja/mobis/veiculo/"+encodeURIComponent(p.modelo):"#/loja/mobis"} style={{color:"#4a5159",fontWeight:700,textDecoration:"none"}}>← Voltar às peças do veículo</a>
     </header>
     <div style={{maxWidth:1120,margin:"30px auto",padding:"0 18px"}}>
       {estado==="carregando"&&<p role="status">Buscando a ficha da aplicação…</p>}
       {estado==="erro"&&<div role="alert"><h1>Aplicação indisponível</h1><p>Confira a peça com nossa equipe.</p><a href="#/loja/mobis">Voltar ao catálogo</a></div>}
       {p&&<>
         <p style={{color:"#b90013",fontWeight:800,letterSpacing:"0.06em"}}>MOBIS AUTOPEÇAS · CONSULTA POR VEÍCULO</p>
-        <div className="sm-aplicacao-faixa-destaque">
-          <FaixaAplicacaoShowroomMobis modelo={p.modelo} titulo={p.titulo}
-            sku={p.sku_pai} motor={p.motorizacao}
-            homologada={p.status==="aprovado" && p.indexavel===true} />
+        <div className="m2-aplicacao-identidade" aria-label={"Perfil de aplicação para "+p.modelo}>
+
+          <div className="m2-aplicacao-identidade-texto">
+            <span className="m2-aplicacao-montadora">{veiculo.montadora}</span>
+            <strong>{p.modelo}</strong>
+            <small>{p.motorizacao??"Motorização a confirmar"} · {p.ano_inicial??"Ano inicial a confirmar"} – {p.ano_final??"ano final a confirmar"}</small>
+          </div>
         </div>
         <h1 style={{fontSize:"clamp(1.6rem, 4vw, 2.3rem)",lineHeight:1.25,margin:"8px 0 16px"}}>{p.titulo}</h1>
         <p role="status" style={{padding:"12px 15px",background:"#f1f7fa",borderLeft:"5px solid #e2181a",fontWeight:600}}>
@@ -60,7 +71,7 @@ export function PaginaAplicacaoMobis({slug}:{slug:string}){
           <section className="mobis-peca-foto-secao" aria-label={"Fotografias da peça física SKU "+p.sku_pai}>
             <div className="mobis-peca-foto-principal">
               {foto ? <a href={foto} target="_blank" rel="noopener noreferrer" aria-label={"Abrir fotografia aprovada da peça "+p.sku_pai}>
-                <img src={foto} alt={"Fotografia real do motor parcial, peça física SKU "+p.sku_pai} loading="eager" />
+                <img src={foto} alt={"Fotografia real da peça física SKU "+p.sku_pai} loading="eager" />
               </a> : <div className="mobis-peca-sem-foto" role="status">
                 <strong>Foto real da peça em preparação</strong>
                 <small>SKU {p.sku_pai} · A fotografia será incluída após verificação e aprovação.</small>
@@ -75,17 +86,21 @@ export function PaginaAplicacaoMobis({slug}:{slug:string}){
           </section>
           <section style={{background:"#fff",border:"1px solid #d3dce2",borderRadius:12,padding:22}}>
             <p style={{fontSize:13,letterSpacing:"0.05em",color:"#b90013",fontWeight:800,display:"flex",alignItems:"center",gap:10}}>
-              {p.categoria??"Motor parcial"}
+              {p.categoria??"Peça automotiva"}
             </p>
             <dl style={{display:"grid",gridTemplateColumns:"120px minmax(0,1fr)",gap:"9px 14px",fontSize:15,lineHeight:1.5}}>
               <dt>Veículo</dt><dd style={{margin:0,fontWeight:700}}>{p.modelo}</dd>
               <dt>Motorização</dt><dd style={{margin:0}}>{p.motorizacao??"Confirmar com a equipe"}</dd>
               <dt>Anos</dt><dd style={{margin:0}}>{p.ano_inicial??"A confirmar"} {p.ano_final?"– "+p.ano_final:"(ano final a confirmar)"}</dd>
-              <dt>Código da peça</dt><dd style={{margin:0,fontWeight:700}}>{p.sku_pai}</dd>
+              <dt>SKU Mobis</dt><dd style={{margin:0,fontWeight:700}}>{p.sku_pai}</dd>
+              {p.codigo_oem&&<><dt>OEM desta aplicação</dt><dd style={{margin:0,fontWeight:700,overflowWrap:"anywhere"}}>{p.codigo_oem}</dd></>}
               <dt>Marca da peça</dt><dd style={{margin:0}}>{p.marca??"Confirmar fabricante"}</dd>
             </dl>
             <h2 style={{fontSize:"1.1rem",marginTop:28}}>Informações desta aplicação</h2>
             <p style={{fontSize:15,lineHeight:1.65}}>{p.descricao}</p>
+            {(p.ano_inicial==null||p.ano_final==null)&&<p style={{fontSize:14}}>Período incompleto: confirme o ano e o chassi com nossa equipe antes de comprar.</p>}
+            {p.restricao&&<p><strong>Restrições de aplicação:</strong> {p.restricao}</p>}
+            {p.contraindicacao&&<p><strong>Contraindicações:</strong> {p.contraindicacao}</p>}
             <p style={{fontSize:21,fontWeight:800}}>Preço sob consulta</p>
             <a href={"#/p/mobis/"+encodeURIComponent(p.sku_pai)}
               style={{display:"block",textAlign:"center",background:"#fff",border:"1px solid #4a5159",padding:"13px",borderRadius:9,
