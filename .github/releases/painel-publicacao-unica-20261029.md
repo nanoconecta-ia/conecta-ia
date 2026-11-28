@@ -257,3 +257,38 @@ Este arquivo é o gatilho **único** de publicação do painel do GitHub Pages, 
 - O componente de rodapé é compartilhado por home, ficha de produto e página de aplicação. Nenhum ícone leva a página desconhecida, e não criar YouTube/TikTok sem perfil verificado.
 - Publicar exclusivamente frontend `painel-pages.yml`; não alterar Supabase, Bling, estoque, preços, NF, campanhas, Meta Ads, contas de Facebook/Instagram/WhatsApp, domínio, DNS ou outras lojas/projetos. Aplicações CI003696 continuam pendentes.
 - Testes unitários e build do painel aprovados na PR; conferência visual pós-publicação obrigatória: `version.json`, ícones, cores, links da página FB 119574083114811, Instagram escolhido e WhatsApp cadastrado, em celular e desktop.
+
+## Publicação autorizada — Apresentar Conecta.IA a outros agentes (19/11/2026) — PR #464
+
+- Proprietário autorizou em conversa: “Pode faz” para a implementação e posteriormente “Faz vc” especificamente para publicar a atualização do Conecta.IA.
+- PR #464 incorporada à `main` em `526ac0bef0af2caa7e5a6df31b3c0c2703ccf0cd`, após 11 verificações verdes do GitHub Actions (job de deploy de homologação ignorado, não é falha).
+- Publicar exclusivamente o frontend estático via `painel-pages.yml` com as flags existentes, incluindo a nova seção “Apresentar Conecta.IA a outro agente” na tela Gateway MCP/API, documentação OpenAPI JSON-RPC e manifesto informativo público.
+- A especificação OpenAPI descreve o MCP HTTP existente, não cria novas permissões nem endpoint REST de escrita. A2A não é anunciado como servidor implantado. Não expor chaves, tokens, dados de clientes ou informações fiscais.
+- Nenhuma Edge Function, migração Supabase, Bling, estoque, preços, nota fiscal, domínio, DNS ou outra conta deve ser alterada.
+- Conferir jobs build e deploy, comparar o SHA da versão pública e verificar os arquivos públicos `agentes/capacidades.json` e `agentes/openapi.json`. Sem confirmação real do deploy, não declarar o site atualizado.
+
+## Publicação autorizada — Botão “Copiar para outro chat” visível (19/11/2026) — PR #466
+- O proprietário informou que OpenAPI abria JSON e não via onde copiar a apresentação para testar com outros chats. Correção aprovada no contexto do pedido para executar a implantação do Conecta.IA.
+- PR #466 incorporada em `main` em `2d3b87afdec650b800374feac03aaefeb552fbc3`.
+- Publicar **somente o frontend estático** `painel-pages.yml` com as flags já existentes; novo botão “Copiar para outro chat” e texto selecionável em `#/meu-agente`, que é uma rota existente e habilitada. A rota administrativa `#/gateway` permanece oculta pela flag do conector.
+- OpenAPI e manifesto técnico seguem opcionais; nenhum token entra em URL, conversa, HTML público ou repositório. Autenticação MCP continua obrigatória para acesso à loja.
+- Sem mudanças em Supabase, Edge Functions, ERP Bling, contas, preço, estoque, dados fiscais, notas, DNS, domínio ou outras lojas.
+- Conferir checks visuais ainda em conclusão, sucesso do build/deploy e o commit publicado em `version.json`. Verificar o botão com sessão autenticada, sem declarar validação de login real que não ocorreu.
+
+## Publicação autorizada — Importar ficha de outra IA por JSON, somente prévia (19/11/2026) — PR #468
+
+- Autorização expressa do proprietário: “Pode seguir e colocar o aplicativo no sistema do Conecta.IA” após receber o relatório do piloto de importação do cadastro gerado por outros agentes.
+- PR #468 integrada à `main` no commit `f15226054f64f3b3d42c1beb645954b157be6f06`. Compilação, testes unitários, segurança e interface aprovados; última suíte visual de demonstração monitorada separadamente.
+- Publicar exclusivamente os arquivos estáticos do painel via `painel-pages.yml`, preservando as flags já usadas (`VITE_PAIR_ATIVO=1`, `VITE_BACKUP_ATIVO=1`, `VITE_BANNERS_ATIVO=1`). A nova seção “Colar cadastro preparado por outra IA” aparece em “Conectar meu agente”, após login.
+- Permitir apenas preparar prompt por SKU, colar JSON de proposta, validar limites/formato e visualizar candidaturas de OEM/aplicações. **Não salva os dados**, **não cria cadastro no Conecta.IA nem no Bling** e não publica páginas.
+- Aplicações e OEM trazidos de agentes externos permanecem `a_confirmar`. A leitura do SKU/NF e o fluxo de aprovação/gravação real serão mudanças separadas após homologação e autorização; automações pausadas seguem bloqueadas.
+- Sem Edge Functions, migrações, alterações no Supabase, tokens, notas, preço, estoque, dados fiscais, DNS, domínio ou outras lojas.
+- Validar build/deploy, `version.json`, visualização autenticada e integridade da vitrine. Não declarar teste de login real sem evidência.
+
+
+## Publicação autorizada — identidade Conecta.IA e ficha Mobis (25/11/2026)
+
+- Proprietário autorizou a publicação da nova identidade Conecta.IA após as verificações. O PR #503 foi integrado em `b4f328ad8707885010549940885176736d5b2a90`; o frontend da main também inclui os PRs #497 e #502 de película e ficha Mobis.
+- Publicar apenas o frontend estático pelo workflow existente, com as flags vigentes. Não altera Bling, banco, dados de produtos, preço, estoque, DNS ou permissões.
+- Compilação, 493 testes e testes visuais simulados em celular e desktop passaram. A ficha foi verificada com OEM aprovado, referência ausente e sem preço usando dados simulados.
+- Conferir build/deploy, versão no domínio e acesso ao Conecta.IA e à vitrine. A instalação e atualização do ícone em Android físico permanece pendente; não alegar homologação do aparelho sem teste real.
