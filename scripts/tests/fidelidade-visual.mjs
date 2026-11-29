@@ -31,7 +31,7 @@ try{
    if(u.pathname.endsWith('/auth/v1/user'))return route.fulfill({status:200,contentType:'application/json',headers:hd,body:JSON.stringify(sessao.user)});
    return route.fulfill({status:200,contentType:'application/json',headers:hd,body:u.pathname.includes('/rest/v1/')?'[]':'{}'});
   });
-  await page.goto(`${base}/#/imagens`);
+  await page.goto(`${base}/?demo=1#/imagens`);
   await page.getByRole('heading',{name:/Nano Visual Fidelity/}).waitFor();
   // foto sintética: peça cinza com furos e uma inscrição, desenhada no navegador
   const b64=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=1200;c.height=900;const x=c.getContext('2d');x.fillStyle='#8a8d91';x.fillRect(0,0,1200,900);x.fillStyle='#3c3f43';for(const [a,b] of [[300,300],[900,300],[300,600],[900,600]]){x.beginPath();x.arc(a,b,55,0,7);x.fill()}x.fillStyle='#e8e8e8';x.font='64px sans-serif';x.fillText('SINTETICA 0001',330,470);return c.toDataURL('image/png').split(',')[1]});
