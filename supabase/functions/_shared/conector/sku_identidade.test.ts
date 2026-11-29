@@ -37,7 +37,7 @@ test("ativo com histórico, duplicidade ativa, inativo e estado desconhecido nã
   ] as const) {
     const r = await consultar(data);
     assert.equal(r.estado_identidade, estado);
-    assert.equal(r.produto, undefined);
+    assert.equal(r.produto?.situacao, estado === "somente_historico" ? "I" : undefined);
     assert.equal(r.bloqueia_alteracao_por_sku, true);
   }
 });
