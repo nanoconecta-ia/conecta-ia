@@ -6,6 +6,7 @@ import { AtivoAprovado } from "../componentes/AtivoAprovado.tsx";
 import { IconeMA } from "../componentes/IconeMA.tsx";
 import { iconeDaRaiz, VERSAO_BIBLIOTECA_MA } from "../lib/maIcones.ts";
 import { IndicadoresInicio } from "./IndicadoresInicio.tsx";
+import { FaixaEntradaLojista } from "../componentes/FaixaEntradaLojista.tsx";
 import { urlLojaPublica } from "../lib/lojaHost.ts";
 const numero=(n:number|null|undefined)=>n==null?"—":n.toLocaleString("pt-BR");
 export function InicioAprovado({loja}:{loja:Loja}){
@@ -13,6 +14,7 @@ export function InicioAprovado({loja}:{loja:Loja}){
  return <section className="ap-inicio" data-inicio-layout="aprovado-v2">
   <div className="ap-heading"><div><span className="ap-eyebrow">CONECTA.IA · PLATAFORMA DE ENRIQUECIMENTO</span><h1>Hoje no catálogo</h1><p>{loja.nome} · o Nano.IA organiza o catálogo, as evidências e as próximas decisões.</p></div><AtivoAprovado nome="robo" tamanho={116}/></div>
   <IndicadoresInicio fila={dados?.fila} erro={dados?.erro}/>
+  <FaixaEntradaLojista lojaId={loja.id} lojaSlug={loja.slug} produtosEspelho={dados?.total} propostasFila={dados?.fila} publicados={dados?.publicados}/>
   {loja.slug==="mobis"&&<MapaOperacionalMobis dados={dados}/>}
 
   <div className="ap-kicker"><span>Origem, inteligência e experiência comercial</span><b>Dados da loja autenticada · {loja.ambiente==="producao"?"ambiente interno":"ambiente de teste"}</b></div>

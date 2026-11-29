@@ -95,3 +95,48 @@
 
 /* Marca Conecta.IA aprovada: apenas identidade da plataforma. */
 .marca-conecta-nova{display:flex;align-items:center;gap:9px;min-width:0}.marca-conecta-nova svg{width:35px;height:35px;flex:none}.marca-conecta-nova>span{min-width:0}.ap-identidade .marca-conecta-nova strong{font-size:20px;letter-spacing:-.7px;color:inherit}.ap-identidade .marca-conecta-nova strong span{color:#36b9ee}.ap-identidade .marca-conecta-nova small{font-size:6px;letter-spacing:.8px;line-height:1.4;white-space:nowrap}
+
+/* Faixa de entrada do lojista (FaixaEntradaLojista.tsx) — MA DISPLAY · caminho 4 passos */
+.ap-faixa-entrada{margin:28px 0 8px;padding:24px 22px;background:var(--cartao);border:1px solid var(--borda);border-radius:9px}
+.ap-faixa-entrada .ap-heading{margin-bottom:14px}
+.ap-passos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;list-style:none;padding:0;margin:0 0 20px}
+.ap-passos li{padding:18px 16px;border:1px solid var(--borda);background:#fafaf8;border-radius:8px;display:flex;flex-direction:column;gap:6px}
+.ap-passos li.pendente{border-color:#e2181a55;background:#fdf3f3}
+.ap-passos li.atencao{border-color:#c38f69;background:#f4eade}
+.ap-passos li.feito{border-color:#a9c3a9;background:#eff5ec}
+.ap-passo-topo{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.ap-passo-n{font-size:22px;font-weight:650;color:var(--suave)}
+.ap-passos h3{font-size:13px;margin:0}
+.ap-passos p{font-size:10px;line-height:1.55;color:var(--suave);margin:0 0 6px;min-height:38px}
+.ap-passos a{font-size:11px;font-weight:600;text-decoration:none;margin-top:auto;border-top:1px solid var(--borda);padding-top:8px}
+.ap-conectores-grade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 18px}
+.ap-conectores-grade article{padding:18px 16px;border:1px solid var(--borda);background:#fafaf8;border-radius:8px;display:flex;flex-direction:column;gap:6px}
+.ap-conectores-grade h3{font-size:14px;margin:4px 0 2px}
+.ap-conectores-grade p{font-size:11px;color:var(--suave);line-height:1.6;margin:0 0 8px;min-height:52px}
+.ap-conectores-grade a{font-size:11px;font-weight:600;text-decoration:none;border-top:1px solid var(--borda);padding-top:8px;margin-top:auto}
+.ap-auto-chip{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;padding:12px 15px;border:1px solid var(--borda);border-radius:7px;background:#f4f6f8;font-size:11px;color:var(--suave)}
+.ap-auto-chip strong{color:var(--marca-forte);font-size:11px}
+.ap-auto-chip code{font-family:monospace;font-size:10px;background:#fff;padding:1px 5px;border-radius:3px;border:1px solid var(--borda)}
+.ap-auto-chip[data-auto-status=pausado-total]{background:#fdf3f3;border-color:#e2181a55}
+@media(max-width:1150px){.ap-passos{grid-template-columns:repeat(2,1fr)}.ap-conectores-grade{grid-template-columns:1fr}}
+@media(max-width:780px){.ap-passos{grid-template-columns:1fr}.ap-passos p,.ap-conectores-grade p{min-height:0}}
+
+/* Árvore técnica pai/filho (ArvoreTecnicaMotor.tsx) — ilustrativa, sem OEM */
+.ap-arvore-tecnica{margin:28px 0 8px;padding:24px 22px;background:var(--cartao);border:1px solid var(--borda);border-radius:9px}
+.ap-arvore-raiz,.ap-arvore-filhos{list-style:none;padding:0;margin:0}
+.ap-arvore-filhos{padding-left:26px;border-left:2px solid var(--borda);margin:6px 0 10px 22px}
+.ap-arvore-no{margin:10px 0}
+.ap-arvore-cartao{display:flex;gap:14px;align-items:flex-start;padding:12px 14px;border:1px solid var(--borda);border-radius:8px;background:#fafaf8}
+.ap-arvore-cartao[data-arvore-nivel="0"],.ap-arvore-no[data-arvore-nivel="0"]>.ap-arvore-cartao{background:#eff5ec;border-color:#a9c3a9}
+.ap-arvore-icone{display:inline-flex;flex-shrink:0;width:48px;height:48px;align-items:center;justify-content:center;border-radius:6px;background:#fff;border:1px solid var(--borda)}
+.ap-arvore-texto{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ap-arvore-texto strong{font-size:14px;color:var(--marca-forte)}
+.ap-arvore-texto small{font-size:11px;color:var(--suave);line-height:1.5}
+.ap-arvore-id{font-family:monospace;font-size:10px;color:var(--dim2,#8A9196);background:transparent;border:0;padding:0;margin-top:2px}
+@media(max-width:780px){.ap-arvore-filhos{padding-left:14px;margin-left:12px}.ap-arvore-cartao{padding:10px 12px}}
+
+/* Abas da árvore técnica por sistema (ArvoreTecnicaSistemas.tsx) */
+.ap-arvore-abas{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 18px;padding-bottom:12px;border-bottom:1px solid var(--borda)}
+.ap-arvore-aba{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;background:transparent;border:1px solid var(--borda);border-radius:999px;font-size:12px;color:var(--suave);cursor:pointer;min-height:38px}
+.ap-arvore-aba.ativa{background:var(--marca);color:#fff;border-color:var(--marca)}
+.ap-arvore-aba:not(.ativa):hover{background:#fafaf8}
