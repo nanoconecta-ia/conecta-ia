@@ -5244,11 +5244,31 @@ function planejarConsultas(d, orc = ORCAMENTO_PADRAO, lista = FABRICANTES_INICIA
         alvo: "web",
         observacao: "SKU interno (pode ser código do distribuidor)"
     });
-    for (const o of (d.oem ?? []).filter((x)=>x.trim()))todas.push({
+    const oemsConhecidos = (d.oem ?? []).filter((x)=>x.trim());
+    for (const o of oemsConhecidos)todas.push({
         etapa: "oem",
         texto: `${aspas(o)} ${peca}`.trim(),
         alvo: "web"
     });
+    if (d.sku?.trim() && oemsConhecidos.length === 0) {
+        const identificacao = [
+            motor,
+            veiculo
+        ].filter(Boolean).join(" ") || peca.slice(0, 60);
+        const contexto = marca || peca.slice(0, 60);
+        todas.push({
+            etapa: "oem",
+            texto: `${aspas(d.sku)} ${identificacao} OEM`.trim(),
+            alvo: "web",
+            observacao: "Pesquisa exploratoria: OEM candidato, nao validado nem cadastrado."
+        });
+        todas.push({
+            etapa: "oem",
+            texto: `${aspas(d.sku)} ${contexto} referencia original`.trim(),
+            alvo: "web",
+            observacao: "Pesquisa exploratoria: referencia candidata; exige catalogo tecnico e aprovacao humana."
+        });
+    }
     if (d.gtin?.trim()) {
         if (gtinValido(d.gtin.trim())) todas.push({
             etapa: "gtin",

@@ -397,6 +397,53 @@ function precisaDetalhe(l, e, agora, maxIdadeMs = 24 * 3600_000) {
     if (num(l.preco) !== num(e.preco) || num(l.estoque?.saldoVirtualTotal) !== num(e.estoque)) return true;
     return !e.sincronizado_em || agora - Date.parse(e.sincronizado_em) > maxIdadeMs;
 }
+const MAX_IMAGENS_GALERIA = 8;
+const urlHttps = (v)=>{
+    const t = txt(v);
+    if (!t) return null;
+    try {
+        const u = new URL(t);
+        return u.protocol === "https:" ? u.toString() : null;
+    } catch  {
+        return null;
+    }
+};
+function extrairImagensBling(blingId, d) {
+    const m = d?.midia?.imagens;
+    if (!m) return [];
+    const vistas = new Set();
+    const out = [];
+    const lerLista = (lista, tipo, campo)=>{
+        if (!Array.isArray(lista)) return;
+        for (const it of lista){
+            const url = urlHttps(it?.[campo] ?? it?.link);
+            if (!url || vistas.has(url)) continue;
+            vistas.add(url);
+            out.push({
+                bling_id: blingId,
+                url,
+                ordem: out.length,
+                tipo_bling: tipo
+            });
+        }
+    };
+    lerLista(m.externas, "externa", "link");
+    lerLista(m.internas, "interna", "link");
+    return out.slice(0, MAX_IMAGENS_GALERIA);
+}
+function interpretarPaginaBling(resposta) {
+    const d = resposta?.data;
+    if (!Array.isArray(d) || d.some((x)=>!x || typeof x !== "object" || !Number.isSafeInteger(x.id) || x.id <= 0)) return {
+        erro: "Resposta de listagem inválida do Bling"
+    };
+    return {
+        itens: d
+    };
+}
+function interpretarDetalheBling(resposta, id) {
+    const d = resposta?.data;
+    return d && typeof d === "object" && !Array.isArray(d) && d.id === id ? d : null;
+}
 const LIMITE = 100, INTERVALO_MS = 350;
 function resumirExcluido(lojaId, item, anterior, agoraISO) {
     const base = mapearProduto(lojaId, {
@@ -416,7 +463,7 @@ function resumirExcluido(lojaId, item, anterior, agoraISO) {
         sincronizado_em: agoraISO
     };
 }
-async function sincronizar(lojaId, p, orcamentoMs = 100_000) {
+async function sincronizar(lojaId, p, orcamentoMs = 100_000, forcarSkus = new Set()) {
     const ini = p.agora();
     const r = {
         paginas: 0,
@@ -437,11 +484,23 @@ async function sincronizar(lojaId, p, orcamentoMs = 100_000) {
     let lote = [];
     let falhasDetalhe = 0;
     let falhasSku = 0;
+    let imagensLote = [];
     const descarregar = async ()=>{
         if (lote.length) {
             await p.gravar(lote);
             r.gravados += lote.length;
             lote = [];
+        }
+        if (imagensLote.length && p.registrarImagens) {
+            const pend = imagensLote;
+            imagensLote = [];
+            try {
+                r.imagensNovas = (r.imagensNovas ?? 0) + await p.registrarImagens(pend);
+            } catch  {
+                await p.registrarErro("falha ao registrar imagens do Bling", {
+                    produtos: new Set(pend.map((i)=>i.bling_id)).size
+                });
+            }
         }
     };
     const incluir = async (linha)=>{
@@ -457,6 +516,38 @@ async function sincronizar(lojaId, p, orcamentoMs = 100_000) {
         lote.push(linha);
         if (lote.length >= 50) await descarregar();
     };
+    const jaLidos = new Set();
+    for (const e of ex.values()){
+        if (!e.sku || !forcarSkus.has(e.sku) || e.situacao === "E" || e.situacao === "ausente") continue;
+        const idNum = Number(e.bling_id);
+        if (!Number.isSafeInteger(idNum) || idNum <= 0) continue;
+        const d = await p.detalhe(idNum);
+        r.detalhes++;
+        await p.espera(INTERVALO_MS);
+        if (!d) {
+            await p.registrarErro("detalhe indisponível", {
+                bling_id: idNum,
+                forcado: true
+            });
+            continue;
+        }
+        const lista = {
+            id: idNum,
+            codigo: e.sku ?? undefined,
+            nome: e.nome ?? undefined,
+            preco: e.preco ?? undefined,
+            situacao: e.situacao ?? undefined,
+            formato: e.formato ?? undefined,
+            idProdutoPai: e.pai_bling_id ? Number(e.pai_bling_id) : undefined,
+            estoque: e.estoque != null ? {
+                saldoVirtualTotal: e.estoque
+            } : undefined
+        };
+        await incluir(mapearProduto(lojaId, lista, d, new Date(p.agora()).toISOString()));
+        if (p.registrarImagens) imagensLote.push(...extrairImagensBling(e.bling_id, d));
+        jaLidos.add(e.bling_id);
+    }
+    if (jaLidos.size) await descarregar();
     for (const grupo of [
         "ativos",
         "inativos",
@@ -508,7 +599,8 @@ async function sincronizar(lojaId, p, orcamentoMs = 100_000) {
                     ...it,
                     situacao: "E"
                 } : it;
-                if (!precisaDetalhe(listado, anterior, p.agora())) continue;
+                if (jaLidos.has(id)) continue;
+                if (!(listado.codigo && forcarSkus.has(listado.codigo)) && !precisaDetalhe(listado, anterior, p.agora())) continue;
                 if (p.agora() - ini > orcamentoMs) {
                     await descarregar();
                     r.erro = "tempo esgotado durante a leitura dos detalhes";
@@ -533,6 +625,7 @@ async function sincronizar(lojaId, p, orcamentoMs = 100_000) {
                 const linha = mapearProduto(lojaId, listado, d, new Date(p.agora()).toISOString());
                 if (grupo === "excluidos") linha.situacao = "E";
                 await incluir(linha);
+                if (p.registrarImagens && grupo !== "excluidos") imagensLote.push(...extrairImagensBling(id, d));
             }
             if (pg.itens.length < LIMITE) break;
         }
@@ -560,7 +653,7 @@ async function sincronizar(lojaId, p, orcamentoMs = 100_000) {
     return r;
 }
 
-return { mapearProduto: mapearProduto, precisaDetalhe: precisaDetalhe, resumirExcluido: resumirExcluido, sincronizar: sincronizar };
+return { mapearProduto: mapearProduto, precisaDetalhe: precisaDetalhe, MAX_IMAGENS_GALERIA: MAX_IMAGENS_GALERIA, extrairImagensBling: extrairImagensBling, interpretarPaginaBling: interpretarPaginaBling, interpretarDetalheBling: interpretarDetalheBling, resumirExcluido: resumirExcluido, sincronizar: sincronizar };
 })();
 
 // ---------- supabase/functions/_shared/bling_webhook.ts ----------

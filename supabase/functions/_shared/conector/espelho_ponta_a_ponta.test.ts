@@ -20,7 +20,7 @@ let t = Date.parse("2026-10-25T12:00:00Z");
 
 function portasReais(lojaId: string, lista: ItemLista[]): PortasSync {
   return {
-    listarPagina: async (pg, lim) => ({ itens: lista.slice((pg - 1) * lim, pg * lim) }),
+    listarPagina: async (pg, lim, grupo) => ({ itens: (!grupo || grupo === "ativos") ? lista.slice((pg - 1) * lim, pg * lim) : [] }),
     detalhe: async (id) => { const i = lista.find((x) => x.id === id)!; return { id, codigo: i.codigo, nome: i.nome, preco: i.preco, situacao: i.situacao, estoque: i.estoque, marca: "", precoCusto: 9.99, fornecedor: { nome: "SEGREDO" } }; },
     existentes: async () => (db.json(`select coalesce(jsonb_agg(jsonb_build_object('bling_id', bling_id, 'sku', sku, 'nome', nome, 'preco', preco, 'estoque', estoque, 'situacao', situacao, 'sincronizado_em', sincronizado_em)), '[]') from public.produtos where loja_id = '${lojaId}'`) ?? []) as Existente[],
     gravar: async (linhas) => {

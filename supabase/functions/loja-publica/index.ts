@@ -44,6 +44,9 @@ Deno.serve(async (req) => {
   if (host && loja.ambiente !== "producao") return json({ erro: "Loja ainda em preparação." }, 404);
   const fase = loja.ambiente === "producao" ? "producao" : "teste";
   const faseCliente = modoCliente(fase, loja.modo_venda);
+  // Regra mestra: catálogo informativo NÃO mostra preço nem estoque do Bling.
+  // Preço do Bling não é preço autorizado para exibição pública.
+  const suprimirPreco = fase === "teste" || faseCliente.modo_venda === "catalogo";
   // Prévia controlada: somente Mobis no link de teste por slug (nunca por domínio)
   // e somente SKUs selecionados pelo lojista com exibicao_teste=true.
   // A prévia não é indexável, não anuncia preço/estoque nem homologa aplicações.
@@ -231,8 +234,8 @@ Deno.serve(async (req) => {
     [l.sku, categoriaPorNo.get(l.taxonomia_no_id ?? "") ?? null]));
   const produtos = montarVitrine((linhas ?? []).map((l: Record<string, unknown>) => ({
     ...l,
-    preco: modoPreviaCatalogo || loja.slug === "mobis" ? null : l.preco,
-    estoque: modoPreviaCatalogo || loja.slug === "mobis" ? null : l.estoque,
+    preco: suprimirPreco ? null : l.preco,
+    estoque: suprimirPreco ? null : l.estoque,
     imagem: imagens.get(String(l.sku)) ?? null,
   }) as never), loja.whatsapp, urlDoProduto)
     .map((produto) => ({
@@ -265,7 +268,8 @@ Deno.serve(async (req) => {
 
   // banners de oferta no ar (loja_banners): só produto publicado e dentro do período; falha aqui não derruba a vitrine
   const { data: bn } = await sb.rpc("banners_da_vitrine", { p_loja: loja.id });
-  const banners = montarBanners(Array.isArray(bn) ? bn : [], loja.whatsapp, urlDoProduto);
+  const bannersRaw = montarBanners(Array.isArray(bn) ? bn : [], loja.whatsapp, urlDoProduto);
+  const banners = suprimirPreco ? bannersRaw.map(b => ({ ...b, preco: null })) : bannersRaw;
   // tema da loja (cores/fonte/logo/ícone); sem tema salvo => perfil padrão. As variáveis CSS são calculadas aqui, de valores já validados.
   const { data: tm } = await sb.from("loja_tema").select("cor_primaria, cor_destaque, cor_bloco, fonte, logo_url, icone_url").eq("loja_id", loja.id).maybeSingle();
   const fonteTema = (FONTES as readonly string[]).includes(tm?.fonte) ? (tm!.fonte as Fonte) : "inter";
