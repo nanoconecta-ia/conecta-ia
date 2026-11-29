@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="#14181B" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="aco" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F2F6F8"/><stop offset=".45" stop-color="#C4C9CD"/>
+      <stop offset=".75" stop-color="#8A9196"/><stop offset="1" stop-color="#4C5257"/>
+    </linearGradient>
+    <linearGradient id="grafite" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3A4149"/><stop offset="1" stop-color="#1F2327"/>
+    </linearGradient>
+    <linearGradient id="vermelho" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F23B3D"/><stop offset="1" stop-color="#B9141A"/>
+    </linearGradient>
+    <linearGradient id="oleo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C9A050"/><stop offset="1" stop-color="#7A5A20"/>
+    </linearGradient>
+  </defs>
+  <!-- galão (corpo retangular com cantos arredondados) -->
+  <path d="M16 18 h28 v34 a4 4 0 0 1 -4 4 h-20 a4 4 0 0 1 -4 -4 z" fill="url(#grafite)" stroke="#14181B" stroke-width="1.4"/>
+  <!-- gargalo -->
+  <rect x="26" y="10" width="8" height="8" fill="url(#aco)" stroke="#14181B"/>
+  <!-- tampa com acento vermelho -->
+  <rect x="24" y="8" width="12" height="4" fill="url(#vermelho)" stroke="#14181B"/>
+  <!-- rótulo central em aço -->
+  <rect x="20" y="28" width="20" height="14" fill="url(#aco)" stroke="#14181B"/>
+  <!-- gota de óleo no rótulo -->
+  <path d="M30 32 c-2 3 -3 5 -3 7 a3 3 0 0 0 6 0 c0 -2 -1 -4 -3 -7 z" fill="url(#oleo)" stroke="#14181B" stroke-width="0.9"/>
+  <!-- chama de ponta (acento vermelho, topo) -->
+  <path d="M30 4 c0 2 2 2 2 4 c0 1 -2 1 -2 3 c0 -2 -2 -2 -2 -3 c0 -2 2 -2 2 -4 z" fill="url(#vermelho)" stroke="#14181B" stroke-width="0.8"/>
+</svg>

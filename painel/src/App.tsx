@@ -30,6 +30,7 @@ import { VitrineDemo } from "./paginas/VitrineDemo.tsx";
 import { Loja } from "./paginas/Loja.tsx";
 import { LojaMobisNova } from "./paginas/LojaMobisNova.tsx";
 import { PaginaAplicacaoMobis } from "./paginas/PaginaAplicacaoMobis.tsx";
+import { MADisplayCatalogo } from "./paginas/MADisplayCatalogo.tsx";
 import { entradaAdministrativa, lojaMobisPorHost } from "./lib/lojaHost.ts";
 import { Aparencia } from "./paginas/Aparencia.tsx";
 import { AparenciaMobis } from "./paginas/AparenciaMobis.tsx";
@@ -137,6 +138,7 @@ export function App() {
 
   const filhoMobis = caminho.match(/^\/a\/([a-z0-9-]{4,110})$/);
   if (filhoMobis) return <PaginaAplicacaoMobis slug={filhoMobis[1]} />;
+  if (caminho === "/ma-display" || caminho === "/loja/mobis/ma-display") return <MADisplayCatalogo />;
   const detalheMobis = caminho.match(/^\/loja\/mobis\/(veiculo|sistema)\/([^/?#]{1,100})$/);
   if (detalheMobis) return <LojaMobisNova key={caminho} slug="mobis"
     contexto={{tipo: detalheMobis[1] as "veiculo"|"sistema", valor:decodeURIComponent(detalheMobis[2])}} />;
