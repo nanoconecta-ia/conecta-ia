@@ -82,8 +82,8 @@
     {
       "id": "ma.veiculo.hr-caminhao",
       "arquivo": "veiculo-hr-caminhao.svg",
-      "rotulo": "HR / Caminhão",
-      "conceito": "Caminhão leve com cabine e caçamba (categoria HR)",
+      "rotulo": "HR",
+      "conceito": "Família Hyundai HR — variantes Chassi, Baú e Plataforma (norma 28/11); SVG atual é silhueta genérica até homologação das três variantes",
       "estado": "candidato"
     },
     {
@@ -96,8 +96,8 @@
     {
       "id": "ma.veiculo.furgao",
       "arquivo": "veiculo-furgao.svg",
-      "rotulo": "Furgão/Van",
-      "conceito": "Furgão longo com porta lateral",
+      "rotulo": "Furgão",
+      "conceito": "Furgão longo com porta lateral (Van é classe distinta; não misturar, conforme norma 28/11)",
       "estado": "candidato"
     },
     {
