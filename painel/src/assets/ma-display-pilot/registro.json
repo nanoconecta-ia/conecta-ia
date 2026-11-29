@@ -43,6 +43,83 @@
       "rotulo": "Injeção",
       "conceito": "Bico injetor com leque de spray",
       "estado": "candidato"
+    },
+    {
+      "id": "ma.arrefecimento",
+      "arquivo": "arrefecimento.svg",
+      "rotulo": "Arrefecimento",
+      "conceito": "Radiador com colmeia e ventoinha",
+      "estado": "candidato"
+    },
+    {
+      "id": "ma.eletrica",
+      "arquivo": "eletrica.svg",
+      "rotulo": "Elétrica",
+      "conceito": "Bateria com terminais e símbolo de raio",
+      "estado": "candidato"
+    },
+    {
+      "id": "ma.transmissao",
+      "arquivo": "transmissao.svg",
+      "rotulo": "Transmissão",
+      "conceito": "Par de engrenagens acopladas",
+      "estado": "candidato"
+    },
+    {
+      "id": "ma.filtragem",
+      "arquivo": "filtragem.svg",
+      "rotulo": "Filtragem",
+      "conceito": "Filtro cilíndrico com papel plissado",
+      "estado": "candidato"
+    },
+    {
+      "id": "ma.lubrificacao",
+      "arquivo": "lubrificacao.svg",
+      "rotulo": "Lubrificação",
+      "conceito": "Galão de óleo com rótulo e gota",
+      "estado": "candidato"
+    },
+    {
+      "id": "ma.veiculo.hr-caminhao",
+      "arquivo": "veiculo-hr-caminhao.svg",
+      "rotulo": "HR / Caminhão",
+      "conceito": "Caminhão leve com cabine e caçamba (categoria HR)",
+      "estado": "candidato"
+    },
+    {
+      "id": "ma.veiculo.picape",
+      "arquivo": "veiculo-picape.svg",
+      "rotulo": "Picape",
+      "conceito": "Picape cabine dupla com caçamba curta",
+      "estado": "candidato"
+    },
+    {
+      "id": "ma.veiculo.furgao",
+      "arquivo": "veiculo-furgao.svg",
+      "rotulo": "Furgão/Van",
+      "conceito": "Furgão longo com porta lateral",
+      "estado": "candidato"
+    },
+    {
+      "id": "ma.veiculo.suv",
+      "arquivo": "veiculo-suv.svg",
+      "rotulo": "SUV",
+      "conceito": "Utilitário esportivo com rack de teto",
+      "estado": "candidato"
+    },
+    {
+      "id": "ma.veiculo.passeio",
+      "arquivo": "veiculo-passeio.svg",
+      "rotulo": "Passeio",
+      "conceito": "Automóvel passeio rebaixado (sedan/hatch)",
+      "estado": "candidato"
+    },
+    {
+      "id": "ma.veiculo.moto",
+      "arquivo": "veiculo-moto.svg",
+      "rotulo": "Moto",
+      "conceito": "Motocicleta com tanque e carenagem",
+      "estado": "candidato"
     }
   ]
 }
