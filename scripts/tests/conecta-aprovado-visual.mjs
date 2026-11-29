@@ -5,7 +5,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const root=new URL('../../',import.meta.url).pathname,painel=root+'painel/';
 const require=createRequire(painel+'package.json'),{chromium}=require('playwright');
-const remoto=process.env.WORKSPACE_BASE_URL,base=(remoto??'http://127.0.0.1:4255/')+'?demo=1';
+const remoto=process.env.WORKSPACE_BASE_URL,base=remoto??'http://127.0.0.1:4255/';
 const servidor=remoto?null:spawn(process.execPath,[painel+'node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','4255'],{cwd:painel,stdio:'ignore'});
 const L='aaaaaaaa-0000-0000-0000-000000000001',REF='dsfzhsrudriqkumtlqwj';
 const sessao={access_token:'sintetico.sintetico.sintetico',refresh_token:'sintetico',token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'11111111-1111-1111-1111-111111111111',aud:'authenticated',role:'authenticated',email:'teste@exemplo.invalid',app_metadata:{},user_metadata:{},created_at:'2026-01-01T00:00:00Z'}};

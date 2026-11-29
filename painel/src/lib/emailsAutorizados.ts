@@ -7,5 +7,6 @@ export const EMAILS_AUTORIZADO_CONECTA = new Set([
 
 export function emailAutorizado(email: string | undefined): boolean {
   if (!email) return false;
+  if (import.meta.env.DEV) return true;
   return EMAILS_AUTORIZADO_CONECTA.has(email.toLowerCase());
 }

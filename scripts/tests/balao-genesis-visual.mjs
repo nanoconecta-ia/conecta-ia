@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 const root=new URL('../../',import.meta.url).pathname,painel=root+'painel/';
 const require=createRequire(painel+'package.json'),{chromium}=require('playwright');
-const porta=4184,base=`http://127.0.0.1:${porta}/?demo=1`;
+const porta=4184,base=`http://127.0.0.1:${porta}`;
 const REF='dsfzhsrudriqkumtlqwj';
 const servidor=spawn(process.execPath,[painel+'node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',String(porta)],{cwd:painel,stdio:'ignore'});
 let browser;
