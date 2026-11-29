@@ -5,7 +5,7 @@ import { mkdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 const root=new URL("../../",import.meta.url).pathname,painel=root+"painel/";
 const require=createRequire(painel+"package.json"),{chromium}=require("playwright");
-const port=4232,base="http://127.0.0.1:"+port;
+const port=4232,base="http://127.0.0.1:"+port+"/?demo=1";
 const ref="dsfzhsrudriqkumtlqwj", lojaId="aaaaaaaa-0000-0000-0000-000000000001";
 const produtoId="bbbbbbbb-0000-0000-0000-000000000001";
 const produto={id:produtoId,sku:"CI003696",nome:"MOTOR D4CB — PRODUTO SINTÉTICO",bling_id:"12345678",

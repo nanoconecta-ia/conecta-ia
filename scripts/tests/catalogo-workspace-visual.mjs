@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 const root = new URL("../../", import.meta.url).pathname;
 const painel = root + "painel/";
 const require = createRequire(painel + "package.json"), { chromium } = require("playwright");
-const port = 4213, base = `http://127.0.0.1:${port}`;
+const port = 4213, base = `http://127.0.0.1:${port}/?demo=1`;
 const REF = "dsfzhsrudriqkumtlqwj", lojaId = "aaaaaaaa-0000-0000-0000-000000000001";
 const server = spawn(process.execPath, [painel+"node_modules/vite/bin/vite.js","--host","127.0.0.1","--port",String(port)], {cwd:painel,stdio:"ignore"});
 let browser;

@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 const root=new URL('../../',import.meta.url).pathname,painel=root+'painel/';
 const require=createRequire(painel+'package.json'),{chromium}=require('playwright');
-const porta=4192,base=`http://127.0.0.1:${porta}`;
+const porta=4192,base=`http://127.0.0.1:${porta}/?demo=1`;
 const REF='dsfzhsrudriqkumtlqwj',saida=process.env.SAIDA||root+'docs/evidencias/chat-tela-cheia/';await (await import('node:fs/promises')).mkdir(saida,{recursive:true});
 const servidor=spawn(process.execPath,[painel+'node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',String(porta)],{cwd:painel,stdio:'ignore'});
 let browser;
