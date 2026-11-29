@@ -2,7 +2,7 @@
   "versao": 1,
   "entrada": "supabase/functions/assistente/index.ts",
   "externo": "npm:@supabase/supabase-js@2.117.3",
-  "artefato_sha256": "eddb3af114aa5f9ec9bb2da6e93a6f97062938e776c62f27142bac8b9b11eec6",
+  "artefato_sha256": "3b7e4b488bdf0ef0aa7dcdb8526d9f5dd541fa0e666df2973701476e42622ea2",
   "fontes": [
     {
       "path": "supabase/functions/_shared/intencoes.ts",
@@ -150,7 +150,7 @@
     },
     {
       "path": "supabase/functions/_shared/busca_segura/plano_pesquisa.ts",
-      "sha256": "05a4df240a937b9dafd0d103a8f3c4b1c7212e7a9a90f18e4aa7a4ec5015c174"
+      "sha256": "aeb5a605d4d7e6dbbff330b9ac90b07d5994e1e54aab5384bdda1ec92d8f8e3c"
     },
     {
       "path": "supabase/functions/_shared/busca_segura/investigacao.ts",
