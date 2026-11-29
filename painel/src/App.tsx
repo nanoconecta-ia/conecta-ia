@@ -7,6 +7,7 @@ import { useLojas, useSessao } from "./lib/dados.ts";
 import { ir, useRota } from "./lib/rota.ts";
 import { supabase } from "./supabase.ts";
 import { Entrar, Recuperar, Redefinir } from "./paginas/Acesso.tsx";
+import { emailAutorizado } from "./lib/emailsAutorizados.ts";
 import { VisaoGeral } from "./paginas/VisaoGeral.tsx";
 import { Banners } from "./paginas/Banners.tsx";
 import { Catalogo } from "./paginas/Catalogo.tsx";
@@ -160,6 +161,15 @@ export function App() {
 
   if (!demoAtivo && sessao && PAIR_ATIVO && caminho === "/autorizar-agente") return <AutorizarAgente codigo={query.get("c") ?? ""} />;
   if (!demoAtivo && sessao && PAIR_ATIVO && caminho === "/parear") return <ParearAprovador codigo={query.get("c") ?? ""} email={sessao?.user.email ?? null} />;
+  // Validação de email autorizado: se sessão existe mas email não está na lista, nega acesso
+  if (!demoAtivo && sessao && !emailAutorizado(sessao.user.email)) {
+    return <div className="entrada-aprovada ap-recuperacao" role="alert">
+      <p><strong>Acesso negado.</strong></p>
+      <p>Seu e-mail não está autorizado para acessar o Conecta.IA nesta instância.</p>
+      <p>E-mail: <code>{sessao.user.email}</code></p>
+      <button onClick={() => void supabase.auth.signOut().then(() => ir("/"))}>Sair</button>
+    </div>;
+  }
   const loja = demoAtivo ? demo?.lojaDemo ?? null : lojas?.[0] ?? null;
   const bloqueada = rotaBloqueada(caminho, { conectorAtivo: CONECTOR_ATIVO, centralAtiva: CENTRAL_ATIVA }, ROTAS_DO_CONECTOR, ROTAS_DA_CENTRAL); // backend não publicado ou exige aceite
   const res = { esq: 0, dir: 0 };
