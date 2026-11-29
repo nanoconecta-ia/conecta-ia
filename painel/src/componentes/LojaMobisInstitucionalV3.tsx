@@ -28,8 +28,8 @@ export const SETORES_MOBIS_V3:readonly Setor[]=[
   {nome:"Suspensão",chave:"suspensao",icone:suspensaoIcon,termos:/suspens|amortec|bandeja|dire[cç][aã]o/i,maId:"sistema.suspensao"},
   {nome:"Transmissão",chave:"transmissao",icone:transmissaoIcon,termos:/transmiss|embreagem|c[aâ]mbio/i,maId:"sistema.transmissao"},
   {nome:"Elétrica",chave:"eletrica",icone:eletricaIcon,termos:/el[eé]tric|alternador|bateria|sensor/i,maId:"sistema.eletrica"},
-  {nome:"Carroceria",chave:"carroceria",icone:carroceriaIcon,termos:/carroceria|lataria|retrovisor|parachoque/i},
-  {nome:"Acessórios",chave:"acessorios",icone:acessoriosIcon,termos:/acess[oó]ri|ferramenta/i},
+  {nome:"Carroceria",chave:"carroceria",icone:carroceriaIcon,termos:/carroceria|lataria|retrovisor|parachoque/i,maId:"sistema.carroceria"},
+  {nome:"Acessórios",chave:"acessorios",icone:acessoriosIcon,termos:/acess[oó]ri|ferramenta/i,maId:"sistema.acessorios"},
 ];
 const normalizar=(t:string)=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const setorComCategoria=(s:Setor,categorias:readonly Categoria[])=>categorias.find(c=>
