@@ -1,7 +1,9 @@
 // Renderizador da biblioteca universal MA Display.
 // Geometria pura (24×24, traço uniforme) com película/acabamento via CSS.
+// Variante "realista" consulta mapa lateral maIconesRealistas; imagem sempre ILUSTRATIVA.
 // Nunca usa atlas histórico nem substitui ícone ausente por outra peça.
 import { iconeMA, PALETA_MA, type VarianteMA } from "../lib/maIcones.ts";
+import { realistaMA, ROTULO_ILUSTRATIVO } from "../lib/maIconesRealistas.ts";
 
 const COR_TRACO: Record<VarianteMA, string> = {
   grafite: PALETA_MA.grafite,
@@ -12,20 +14,50 @@ const COR_TRACO: Record<VarianteMA, string> = {
   gelo: PALETA_MA.gelo,
 };
 
+/** Apresentação do ícone: `vetor` usa geometria canônica (padrão); `realista` usa o raster
+ * ilustrativo vinculado em maIconesRealistas, com rótulo "Imagem ilustrativa — referência visual".
+ * Se não houver realista vinculado ao id, cai no vetor. */
+export type ApresentacaoMA = "vetor" | "realista";
+
 export function IconeMA({
   id,
   tamanho = 24,
   variante = "aco",
+  apresentacao = "vetor",
   titulo,
   className = "",
 }: {
   id: string | null | undefined;
   tamanho?: number;
   variante?: VarianteMA;
+  apresentacao?: ApresentacaoMA;
   titulo?: string;
   className?: string;
 }) {
   const ic = id ? iconeMA(id) : undefined;
+  const realista = apresentacao === "realista" ? realistaMA(id) : undefined;
+  if (realista && ic && ic.estado !== "revogado") {
+    const rotulo = titulo ?? ic.rotulo;
+    return (
+      <span
+        className={`ma-icone ma-icone-realista ${className}`.trim()}
+        data-ma-icone={ic.id}
+        data-ma-versao={ic.versao}
+        data-ma-apresentacao="realista"
+        data-ma-natureza={realista.natureza}
+        style={{ width: tamanho, height: tamanho, display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+      >
+        <img
+          src={realista.arquivo}
+          alt={`${rotulo} — ${ROTULO_ILUSTRATIVO}`}
+          title={ROTULO_ILUSTRATIVO}
+          loading="lazy"
+          decoding="async"
+          style={{ width: "100%", height: "100%", objectFit: "contain" }}
+        />
+      </span>
+    );
+  }
   if (!ic || ic.estado === "revogado") {
     return (
       <span
