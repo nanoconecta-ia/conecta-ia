@@ -1,0 +1,393 @@
+/* STUDIO NANO.IA — HMI industrial
+ * Paleta oficial M-STYLE V3 reforçada por tokens de HMI:
+ * grafite #1F2327 (superfície), aço escovado via gradient, vermelho #E2181A (alerta/ação crítica).
+ * Divisórias retangulares, cantos sutis, LEDs digitais, telemetria densa, zero poluição.
+ */
+
+.eni-main {
+  --bg: #0f1317;
+  --superficie: #1F2327;
+  --superficie-2: #171B1F;
+  --borda: #2b3137;
+  --borda-2: #3a4149;
+  --texto: #EAF2F6;
+  --texto-dim: #BFC3C7;
+  --texto-mais-dim: #8A9196;
+  --aco-grad: linear-gradient(180deg, #4C5257 0%, #2b3137 50%, #4C5257 100%);
+  --vermelho: #E2181A;
+  --vermelho-escuro: #B9141A;
+  --verde: #2DE07B;
+  --ambar: #E8B04B;
+  --azul: #4A90E2;
+
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 400px at 50% -100px, rgba(226,24,26,0.08) 0%, transparent 60%),
+    var(--bg);
+  color: var(--texto);
+  font-family: "Inter", system-ui, sans-serif;
+  padding: 0 0 60px;
+}
+.eni-producao {
+  background:
+    radial-gradient(1200px 400px at 50% -100px, rgba(226,24,26,0.22) 0%, transparent 60%),
+    var(--bg);
+}
+
+/* Cabeçalho */
+.eni-header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 24px;
+  align-items: center;
+  padding: 16px max(16px, calc((100vw - 1480px)/2));
+  background: linear-gradient(180deg, var(--superficie) 0%, var(--superficie-2) 100%);
+  border-bottom: 2px solid var(--vermelho);
+}
+.eni-marca { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.eni-marca-nome { font-size: clamp(1.3rem, 2.5vw, 1.9rem); font-weight: 900; letter-spacing: 0.05em; color: #FFFFFF; }
+.eni-marca-sub {
+  font-size: clamp(1rem, 2vw, 1.4rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--texto-dim);
+}
+.eni-marca-sub em { font-style: normal; color: var(--vermelho); }
+.eni-marca-tag {
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  color: var(--texto-mais-dim);
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.eni-marca-meta { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.eni-metrica {
+  display: flex; flex-direction: column;
+  padding: 6px 14px;
+  border-left: 1px solid var(--borda);
+  min-width: 90px;
+}
+.eni-metrica:first-child { border-left: none; }
+.eni-metrica span {
+  font-size: 10.5px;
+  letter-spacing: 0.15em;
+  color: var(--texto-mais-dim);
+  font-weight: 600;
+}
+.eni-metrica strong {
+  font-family: "JetBrains Mono", "Courier New", monospace;
+  font-size: 15px;
+  color: #FFFFFF;
+  font-weight: 700;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.eni-online { color: var(--verde) !important; }
+
+/* LEDs digitais */
+.eni-led {
+  width: 10px; height: 10px; border-radius: 50%;
+  display: inline-block;
+  box-shadow: 0 0 8px currentColor;
+}
+.eni-led-online    { background: var(--verde);    color: var(--verde); }
+.eni-led-homologacao { background: var(--ambar);  color: var(--ambar); }
+.eni-led-bloqueado { background: var(--vermelho); color: var(--vermelho); }
+.eni-led-neutro    { background: var(--texto-mais-dim); color: var(--texto-mais-dim); box-shadow: none; }
+
+/* Esteira de ambientes */
+.eni-esteira {
+  padding: 14px max(16px, calc((100vw - 1480px)/2));
+  background: #14181B;
+  border-bottom: 1px solid var(--borda);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 16px;
+  align-items: center;
+}
+.eni-esteira-prod { background: linear-gradient(180deg, #2a1416 0%, #1a0e0f 100%); border-bottom-color: var(--vermelho); }
+.eni-esteira-rotulo {
+  font-size: 11px; letter-spacing: 0.18em; color: var(--texto-mais-dim); font-weight: 700;
+}
+.eni-esteira ol {
+  list-style: none; padding: 0; margin: 0;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
+}
+.eni-esteira li { display: inline-flex; align-items: center; gap: 4px; }
+.eni-esteira button {
+  --cor-amb: var(--texto-mais-dim);
+  display: inline-flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 12px;
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  color: var(--texto-dim);
+  font-family: inherit;
+  cursor: pointer;
+  min-width: 78px;
+  transition: all 120ms ease;
+}
+.eni-esteira button:hover { border-color: var(--cor-amb); color: #FFFFFF; }
+.eni-esteira button:focus-visible { outline: 2px solid var(--cor-amb); outline-offset: 2px; }
+.eni-ambiente-ativo button {
+  background: var(--cor-amb); color: #FFFFFF; border-color: var(--cor-amb);
+  box-shadow: 0 0 20px rgba(255,255,255,0.1), inset 0 1px 0 rgba(255,255,255,0.2);
+}
+.eni-ambiente-num {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  opacity: 0.7;
+}
+.eni-ambiente-rot {
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  font-weight: 800;
+}
+.eni-ambiente-seta { color: var(--texto-mais-dim); font-size: 14px; padding: 0 2px; }
+.eni-alerta-prod {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  padding: 8px 14px;
+  background: rgba(226,24,26,0.15);
+  border: 1px solid var(--vermelho);
+  border-radius: 6px;
+  color: var(--vermelho);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Telemetria */
+.eni-telemetria {
+  padding: 20px max(16px, calc((100vw - 1480px)/2)) 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.eni-tel-item {
+  padding: 14px 16px;
+  background: var(--aco-grad);
+  background-attachment: fixed;
+  border: 1px solid var(--borda-2);
+  border-radius: 8px;
+  display: flex; flex-direction: column; gap: 4px;
+  position: relative;
+  overflow: hidden;
+}
+.eni-tel-item::before {
+  content: "";
+  position: absolute; top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.3) 50%, transparent 100%);
+}
+.eni-tel-rotulo { font-size: 10.5px; letter-spacing: 0.18em; color: var(--texto-mais-dim); font-weight: 700; }
+.eni-tel-valor {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 14px;
+  color: #FFFFFF;
+  display: inline-flex; align-items: center; gap: 8px;
+  letter-spacing: 0.04em;
+}
+.eni-tel-item small { font-size: 11px; color: var(--texto-dim); line-height: 1.4; }
+
+/* Módulos */
+.eni-modulos {
+  padding: 16px max(16px, calc((100vw - 1480px)/2));
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+}
+.eni-mod-card {
+  background: linear-gradient(180deg, var(--superficie) 0%, var(--superficie-2) 100%);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  padding: 18px 18px 14px;
+  display: flex; flex-direction: column; gap: 10px;
+  position: relative;
+}
+.eni-mod-card::before {
+  content: "";
+  position: absolute; top: 0; left: 18px; right: 18px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--vermelho) 0%, transparent 60%);
+  border-radius: 0 0 2px 2px;
+}
+.eni-mod-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.eni-mod-num {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  color: var(--vermelho);
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  display: block;
+  margin-bottom: 4px;
+}
+.eni-mod-cab h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: #FFFFFF;
+  letter-spacing: 0.02em;
+}
+.eni-mod-status {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  color: var(--texto-dim);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eni-mod-status-online { border-color: var(--verde); color: var(--verde); }
+.eni-mod-status-homologacao { border-color: var(--ambar); color: var(--ambar); }
+.eni-mod-status-bloqueado { border-color: var(--vermelho); color: var(--vermelho); }
+.eni-mod-resumo {
+  margin: 0;
+  color: var(--texto-dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.eni-mod-integracoes {
+  list-style: none; padding: 0; margin: 0;
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.eni-mod-integracoes li {
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  padding: 3px 9px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--texto-mais-dim);
+  letter-spacing: 0.02em;
+}
+.eni-mod-rodape {
+  display: flex; gap: 8px;
+  margin-top: 6px;
+  border-top: 1px solid var(--borda);
+  padding-top: 10px;
+}
+.eni-mod-abrir, .eni-mod-rollback {
+  flex: 1;
+  padding: 9px 12px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+.eni-mod-abrir {
+  background: #FFFFFF;
+  color: var(--superficie);
+  border: 1px solid #FFFFFF;
+}
+.eni-mod-abrir:hover:not(:disabled) { background: var(--texto); border-color: var(--texto); }
+.eni-mod-abrir:disabled { opacity: 0.4; cursor: not-allowed; }
+.eni-mod-rollback {
+  background: transparent;
+  color: var(--texto-dim);
+  border: 1px solid var(--borda-2);
+}
+.eni-mod-rollback:hover:not(:disabled) { color: #FFFFFF; border-color: var(--texto-dim); }
+.eni-mod-rollback:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Painel mobile (modo rápido do Porteiro) */
+.eni-mobile-approval {
+  margin: 16px max(16px, calc((100vw - 1480px)/2));
+  padding: 18px 20px;
+  background: linear-gradient(135deg, rgba(232,176,75,0.08) 0%, rgba(232,176,75,0.02) 100%);
+  border: 1px solid var(--ambar);
+  border-radius: 12px;
+}
+.eni-mobile-approval h3 {
+  margin: 0 0 8px;
+  color: var(--ambar);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  font-weight: 800;
+  display: flex; align-items: center; gap: 10px;
+}
+.eni-mobile-approval p {
+  margin: 0 0 12px;
+  color: var(--texto-dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.eni-mobile-acoes { display: flex; gap: 10px; flex-wrap: wrap; }
+.eni-botao-primario, .eni-botao-secundario {
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  letter-spacing: 0.02em;
+}
+.eni-botao-primario {
+  background: var(--vermelho);
+  color: #FFFFFF;
+  border: 1px solid var(--vermelho);
+}
+.eni-botao-primario:hover { background: var(--vermelho-escuro); border-color: var(--vermelho-escuro); }
+.eni-botao-secundario {
+  background: transparent;
+  color: var(--texto);
+  border: 1px solid var(--borda-2);
+}
+.eni-botao-secundario:hover { border-color: var(--texto-dim); }
+
+/* Rodapé */
+.eni-rodape {
+  padding: 20px max(16px, calc((100vw - 1480px)/2));
+  color: var(--texto-mais-dim);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.eni-rodape p { max-width: 900px; margin: 0; }
+
+/* Responsivo: smartphone destaca o painel do Porteiro, mantém módulos empilhados */
+@media (max-width: 720px) {
+  .eni-header { grid-template-columns: 1fr; gap: 12px; }
+  .eni-marca-meta { gap: 10px; }
+  .eni-metrica { padding: 6px 10px; min-width: 70px; }
+  .eni-esteira { grid-template-columns: 1fr; }
+  .eni-esteira ol { flex-wrap: wrap; justify-content: center; }
+  .eni-ambiente-seta { display: none; }
+  .eni-esteira button { min-width: 72px; padding: 5px 8px; }
+  .eni-telemetria { grid-template-columns: repeat(2, 1fr); padding: 12px; }
+  .eni-modulos { padding: 12px; }
+  .eni-mod-cab { flex-direction: column; align-items: flex-start; }
+  .eni-mod-status { max-width: none; }
+  .eni-mod-rodape { flex-direction: column; }
+  .eni-mobile-approval { order: -1; margin: 12px; }
+  .eni-mobile-acoes { flex-direction: column; }
+  .eni-botao-primario, .eni-botao-secundario { width: 100%; }
+}
+
+@media (max-width: 400px) {
+  .eni-marca-tag { display: none; }
+  .eni-metrica span { font-size: 9px; }
+  .eni-metrica strong { font-size: 13px; }
+}
+
+/* Modo claro (opcional: respeita preferência do SO em notebook; no HMI preferimos manter escuro) */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .eni-main {
+    /* mantido escuro intencionalmente: HMI industrial. */
+  }
+}
