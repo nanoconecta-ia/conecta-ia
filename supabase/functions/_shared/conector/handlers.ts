@@ -106,7 +106,7 @@ export function diagnosticarOcorrenciasSku(sku: string, achados: readonly any[])
 /** Escritas continuam exigindo uma única identidade; o diagnóstico não relaxa o porteiro. */
 async function produtoNoBling(c: ContextoFerramenta, sku: string) {
   const r = await ocorrenciasNoBling(c, sku);
-  if ("erro" in r) return r;
+  if (!("achados" in r) || !r.achados) return { erro: r.erro! } as const;
   if (r.achados.length === 0) return { erro: "Produto com código exato não encontrado entre ativos, inativos e excluídos; não criar duplicata sem busca completa." } as const;
   if (r.achados.length > 1) return { erro: "Mais de um produto no Bling com esse SKU; resolva a duplicidade antes.", diagnostico: diagnosticarOcorrenciasSku(sku, r.achados) } as const;
   return { produto: r.achados[0] } as const;
@@ -299,10 +299,11 @@ export const HANDLERS: Record<string, Handler> = {
   "bling.status.consultar": (_e, c) => c.dados.statusBling(),
   "bling.produtos.consultar": async (e, c) => {
     const r = await ocorrenciasNoBling(c, e.sku);
-    if ("erro" in r) return r;
+    if (!("achados" in r) || !r.achados) return { erro: r.erro! };
     const diagnostico = diagnosticarOcorrenciasSku(e.sku, r.achados);
     const base = { fonte: "Bling (leitura em tempo real)", lido_em: new Date().toISOString(), ...diagnostico };
-    if (diagnostico.estado_identidade === "ativo_unico") return { ...base, produto: filtrarProdutoBling(r.achados[0]) };
+    if (r.achados.length === 0) return { ...base, erro: "Produto com código exato não encontrado entre ativos, inativos e excluídos; não criar duplicata sem busca completa." };
+    if (r.achados.length === 1 && diagnostico.totais.desconhecidos === 0) return { ...base, produto: filtrarProdutoBling(r.achados[0]), ...(diagnostico.bloqueia_alteracao_por_sku ? { aviso: "Registro histórico; não atualizar nem publicar sem reativação aprovada." } : {}) };
     return { ...base, aviso: "Consulta concluída sem identidade ativa única e inequívoca. Não criar, atualizar, enriquecer ou publicar por este SKU; conferir IDs e situações com o lojista. Ocorrências históricas não são produtos disponíveis." };
   },
   "bling.categorias.consultar": async (e, c) => {
