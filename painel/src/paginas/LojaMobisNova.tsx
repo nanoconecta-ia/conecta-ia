@@ -33,7 +33,7 @@ type Produto = {sku:string;nome:string;preco:number|null;marca:string|null;descr
 type Veiculo = {modelo:string;motor:string|null;de:number|null;ate:number|null};
 type Banner = {sku:string;nome:string;preco:number|null;chamada:string|null;flash:boolean;whatsapp:string|null;imagem?:string|null;fim?:string|null};
 import { modeloDoAtalho, paginasDaSelecao, rotuloAplicacao } from "../lib/vitrineAplicacoes.ts";
-type PaginaAplicacao = {slug:string;titulo:string;modelo:string;status:string;motorizacao?:string|null;ano_inicial?:number|null;ano_final?:number|null};
+type PaginaAplicacao = {slug:string;titulo:string;modelo:string;status:string;indexavel:boolean;motorizacao?:string|null;ano_inicial?:number|null;ano_final?:number|null};
 type Resposta = {
   paginas_aplicacao?:Record<string,PaginaAplicacao[]>;
   loja:{nome:string;slug:string;ambiente?:"teste"|"producao";whatsapp?:string|null;venda_habilitada?:boolean};

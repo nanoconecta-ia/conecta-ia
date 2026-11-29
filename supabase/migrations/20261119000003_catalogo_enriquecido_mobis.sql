@@ -25,7 +25,7 @@ END $$;
 UPDATE public.produtos p SET exibicao_informativa = true
   FROM public.lojas l
  WHERE l.id = p.loja_id AND l.slug = 'mobis'
-   AND p.sku = 'CI003696' AND p.exibicao_teste = true
+   AND p.sku = 'CI003696'
    AND p.publicado = false AND p.situacao::text = 'A'
    AND btrim(coalesce(p.nome, '')) <> '' AND btrim(coalesce(p.sku, '')) <> '';
 

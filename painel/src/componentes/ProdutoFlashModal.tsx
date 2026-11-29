@@ -4,7 +4,7 @@ import { FichaProduto } from "./FichaProduto.tsx";
 import type { FichaProduto as ProdutoBase, FichaVeiculo } from "../lib/ficha.ts";
 
 type Produto = ProdutoBase & { em_estoque?: boolean | null; consulta_previa?: boolean };
-type PaginaVeiculo = { slug: string; titulo: string; modelo: string; status: string };
+type PaginaVeiculo = { slug: string; titulo: string; modelo: string; status: string; indexavel?: boolean };
 type Dados = { produto: Produto; veiculos: FichaVeiculo[]; paginas: PaginaVeiculo[] };
 
 function urlProduto(slug: string, sku: string) {
