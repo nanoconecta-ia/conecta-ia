@@ -125,6 +125,7 @@ export const ICONES_MA: readonly IconeMA[] = [
   c("sistema.iluminacao", "Iluminação", "Iluminação", ["sistema", "categoria"], "M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5V16h8v-2.5A6 6 0 0012 3z", undefined),
   c("sistema.lubrificantes", "Lubrificantes e fluidos", "Fluidos", ["sistema", "categoria"], "M12 3s6 6.7 6 11a6 6 0 01-12 0c0-4.3 6-11 6-11z", "M9.5 15a2.5 2.5 0 002.5 2.5"),
   c("sistema.carroceria", "Carroceria e acabamento", "Carroceria", ["sistema", "categoria"], "M3 15l2-5h10l4 5v3H3zM5 10l2-4h7l1 4", "M7 18a2 2 0 100 4 2 2 0 000-4z"),
+  c("sistema.acessorios", "Acessórios", "Acessórios e ferramentas", ["sistema", "categoria"], "M4 7l4-4 3 3-4 4zM11 10l9 9-3 3-9-9zM14 7l3-3 3 3-3 3z", "M6 19a2 2 0 100 4 2 2 0 000-4z"),
   c("sistema.alimentacao", "Alimentação e injeção", "Injeção", ["sistema", "categoria"], "M10 2h4v4h-4zM9 6h6v8l-3 4-3-4zM12 18v4", "M7 9h2M15 9h2"),
   c("sistema.vela", "Velas", "Ignição por vela", ["sistema", "categoria", "componente"], "M10 2h4v3h-4zM9 5h6v5H9zM10 10h4v6h-4zM12 16v3M10 21l2-2 2 2", undefined),
   c("sistema.todas", "Todas as peças", "Agrupador de categorias", ["sistema", "categoria"], "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", undefined),
@@ -133,7 +134,7 @@ export const ICONES_MA: readonly IconeMA[] = [
   // Tipos de veículo (silhuetas por carroceria — não identificam motor)
   c("veiculo.passeio", "Passeio", "Automóvel de passeio", ["veiculo", "modelo", "carroceria"], "M2 15l3-5h8l4 3h4v3H2zM6 16a2 2 0 100 4 2 2 0 000-4zM17 16a2 2 0 100 4 2 2 0 000-4z", undefined),
   c("veiculo.suv", "Utilitário / SUV", "Utilitário esportivo", ["veiculo", "modelo", "carroceria"], "M2 15V9h13l4 3h3v4H2zM6 16a2 2 0 100 4 2 2 0 000-4zM17 16a2 2 0 100 4 2 2 0 000-4z", "M5 9V7h8v2"),
-  c("veiculo.furgao", "Furgão / van", "Furgão fechado", ["veiculo", "modelo", "carroceria"], "M2 16V6h13l5 5v5H2zM6 16a2 2 0 100 4 2 2 0 000-4zM17 16a2 2 0 100 4 2 2 0 000-4z", "M15 6v5h5"),
+  c("veiculo.furgao", "Furgão", "Furgão fechado (Van é classe distinta, não misturar — norma 28/11)", ["veiculo", "modelo", "carroceria"], "M2 16V6h13l5 5v5H2zM6 16a2 2 0 100 4 2 2 0 000-4zM17 16a2 2 0 100 4 2 2 0 000-4z", "M15 6v5h5"),
   c("veiculo.picape", "Picape", "Picape", ["veiculo", "modelo", "carroceria"], "M2 16v-4h8V8h6l3 4h3v4H2zM6 16a2 2 0 100 4 2 2 0 000-4zM17 16a2 2 0 100 4 2 2 0 000-4z", undefined),
   c("veiculo.caminhao", "Caminhão leve", "Caminhão / chassi-cabine", ["veiculo", "modelo", "carroceria"], "M2 5h11v11H2zM13 9h5l3 4v3h-8M6 16a2 2 0 100 4 2 2 0 000-4zM17 16a2 2 0 100 4 2 2 0 000-4z", "M15 9v4h6"),
   c("veiculo.moto", "Moto", "Motocicleta", ["veiculo", "modelo"], "M5 13a3.5 3.5 0 110 7 3.5 3.5 0 010-7zM19 13a3.5 3.5 0 110 7 3.5 3.5 0 010-7zM5 16.5l4-6h5l5 6M13 10.5l-2-4h-3", undefined),

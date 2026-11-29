@@ -41,9 +41,9 @@ const CATEGORIAS: Categoria[] = [
 ];
 
 const VEICULOS: Veiculo[] = [
-  {id:"hr",rotulo:"HR / Caminhão",icone:iconeVeicHR,ativo:true},
+  {id:"hr",rotulo:"HR",icone:iconeVeicHR,ativo:true},
   {id:"picape",rotulo:"Picape",icone:iconeVeicPicape},
-  {id:"furgao",rotulo:"Furgão/Van",icone:iconeVeicFurgao},
+  {id:"furgao",rotulo:"Furgão",icone:iconeVeicFurgao},
   {id:"suv",rotulo:"SUV",icone:iconeVeicSUV},
   {id:"passeio",rotulo:"Passeio",icone:iconeVeicPasseio},
   {id:"moto",rotulo:"Moto",icone:iconeVeicMoto},

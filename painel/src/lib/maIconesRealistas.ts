@@ -11,10 +11,12 @@ import transmissaoPng from "../assets/ma-display-pilot/raster/transmissao.png";
 import filtragemPng from "../assets/ma-display-pilot/raster/filtragem.png";
 import lubrificacaoPng from "../assets/ma-display-pilot/raster/lubrificacao.png";
 import cabecotePng from "../assets/ma-display-pilot/raster/cabecote.png";
+import carroceriaSvg from "../assets/mobis-v3-sistemas/carroceria.svg";
+import acessoriosSvg from "../assets/mobis-v3-sistemas/acessorios.svg";
 
 export interface AtivoRealistaMA {
   arquivo: string;
-  origem: "modelo-imagem-canva" | "fotografia-real" | "fornecedor-autorizado";
+  origem: "modelo-imagem-canva" | "fotografia-real" | "fornecedor-autorizado" | "biblioteca-mobis-v3";
   licenca: "uso-interno-mobis-ilustrativo" | "comercial-autorizado";
   natureza: "ilustrativo" | "fotografico-verificado";
   geradoEm: string;
@@ -33,6 +35,8 @@ export const REALISTAS_MA: Readonly<Record<string, AtivoRealistaMA>> = {
   "sistema.filtros":        { arquivo: filtragemPng,      origem: "modelo-imagem-canva", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-28", nota: "render de filtro cobre a família 'filtros' da taxonomia" },
   "sistema.lubrificantes":  { arquivo: lubrificacaoPng,   origem: "modelo-imagem-canva", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-28" },
   "componente.cabecote":    { arquivo: cabecotePng,       origem: "modelo-imagem-canva", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-28", nota: "cabecote é componente do sistema.motor, exibido como atalho visual conforme norma 28/11" },
+  "sistema.carroceria":     { arquivo: carroceriaSvg,     origem: "biblioteca-mobis-v3", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "SVG oficial M-STYLE V3 reaproveitado como ativo realista; mantém paleta grafite/vermelho/aço" },
+  "sistema.acessorios":     { arquivo: acessoriosSvg,     origem: "biblioteca-mobis-v3", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "SVG oficial M-STYLE V3 reaproveitado como ativo realista; mantém paleta grafite/vermelho/aço" },
 };
 
 export function realistaMA(id: string | null | undefined): AtivoRealistaMA | undefined {
