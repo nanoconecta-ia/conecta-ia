@@ -72,8 +72,8 @@ export function filtrarProdutoBling(p: any): Record<string, unknown> {
 
 const valorEm = (o: any, caminho: readonly string[]) => caminho.reduce((a, k) => (a && typeof a === "object" ? a[k] : undefined), o);
 
-/** Lê um produto no Bling pelo SKU (leitura em tempo real). */
-async function produtoNoBling(c: ContextoFerramenta, sku: string) {
+/** Lê todas as ocorrências exatas do SKU, sem confundir histórico com ativo. */
+async function ocorrenciasNoBling(c: ContextoFerramenta, sku: string) {
   if (!c.bling) return { erro: "Leitura do Bling indisponível neste contexto." } as const;
   const r = await c.bling.ler("bling.produtos.consultar", { sku });
   if (r.status !== 200) return { erro: `O Bling respondeu ${r.status} ao consultar o produto.` } as const;
@@ -83,9 +83,33 @@ async function produtoNoBling(c: ContextoFerramenta, sku: string) {
   if (recebidos.length >= 100) return { erro: "A consulta atingiu 100 registros; conferir paginação antes de propor alterações." } as const;
   // A API pode fazer buscas aproximadas: só o código EXATO é seguro para propor alteração.
   const achados = recebidos.filter((p: any) => String(p?.codigo ?? "") === sku) as any[];
-  if (achados.length === 0) return { erro: "Produto com código exato não encontrado entre ativos, inativos e excluídos; não criar duplicata sem busca completa." } as const;
-  if (achados.length > 1) return { erro: "Mais de um produto no Bling com esse SKU; resolva a duplicidade antes." } as const;
-  return { produto: achados[0] } as const;
+  return { achados } as const;
+}
+
+/** Consulta informativa: distingue histórico de cadastro ativo sem eleger identidade ambígua. */
+export function diagnosticarOcorrenciasSku(sku: string, achados: readonly any[]) {
+  const ocorrencias = achados.map(p => ({ id: p.id, codigo: p.codigo, nome: p.nome, situacao: p.situacao ?? null }));
+  const ativos = ocorrencias.filter(p => p.situacao === "A").length;
+  const inativos = ocorrencias.filter(p => p.situacao === "I").length;
+  const excluidos = ocorrencias.filter(p => p.situacao === "E").length;
+  const desconhecidos = ocorrencias.length - ativos - inativos - excluidos;
+  const estado_identidade = desconhecidos ? "situacao_desconhecida"
+    : ativos > 1 ? "duplicidade_ativa"
+    : ativos === 1 && ocorrencias.length > 1 ? "ativo_com_historico"
+    : ativos === 1 ? "ativo_unico"
+    : ocorrencias.length ? "somente_historico" : "nao_encontrado";
+  const bloqueia_alteracao_por_sku = estado_identidade !== "ativo_unico";
+  return { sku, estado_identidade, totais: { ativos, inativos, excluidos, desconhecidos }, ocorrencias,
+    bloqueia_alteracao_por_sku };
+}
+
+/** Escritas continuam exigindo uma única identidade; o diagnóstico não relaxa o porteiro. */
+async function produtoNoBling(c: ContextoFerramenta, sku: string) {
+  const r = await ocorrenciasNoBling(c, sku);
+  if ("erro" in r) return r;
+  if (r.achados.length === 0) return { erro: "Produto com código exato não encontrado entre ativos, inativos e excluídos; não criar duplicata sem busca completa." } as const;
+  if (r.achados.length > 1) return { erro: "Mais de um produto no Bling com esse SKU; resolva a duplicidade antes.", diagnostico: diagnosticarOcorrenciasSku(sku, r.achados) } as const;
+  return { produto: r.achados[0] } as const;
 }
 
 type ItemEntrada = { produto_id?: string; sku?: string; operacao: string; alvo?: string; campos?: string[]; antes?: unknown; depois: Record<string, unknown>; fontes: unknown[]; validacoes?: string[]; risco?: string };
@@ -274,8 +298,12 @@ export const HANDLERS: Record<string, Handler> = {
   "engenharia.taxonomia.buscar": (e, c) => c.dados.buscarTaxonomia(e.texto),
   "bling.status.consultar": (_e, c) => c.dados.statusBling(),
   "bling.produtos.consultar": async (e, c) => {
-    const r = await produtoNoBling(c, e.sku);
-    return "erro" in r ? r : { fonte: "Bling (leitura em tempo real)", lido_em: new Date().toISOString(), produto: filtrarProdutoBling(r.produto) };
+    const r = await ocorrenciasNoBling(c, e.sku);
+    if ("erro" in r) return r;
+    const diagnostico = diagnosticarOcorrenciasSku(e.sku, r.achados);
+    const base = { fonte: "Bling (leitura em tempo real)", lido_em: new Date().toISOString(), ...diagnostico };
+    if (diagnostico.estado_identidade === "ativo_unico") return { ...base, produto: filtrarProdutoBling(r.achados[0]) };
+    return { ...base, aviso: "Consulta concluída sem identidade ativa única e inequívoca. Não criar, atualizar, enriquecer ou publicar por este SKU; conferir IDs e situações com o lojista. Ocorrências históricas não são produtos disponíveis." };
   },
   "bling.categorias.consultar": async (e, c) => {
     if (!c.bling) return { erro: "Leitura do Bling indisponível neste contexto." };
