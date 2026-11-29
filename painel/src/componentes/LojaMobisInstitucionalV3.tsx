@@ -2,10 +2,14 @@ import {useState, type FormEvent} from "react";
 import {MONTADORAS_MOBIS, modelosAprovadosDaMontadora, type MontadoraMobis} from "../lib/blocosCatalogoMobis.ts";
 import logo from "../assets/marcas/mobis-mstyle-v3-sem-slogan.svg";
 import { IconeRedeMobis } from "./IconeRedeMobis.tsx";
+import { IconeMA } from "./IconeMA.tsx";
+import { realistaMA } from "../lib/maIconesRealistas.ts";
 
 /** Vitrine comercial Mobis 2026. Imagens de veículos são referências de LINHA,
  * não evidência de aplicação de uma peça. O catálogo permanece 100% na API pública.
- * Os sete ícones são os SVGs do kit M-STYLE CROMO V3 e não ícones gerados.
+ * Setores com `maId` vinculado à biblioteca canônica usam a variante realista
+ * (render ilustrativo marcado "Imagem ilustrativa — referência visual"); os demais
+ * continuam no SVG do kit M-STYLE CROMO V3 como fallback natural.
  */
 import motorIcon from "../assets/mobis-v3-sistemas/motor.svg";
 import cabecoteIcon from "../assets/mobis-v3-sistemas/cabecote.svg";
@@ -17,13 +21,13 @@ import acessoriosIcon from "../assets/mobis-v3-sistemas/acessorios.svg";
 
 type Categoria={nome:string;slug:string;total:number};
 type Filtros={modelo:string;motor:string;ano:string;categoria:string};
-type Setor={nome:string;chave:string;icone:string;termos:RegExp};
+type Setor={nome:string;chave:string;icone:string;termos:RegExp;maId?:string};
 export const SETORES_MOBIS_V3:readonly Setor[]=[
-  {nome:"Motor",chave:"motor",icone:motorIcon,termos:/motor|bloco|pist[aã]o|virabrequim/i},
-  {nome:"Cabeçote",chave:"cabecote",icone:cabecoteIcon,termos:/cabe[cç]ote|comando|v[aá]lvul/i},
-  {nome:"Suspensão",chave:"suspensao",icone:suspensaoIcon,termos:/suspens|amortec|bandeja|dire[cç][aã]o/i},
-  {nome:"Transmissão",chave:"transmissao",icone:transmissaoIcon,termos:/transmiss|embreagem|c[aâ]mbio/i},
-  {nome:"Elétrica",chave:"eletrica",icone:eletricaIcon,termos:/el[eé]tric|alternador|bateria|sensor/i},
+  {nome:"Motor",chave:"motor",icone:motorIcon,termos:/motor|bloco|pist[aã]o|virabrequim/i,maId:"sistema.motor"},
+  {nome:"Cabeçote",chave:"cabecote",icone:cabecoteIcon,termos:/cabe[cç]ote|comando|v[aá]lvul/i,maId:"componente.cabecote"},
+  {nome:"Suspensão",chave:"suspensao",icone:suspensaoIcon,termos:/suspens|amortec|bandeja|dire[cç][aã]o/i,maId:"sistema.suspensao"},
+  {nome:"Transmissão",chave:"transmissao",icone:transmissaoIcon,termos:/transmiss|embreagem|c[aâ]mbio/i,maId:"sistema.transmissao"},
+  {nome:"Elétrica",chave:"eletrica",icone:eletricaIcon,termos:/el[eé]tric|alternador|bateria|sensor/i,maId:"sistema.eletrica"},
   {nome:"Carroceria",chave:"carroceria",icone:carroceriaIcon,termos:/carroceria|lataria|retrovisor|parachoque/i},
   {nome:"Acessórios",chave:"acessorios",icone:acessoriosIcon,termos:/acess[oó]ri|ferramenta/i},
 ];
@@ -55,11 +59,14 @@ export function DepartamentosMobisV3({categorias,selecionarDepartamento,departam
       <div className="ms-container ms-departamentos-lista">
         {SETORES_MOBIS_V3.map(s=>{
           const categoria=setorComCategoria(s,categorias);
+          const temRealista=s.maId&&realistaMA(s.maId);
           return <button key={s.chave} type="button" className={departamentoAtivo===s.chave?"ms-departamento-ativo":undefined}
             title={"Filtrar peças do departamento "+s.nome}
             aria-label={"Filtrar produtos de "+s.nome} aria-pressed={departamentoAtivo===s.chave}
             onClick={()=>selecionarDepartamento(s.chave,s.nome)}>
-            <img src={s.icone} width={66} height={66} alt="" aria-hidden="true"/>
+            {temRealista
+              ? <span style={{width:66,height:66,display:"inline-flex"}}><IconeMA id={s.maId} apresentacao="realista" titulo={s.nome} tamanho={66}/></span>
+              : <img src={s.icone} width={66} height={66} alt="" aria-hidden="true"/>}
             <span>{s.nome}</span><small>{categoria?"Ver peças":"Filtrar peças"}</small>
           </button>;
         })}
