@@ -120,3 +120,17 @@
 .ap-auto-chip[data-auto-status=pausado-total]{background:#fdf3f3;border-color:#e2181a55}
 @media(max-width:1150px){.ap-passos{grid-template-columns:repeat(2,1fr)}.ap-conectores-grade{grid-template-columns:1fr}}
 @media(max-width:780px){.ap-passos{grid-template-columns:1fr}.ap-passos p,.ap-conectores-grade p{min-height:0}}
+
+/* Árvore técnica pai/filho (ArvoreTecnicaMotor.tsx) — ilustrativa, sem OEM */
+.ap-arvore-tecnica{margin:28px 0 8px;padding:24px 22px;background:var(--cartao);border:1px solid var(--borda);border-radius:9px}
+.ap-arvore-raiz,.ap-arvore-filhos{list-style:none;padding:0;margin:0}
+.ap-arvore-filhos{padding-left:26px;border-left:2px solid var(--borda);margin:6px 0 10px 22px}
+.ap-arvore-no{margin:10px 0}
+.ap-arvore-cartao{display:flex;gap:14px;align-items:flex-start;padding:12px 14px;border:1px solid var(--borda);border-radius:8px;background:#fafaf8}
+.ap-arvore-cartao[data-arvore-nivel="0"],.ap-arvore-no[data-arvore-nivel="0"]>.ap-arvore-cartao{background:#eff5ec;border-color:#a9c3a9}
+.ap-arvore-icone{display:inline-flex;flex-shrink:0;width:48px;height:48px;align-items:center;justify-content:center;border-radius:6px;background:#fff;border:1px solid var(--borda)}
+.ap-arvore-texto{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ap-arvore-texto strong{font-size:14px;color:var(--marca-forte)}
+.ap-arvore-texto small{font-size:11px;color:var(--suave);line-height:1.5}
+.ap-arvore-id{font-family:monospace;font-size:10px;color:var(--dim2,#8A9196);background:transparent;border:0;padding:0;margin-top:2px}
+@media(max-width:780px){.ap-arvore-filhos{padding-left:14px;margin-left:12px}.ap-arvore-cartao{padding:10px 12px}}

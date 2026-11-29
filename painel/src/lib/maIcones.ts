@@ -130,6 +130,27 @@ export const ICONES_MA: readonly IconeMA[] = [
   c("sistema.vela", "Velas", "Ignição por vela", ["sistema", "categoria", "componente"], "M10 2h4v3h-4zM9 5h6v5H9zM10 10h4v6h-4zM12 16v3M10 21l2-2 2 2", undefined),
   c("sistema.todas", "Todas as peças", "Agrupador de categorias", ["sistema", "categoria"], "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", undefined),
   c("componente.cabecote", "Cabeçote", "Componente do sistema motor", ["componente"], "M3 9h18v6H3zM6 9V6M10 9V6M14 9V6M18 9V6M6 15v3M18 15v3", "M8 12h8"),
+  // Árvore técnica do cabeçote — ilustrações próprias, sem OEM e sem ativos de terceiros.
+  c("componente.cabecote-parcial", "Cabeçote parcial", "Cabeçote sem válvulas", ["componente"], "M3 10h18v6H3zM6 10V8M10 10V8M14 10V8M18 10V8", "M5 16v2M19 16v2"),
+  c("componente.comando", "Comando de válvulas", "Eixo de comando com cames", ["componente"], "M3 12h18", "M7 10a2 1.5 0 100 3 2 1.5 0 000-3zM12 10a2 1.5 0 100 3 2 1.5 0 000-3zM17 10a2 1.5 0 100 3 2 1.5 0 000-3z"),
+  c("componente.valvula-admissao", "Válvula de admissão", "Válvula de admissão (tulipa + haste)", ["componente"], "M10 3h4v2l-1 1v4l3 2-5 9-5-9 3-2V6l-1-1z", "M11 4h2"),
+  c("componente.valvula-escape", "Válvula de escape", "Válvula de escape (tulipa + haste)", ["componente"], "M10 3h4v2l-1 1v4l3 2-5 9-5-9 3-2V6l-1-1z", "M8 16l8 0"),
+  c("componente.guia-valvula", "Guia de válvula", "Guia tubular da haste da válvula", ["componente"], "M9 4h6v16H9zM11 4v16M13 4v16", "M9 10h6M9 14h6"),
+  c("componente.retentor-admissao", "Retentor de admissão", "Vedação da haste de admissão", ["componente"], "M12 6a6 6 0 110 12 6 6 0 010-12zM12 9a3 3 0 100 6 3 3 0 000-6z", "M6 7l2 2M16 7l2-2"),
+  c("componente.retentor-escape", "Retentor de escape", "Vedação da haste de escape", ["componente"], "M12 6a6 6 0 110 12 6 6 0 010-12zM12 9a3 3 0 100 6 3 3 0 000-6z", "M6 12h12"),
+  c("componente.coletor-admissao", "Coletor de admissão", "Manifold de admissão", ["componente"], "M4 10h16v4H4zM8 10V5M12 10V5M16 10V5", "M3 14h18"),
+  c("componente.coletor-escape", "Coletor de escape", "Manifold de escape convergente", ["componente"], "M4 14l6-10M4 14l9-10M4 14l12-10M4 14h20", "M20 14l3 2M20 14l3-2"),
+  // Árvore técnica do bloco e motor parcial — ilustrações próprias, sem OEM e sem ativos de terceiros.
+  c("componente.motor-completo", "Motor completo", "Conjunto motor (cabeçote + bloco)", ["componente"], "M4 8h14l2 2v8H4zM8 8V5h6v3M4 14h-2M22 11h-2M22 15h-2", "M12 12h3"),
+  c("componente.motor-parcial", "Motor parcial", "Short block + cabeçote (sem acessórios)", ["componente"], "M4 9h14l2 2v8H4zM8 9V6h6v3", "M4 13h16"),
+  c("componente.bloco-parcial", "Bloco parcial", "Short block (sem cabeçote)", ["componente"], "M4 10h16v10H4zM8 10V7M12 10V7M16 10V7", "M4 15h16"),
+  c("componente.virabrequim", "Virabrequim", "Munhões, moentes e contrapesos", ["componente"], "M2 12h20M6 12v-3h2v3M10 12v3h2v-3M14 12v-3h2v3M18 12v3h2v-3", "M4 12a1 1 0 100 0M20 12a1 1 0 100 0"),
+  c("componente.biela", "Biela", "Conecta pistão ao virabrequim", ["componente"], "M12 4a2 2 0 110 4 2 2 0 010-4zM11 8h2v8h-2zM9 16h6v4H9z", "M10 10h4M10 13h4"),
+  c("componente.pistao", "Pistão", "Pistão com anéis", ["componente"], "M8 4h8v14H8zM10 8h4M10 11h4M10 14h4", "M11 18v3h2v-3"),
+  c("componente.bronzina", "Bronzina", "Mancal de bronzina (meia-lua)", ["componente"], "M4 12a8 4 0 0116 0", "M4 12l16 0M7 12v2M12 12v3M17 12v2"),
+  c("componente.jet-cooler", "Jet cooler", "Bico de resfriamento da saia do pistão", ["componente"], "M12 3v8M8 11h8l-2 4h-4zM11 17h2v4h-2z", "M10 7l4 0"),
+  c("componente.junta-cabecote", "Junta de cabeçote", "Vedação entre bloco e cabeçote", ["componente"], "M3 10h18v4H3zM5 12h14", "M6 10v-1M10 10v-1M14 10v-1M18 10v-1"),
+  c("componente.parafuso-cabecote", "Parafuso de cabeçote", "Parafuso estojo do cabeçote", ["componente"], "M10 3h4v3h-4zM11 6h2v14h-2z", "M8 8h8M8 11h8M8 14h8"),
 
   // Tipos de veículo (silhuetas por carroceria — não identificam motor)
   c("veiculo.passeio", "Passeio", "Automóvel de passeio", ["veiculo", "modelo", "carroceria"], "M2 15l3-5h8l4 3h4v3H2zM6 16a2 2 0 100 4 2 2 0 000-4zM17 16a2 2 0 100 4 2 2 0 000-4z", undefined),

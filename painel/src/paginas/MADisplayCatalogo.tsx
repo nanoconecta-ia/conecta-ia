@@ -20,6 +20,7 @@ import iconeVeicFurgao from "../assets/ma-display-pilot/veiculo-furgao.svg";
 import iconeVeicSUV from "../assets/ma-display-pilot/veiculo-suv.svg";
 import iconeVeicPasseio from "../assets/ma-display-pilot/veiculo-passeio.svg";
 import iconeVeicMoto from "../assets/ma-display-pilot/veiculo-moto.svg";
+import { ArvoreTecnicaMotor } from "../componentes/ArvoreTecnicaMotor.tsx";
 import "./ma-display-catalogo.css";
 
 type Aba = "inicio"|"peca"|"tecnico"|"veiculo"|"categoria"|"montadora"|"cruzamento"|"rastreabilidade";
@@ -101,6 +102,8 @@ export function MADisplayCatalogo() {
       <p className="ma-display-aviso" role="note">
         Prévia — mesmo padrão de nós no Painel Conecta e na Vitrine pública
       </p>
+
+      {abaAtiva === "tecnico" && <ArvoreTecnicaMotor />}
 
       <section className="ma-display-secao" aria-labelledby="ma-display-cat-titulo">
         <h2 id="ma-display-cat-titulo" className="ma-display-secao-titulo">
