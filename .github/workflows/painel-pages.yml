@@ -29,6 +29,10 @@ on:
       - '.github/releases/mobis-catalogo-nano-web-resiliencia-20261120.md'
 
       - '.github/releases/mobis-modelo02-referencia-responsiva.md'
+      # Autorização pontual do lojista em 29/11/2026: publicar tela MA DISPLAY INTERFACE HM
+      # (PRs #518 e #519) com 11 novos ícones candidatos, nav bar de 8 abas e supressão de preço
+      # em catálogo informativo. Não substitui a vitrine aprovada; ícones permanecem candidatos.
+      - '.github/releases/mobis-ma-display-interface-hm-20261129.md'
 
 permissions:
   contents: read
