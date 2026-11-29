@@ -3,6 +3,15 @@
 Site inteligente que conecta ERPs (piloto: Bling) a uma loja online, de forma autônoma.
 Este arquivo é lido em toda sessão. Se algo aqui conflitar com um pedido no chat, pergunte.
 
+## CRONOLOGIA DE FÁBRICA, SKUs E PEÇAS AVULSAS — contrato do porteiro
+Ler ANTES de propor aplicação, troca, homologação de fabricante ou referência cruzada: [cronologia por geração, janela de fabricação/ano-modelo/VIN, conjunto importado e composição avulsa](docs/conector-ia/porteiro-cronologia-geracoes-sku-composicao-20261121.md). Um SKU pode atender múltiplas gerações **apenas com prova para cada combinação de veículo/versão/período**; fases coexistentes no mesmo ano não herdam aplicação. Cruzar outro SKU importado com o CI003696 exige identidade de **nível do conjunto** e confronto documental direto da composição/medidas, além das aplicações correspondentes. Cabeçotes, comandos, válvulas e peças avulsas com SKU e NF próprios são **produtos separados**: vínculo `componente` não significa equivalência ao motor parcial nem baixa de estoque. Classificar OEM genuíno/OES e aftermarket por documento e período. Enquanto CI003696 estiver pausado, pesquisar/relatar em somente leitura. Não produzir códigos OEM, anos de início/fim, fornecimento homologado ou equivalência presumidos. Protocolo documentado em PR; controle ainda não implantado ponta a ponta.
+
+## EPC OEM dos componentes de conjunto importado
+Antes de enriquecer motores parciais, cabeçotes montados e kits, seguir [protocolo EPC de componentes, vínculo com a composição SKU e não-transitividade de OEM](docs/conector-ia/porteiro-epc-oem-por-componente-20261121.md). Não inferir o conteúdo de um motor importado a partir de um EPC de veículo; registrar fonte, versão, diagrama, código e status por peça. A referência OEM de um componente jamais vira OEM do conjunto. Validador puro está em revisão; não afirmar implantação do gate até passar por gateway/SQL, homologação e autorização.
+
+## CONTRATO UNIVERSAL — porteiro de produto com múltiplas aplicações
+Obrigatório ler [contrato de entrada, identidade física e N aplicações independentes](docs/conector-ia/porteiro-contrato-universal-multiaplicacao-20261121.md) **antes de pesquisar qualquer SKU**. Usar `loja_id + bling_id` como identidade; SKU exato pode ter histórico excluído. Validar a composição física e o motor/Euro/ano de cada versão, não inferir por aparência; OEM separado por montadora e estado `a_confirmar`; uma peça física, várias páginas sem clone de estoque. Documento e testes para revisão, ainda sem implantação do portão adicional.
+
 ## REGRA MESTRE: ERP Bling como fonte e páginas independentes com OEM e SEO
 Ler [regra de 1 produto físico/N páginas por veículo e OEM por montadora](docs/conector-ia/porteiro-master-ofertas-por-aplicacao-oem-seo-bling-20261119.md). Cada cadastro editorial por aplicação contém título e descrição únicos, tags de busca legítimas, OEM EPC validado por montadora ou pendente, ano/versão/motor/ECU/injeção comprovados, referências cruzadas, SEO e banner independente, ligados ao mesmo SKU e NF do Bling. Atribuir `oem_compartilhado` só se o mesmo conjunto OEM for comprovado. Códigos de juntas/filtros não se tornam código OEM de motor parcial. Aplicações pendentes ficam privadas/noindex; não duplicar estoque ou escrever no ERP sem aprovação de campo.
 
@@ -92,3 +101,9 @@ O serviço deve ter **deadline global de 15s por SKU**, não 15s por fonte; cons
 - Custo de IA é por cliente: medir e limitar o uso do enriquecimento de cada loja.
 
 Detalhes e decisões em aberto: `docs/ARQUITETURA.md`.
+
+## Identidade visual oficial da loja MOBIS (vigência 18/11/2026)
+- Fonte única para novos banners, anúncios, cards e ícones da **MOBIS AUTOPEÇAS**: [Biblioteca oficial no Google Drive](https://drive.google.com/drive/folders/1erX6xhGuIenFWtrjRIRHV7EpnT_yrxS3), diretórios `00_LEIA_PRIMEIRO_E_NORMAS`, `01_REFERENCIAS_APROVADAS_IMUTAVEIS` e `05_PALETA_TIPOGRAFIA_TOKENS`.
+- **Precedência:** referências aprovadas PNG > manual atualizado de 18/11/2026 > templates SVG. Desenhos antigos laranja e kits digitais anteriores estão desativados. Ver [contrato completo](docs/conector-ia/mobis-identidade-visual-oficial-20261118.md).
+- Marca Mobis: grafite `#1F2327`, vermelho `#E2181A`, cinza `#BFC3C7`, aço `#A6A6A6`, branco `#FFFFFF` e branco-gelo `#EAF2F6` (fundo preferencial de produto). Preservar M prateado/vermelho na placa grafite dupla moldura metálica discreta, lettering MOBIS prateado e AUTOPEÇAS vermelho, sem neon.
+- **Não aplicar essa paleta globalmente ao Conecta.IA** nem a outras lojas. Nenhuma gravação de tema publicado, deploy, estoque Bling ou publicação de anúncio por causa desta regra documental. Revisão e aprovação humana obrigatórias.
