@@ -1,0 +1,35 @@
+{
+  "estado": "candidato",
+  "origem": "modelo-imagem-chatgpt",
+  "licenca": "uso-interno-mobis-ilustrativo",
+  "natureza": "ilustrativo",
+  "geradoEm": "2026-11-29",
+  "largura": 256,
+  "altura": 256,
+  "ativos": [
+    {
+      "id": "sistema.escapamento",
+      "arquivo": "escapamento.webp",
+      "sha256": "49f2c20770b33b9ac8e6e8b6433b174ed57851496c5e0d0c79ccdfd0c642f4b6",
+      "bytes": 7970
+    },
+    {
+      "id": "sistema.iluminacao",
+      "arquivo": "iluminacao.webp",
+      "sha256": "51a70e30186b51697809473a14313ba06ee016b86199d4485e4ae174bea383cf",
+      "bytes": 9802
+    },
+    {
+      "id": "sistema.vela",
+      "arquivo": "vela.webp",
+      "sha256": "7f0f71b35ef8445de81299f6bb658daa08085daa2bad3c922fe4b6e0286c16fe",
+      "bytes": 9002
+    },
+    {
+      "id": "sistema.todas",
+      "arquivo": "todas.webp",
+      "sha256": "f5d93cddb29a0f28611d43b87d8416939080252d347de6457a9e3c72a4dc041f",
+      "bytes": 10316
+    }
+  ]
+}
