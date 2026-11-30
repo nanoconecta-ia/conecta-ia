@@ -150,3 +150,15 @@ Status **vinculado/candidato** não significa homologado; **a produzir** signifi
 | `raiz.vitrine` | Vitrine Mobis | Projeção pública SKU × aplicação | A produzir |
 | `raiz.analytics` | Nano Analytics | Métrica com fonte e janela | A produzir |
 | `raiz.auditor` | Nano Auditor | Verificação independente de gates | A produzir |
+
+## Lote 01 — quatro imagens novas preparadas
+
+O pacote `MA-Display-lote-01.zip` contém os quatro recortes PNG (627 × 627), as versões WebP (256 × 256) e manifesto. O manifesto de integração versionado é `docs/conector-ia/ma-display-lote-01-manifesto.json`. Os bytes de imagem ainda não foram enviados ao GitHub nesta revisão; os quatro IDs continuam **a integrar**, sem contabilizá-los como vinculados.
+
+No checkout isolado da branch deste PR, extraia o pacote e execute:
+
+```sh
+node scripts/importar-ma-display-lote-01.mjs /caminho/da/pasta-extraida
+```
+
+O script valida SHA-256, tamanho, ID canônico e colisões antes de escrever os ativos e o mapa. Não faz commit, push nem deploy. Revise o diff e o build; mantenha o PR em rascunho até a homologação visual e autorização de uso público. O novo conjunto elevará a cobertura de 13 para 17 vínculos, completando os 15 sistemas, se a importação for concluída. A biblioteca em produção permanece inalterada.
