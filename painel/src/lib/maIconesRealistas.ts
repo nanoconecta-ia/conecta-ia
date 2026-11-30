@@ -40,6 +40,25 @@ import componente_jet_cooler_maWebp from "../assets/ma-display-pilot/raster/jet-
 import componente_junta_cabecote_maWebp from "../assets/ma-display-pilot/raster/junta-cabecote.webp";
 import componente_parafuso_cabecote_maWebp from "../assets/ma-display-pilot/raster/parafuso-cabecote.webp";
 
+import componente_amortecedor_maWebp from "../assets/ma-display-pilot/raster/amortecedor.webp";
+import componente_mola_suspensao_maWebp from "../assets/ma-display-pilot/raster/mola-suspensao.webp";
+import componente_bandeja_suspensao_maWebp from "../assets/ma-display-pilot/raster/bandeja-suspensao.webp";
+import componente_pivo_suspensao_maWebp from "../assets/ma-display-pilot/raster/pivo-suspensao.webp";
+import componente_terminal_direcao_maWebp from "../assets/ma-display-pilot/raster/terminal-direcao.webp";
+import componente_bieleta_estabilizadora_maWebp from "../assets/ma-display-pilot/raster/bieleta-estabilizadora.webp";
+import componente_barra_estabilizadora_maWebp from "../assets/ma-display-pilot/raster/barra-estabilizadora.webp";
+import componente_coxim_maWebp from "../assets/ma-display-pilot/raster/coxim.webp";
+import componente_rolamento_cubo_maWebp from "../assets/ma-display-pilot/raster/rolamento-cubo.webp";
+import componente_alternador_maWebp from "../assets/ma-display-pilot/raster/alternador.webp";
+import componente_motor_arranque_maWebp from "../assets/ma-display-pilot/raster/motor-arranque.webp";
+import componente_bateria_maWebp from "../assets/ma-display-pilot/raster/bateria.webp";
+import componente_sensor_maWebp from "../assets/ma-display-pilot/raster/sensor.webp";
+import componente_chicote_maWebp from "../assets/ma-display-pilot/raster/chicote.webp";
+import componente_bobina_ignicao_maWebp from "../assets/ma-display-pilot/raster/bobina-ignicao.webp";
+import componente_bico_injetor_maWebp from "../assets/ma-display-pilot/raster/bico-injetor.webp";
+import componente_bomba_combustivel_maWebp from "../assets/ma-display-pilot/raster/bomba-combustivel.webp";
+import componente_corpo_borboleta_maWebp from "../assets/ma-display-pilot/raster/corpo-borboleta.webp";
+
 export interface AtivoRealistaMA {
   arquivo: string;
   origem: "modelo-imagem-canva" | "modelo-imagem-chatgpt" | "fotografia-real" | "fornecedor-autorizado" | "biblioteca-mobis-v3";
@@ -87,6 +106,24 @@ export const REALISTAS_MA: Readonly<Record<string, AtivoRealistaMA>> = {
   "componente.jet-cooler": { arquivo: componente_jet_cooler_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
   "componente.junta-cabecote": { arquivo: componente_junta_cabecote_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
   "componente.parafuso-cabecote": { arquivo: componente_parafuso_cabecote_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.amortecedor": { arquivo: componente_amortecedor_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.mola-suspensao": { arquivo: componente_mola_suspensao_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.bandeja-suspensao": { arquivo: componente_bandeja_suspensao_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.pivo-suspensao": { arquivo: componente_pivo_suspensao_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.terminal-direcao": { arquivo: componente_terminal_direcao_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.bieleta-estabilizadora": { arquivo: componente_bieleta_estabilizadora_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.barra-estabilizadora": { arquivo: componente_barra_estabilizadora_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.coxim": { arquivo: componente_coxim_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.rolamento-cubo": { arquivo: componente_rolamento_cubo_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.alternador": { arquivo: componente_alternador_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.motor-arranque": { arquivo: componente_motor_arranque_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.bateria": { arquivo: componente_bateria_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.sensor": { arquivo: componente_sensor_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.chicote": { arquivo: componente_chicote_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.bobina-ignicao": { arquivo: componente_bobina_ignicao_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.bico-injetor": { arquivo: componente_bico_injetor_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.bomba-combustivel": { arquivo: componente_bomba_combustivel_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.corpo-borboleta": { arquivo: componente_corpo_borboleta_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
 };
 
 export function realistaMA(id: string | null | undefined): AtivoRealistaMA | undefined {

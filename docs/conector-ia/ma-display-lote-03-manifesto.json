@@ -1,0 +1,119 @@
+{
+  "estado": "candidato",
+  "origem": "modelo-imagem-chatgpt",
+  "natureza": "ilustrativo",
+  "licenca": "uso-interno-mobis-ilustrativo",
+  "geradoEm": "2026-11-29",
+  "largura": 256,
+  "altura": 256,
+  "ativos": [
+    {
+      "id": "componente.amortecedor",
+      "arquivo": "amortecedor.webp",
+      "sha256": "ebb9f1a08f8b08f793142a97920ad32889085328c36edba239f705ca7ec194a9",
+      "bytes": 5816
+    },
+    {
+      "id": "componente.mola-suspensao",
+      "arquivo": "mola-suspensao.webp",
+      "sha256": "a82946e510e5c40a682da80bb08259a6a5a6e2f59e3b1514bbf08cfe93c06aa5",
+      "bytes": 10176
+    },
+    {
+      "id": "componente.bandeja-suspensao",
+      "arquivo": "bandeja-suspensao.webp",
+      "sha256": "ad74bf336f184db611f0ac2f42e223d865dcc10d3acebf53cc77683ead7a2007",
+      "bytes": 8360
+    },
+    {
+      "id": "componente.pivo-suspensao",
+      "arquivo": "pivo-suspensao.webp",
+      "sha256": "8919b1bff62cee2f2d63da3dfb7889360f0ede74633968603578b3475de04911",
+      "bytes": 7988
+    },
+    {
+      "id": "componente.terminal-direcao",
+      "arquivo": "terminal-direcao.webp",
+      "sha256": "5ec06c606587f8f1a2110a8f71826eab6473e7992029b8625b4634c1377c0627",
+      "bytes": 7148
+    },
+    {
+      "id": "componente.bieleta-estabilizadora",
+      "arquivo": "bieleta-estabilizadora.webp",
+      "sha256": "49271218fa312a18859b905f4f10dda048d66738bdbe47ed819c1a20df61ceda",
+      "bytes": 7382
+    },
+    {
+      "id": "componente.barra-estabilizadora",
+      "arquivo": "barra-estabilizadora.webp",
+      "sha256": "cc57154221d92a11e5516fbbcd33a01def8725bbc0106e754955038f40845698",
+      "bytes": 6786
+    },
+    {
+      "id": "componente.coxim",
+      "arquivo": "coxim.webp",
+      "sha256": "534dc69fec255b545c0806a630f221a80982a8b460f113d64f0abec2dc5d1db2",
+      "bytes": 7888
+    },
+    {
+      "id": "componente.rolamento-cubo",
+      "arquivo": "rolamento-cubo.webp",
+      "sha256": "9e7de5d4bed682440bab9b909060685c477c97893fcb23d7194a3b53bab6b9f6",
+      "bytes": 9898
+    },
+    {
+      "id": "componente.alternador",
+      "arquivo": "alternador.webp",
+      "sha256": "b773b79326c63a004c05668566c77fb2d4831a88bc3807f29e352f496bb982b7",
+      "bytes": 13294
+    },
+    {
+      "id": "componente.motor-arranque",
+      "arquivo": "motor-arranque.webp",
+      "sha256": "80802b373439445bb7ddb3d1be8da7799bdb4356507cf940b71b414466ee2cea",
+      "bytes": 9698
+    },
+    {
+      "id": "componente.bateria",
+      "arquivo": "bateria.webp",
+      "sha256": "8dbb79da80fcf477e8c3844f342c304ae7d36d765e9b4b2886568c2b3ed792b8",
+      "bytes": 8048
+    },
+    {
+      "id": "componente.sensor",
+      "arquivo": "sensor.webp",
+      "sha256": "cf38cee4c7bc71513f78397f8e7f6dc82a014aefc684c89364809e008e6382e2",
+      "bytes": 6030
+    },
+    {
+      "id": "componente.chicote",
+      "arquivo": "chicote.webp",
+      "sha256": "7ecdfac9c5fd4399cfdb6675d379825f70525ec2557b5a72e22a8f2ee7bd4810",
+      "bytes": 14562
+    },
+    {
+      "id": "componente.bobina-ignicao",
+      "arquivo": "bobina-ignicao.webp",
+      "sha256": "a0dcbb22c28fb6db8459676e81938863bd8739fcd970c6e4ce52b869d0ae2880",
+      "bytes": 5596
+    },
+    {
+      "id": "componente.bico-injetor",
+      "arquivo": "bico-injetor.webp",
+      "sha256": "278aa37d91f782d8ad7e91b613a9ed53edf45c141eb29a18eeff860a85871749",
+      "bytes": 7318
+    },
+    {
+      "id": "componente.bomba-combustivel",
+      "arquivo": "bomba-combustivel.webp",
+      "sha256": "0ca08d9e4f0a57bddeaa4796e8fdb53631df7ad6955fdfb9b15739040cdfab36",
+      "bytes": 9516
+    },
+    {
+      "id": "componente.corpo-borboleta",
+      "arquivo": "corpo-borboleta.webp",
+      "sha256": "55361fd6ae2b1661d7198a38b6b042772363224828d7fb5435c4c92fe969edaf",
+      "bytes": 11604
+    }
+  ]
+}

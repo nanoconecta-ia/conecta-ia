@@ -58,21 +58,21 @@ Status **vinculado/candidato** não significa homologado; **a produzir** signifi
 | `componente.jet-cooler` | Jet cooler | Bico de resfriamento da saia do pistão | Vinculado/candidato |
 | `componente.junta-cabecote` | Junta de cabeçote | Vedação entre bloco e cabeçote | Vinculado/candidato |
 | `componente.parafuso-cabecote` | Parafuso de cabeçote | Parafuso estojo do cabeçote | Vinculado/candidato |
-| `componente.amortecedor` | Amortecedor | Cilindro hidráulico com haste | A produzir |
-| `componente.mola-suspensao` | Mola helicoidal | Mola de compressão da suspensão | A produzir |
-| `componente.bandeja-suspensao` | Bandeja de suspensão | Braço inferior/superior | A produzir |
-| `componente.pivo-suspensao` | Pivô de suspensão | Articulação esférica da bandeja | A produzir |
-| `componente.terminal-direcao` | Terminal de direção | Rótula de direção | A produzir |
-| `componente.bieleta-estabilizadora` | Bieleta da estabilizadora | Barra curta com duas rótulas | A produzir |
-| `componente.barra-estabilizadora` | Barra estabilizadora | Barra em U transversal | A produzir |
-| `componente.coxim` | Coxim | Bloco de borracha com fixação | A produzir |
-| `componente.rolamento-cubo` | Rolamento de cubo | Rolamento de roda | A produzir |
-| `componente.alternador` | Alternador | Gerador de carga do motor | A produzir |
-| `componente.motor-arranque` | Motor de arranque | Partida (solenoide + motor) | A produzir |
-| `componente.bateria` | Bateria | Bateria 12V | A produzir |
-| `componente.sensor` | Sensor | Sensor automotivo genérico | A produzir |
-| `componente.chicote` | Chicote elétrico | Conjunto de fios | A produzir |
-| `componente.bobina-ignicao` | Bobina de ignição | Bobina individual ou dupla | A produzir |
+| `componente.amortecedor` | Amortecedor | Cilindro hidráulico com haste | Vinculado/candidato |
+| `componente.mola-suspensao` | Mola helicoidal | Mola de compressão da suspensão | Vinculado/candidato |
+| `componente.bandeja-suspensao` | Bandeja de suspensão | Braço inferior/superior | Vinculado/candidato |
+| `componente.pivo-suspensao` | Pivô de suspensão | Articulação esférica da bandeja | Vinculado/candidato |
+| `componente.terminal-direcao` | Terminal de direção | Rótula de direção | Vinculado/candidato |
+| `componente.bieleta-estabilizadora` | Bieleta da estabilizadora | Barra curta com duas rótulas | Vinculado/candidato |
+| `componente.barra-estabilizadora` | Barra estabilizadora | Barra em U transversal | Vinculado/candidato |
+| `componente.coxim` | Coxim | Bloco de borracha com fixação | Vinculado/candidato |
+| `componente.rolamento-cubo` | Rolamento de cubo | Rolamento de roda | Vinculado/candidato |
+| `componente.alternador` | Alternador | Gerador de carga do motor | Vinculado/candidato |
+| `componente.motor-arranque` | Motor de arranque | Partida (solenoide + motor) | Vinculado/candidato |
+| `componente.bateria` | Bateria | Bateria 12V | Vinculado/candidato |
+| `componente.sensor` | Sensor | Sensor automotivo genérico | Vinculado/candidato |
+| `componente.chicote` | Chicote elétrico | Conjunto de fios | Vinculado/candidato |
+| `componente.bobina-ignicao` | Bobina de ignição | Bobina individual ou dupla | Vinculado/candidato |
 | `componente.kit-embreagem` | Kit de embreagem | Disco + platô + rolamento | A produzir |
 | `componente.disco-embreagem` | Disco de embreagem | Disco com cubo estriado | A produzir |
 | `componente.plato-embreagem` | Platô de embreagem | Platô com molas membrana | A produzir |
@@ -92,9 +92,9 @@ Status **vinculado/candidato** não significa homologado; **a produzir** signifi
 | `componente.valvula-termostatica` | Válvula termostática | Cápsula de cera expansiva | A produzir |
 | `componente.ventoinha` | Ventoinha | Eletroventilador | A produzir |
 | `componente.mangueira-arrefec` | Mangueira | Mangueira de arrefecimento | A produzir |
-| `componente.bico-injetor` | Bico injetor | Injetor eletrônico com leque | A produzir |
-| `componente.bomba-combustivel` | Bomba de combustível | Bomba elétrica dentro do tanque | A produzir |
-| `componente.corpo-borboleta` | Corpo de borboleta | TBI com válvula borboleta | A produzir |
+| `componente.bico-injetor` | Bico injetor | Injetor eletrônico com leque | Vinculado/candidato |
+| `componente.bomba-combustivel` | Bomba de combustível | Bomba elétrica dentro do tanque | Vinculado/candidato |
+| `componente.corpo-borboleta` | Corpo de borboleta | TBI com válvula borboleta | Vinculado/candidato |
 | `veiculo.passeio` | Passeio | Automóvel de passeio | A produzir |
 | `veiculo.suv` | Utilitário / SUV | Utilitário esportivo | A produzir |
 | `veiculo.furgao` | Furgão | Furgão fechado (Van é classe distinta, não misturar — norma 28/11) | A produzir |
@@ -166,3 +166,7 @@ O script valida SHA-256, tamanho, ID canônico e colisões antes de escrever os 
 ## Integração dos sistemas e motor — atualização
 
 Os 22 binários WebP foram conferidos contra o manifesto SHA-256 e vinculados nesta revisão da branch do PR #531. Cobertura proposta: 35/127 IDs (15/15 sistemas, 20/20 componentes de motor). Os 92 demais IDs ainda não possuem variante vinculada. A nota anterior sobre os arquivos fora do GitHub descreve o estado histórico anterior a este commit. A autorização do lojista para prosseguir e publicar foi recebida; os ativos continuam candidatos até validação técnica, visual, de direitos e dos fluxos de publicação. Não afirmar publicação com base neste commit.
+
+## Lote 03 — suspensão, direção, elétrica e alimentação
+
+18 WebP novos de 256 × 256, 157.108 bytes, SHA-256 conferidos antes da transferência. Cobertura cumulativa proposta: 53/127 (41,7%); 74 pendentes. Todos ilustrativos/candidatos, sem validação de aplicação por imagem. A branch deste lote parte do PR #531 e não altera seus gates. Não implica publicação.

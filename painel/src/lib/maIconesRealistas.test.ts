@@ -11,10 +11,12 @@ const entries = [...source.matchAll(/^\s*"([^"]+)":\s*\{\s*arquivo:\s*(\w+),([^\
 const bindings = new Map(entries.map(m => [m[1], { variable: m[2], metadata: m[3] }]));
 const manifest = JSON.parse(readFileSync(new URL("../../../docs/conector-ia/ma-display-sistemas-motor-manifesto.json", import.meta.url), "utf8")) as { ativos: { id: string; arquivo: string; sha256: string; bytes: number }[] };
 
+const manifestLote03 = JSON.parse(readFileSync(new URL("../../../docs/conector-ia/ma-display-lote-03-manifesto.json", import.meta.url), "utf8")) as typeof manifest;
+
 test("MA Display: todos os vínculos possuem ID canônico único, ativo existente e metadados explícitos", () => {
   const ids = new Set(ICONES_MA.map(i => i.id));
   assert.equal(bindings.size, entries.length, "sem vínculos duplicados");
-  assert.ok(bindings.size >= 35, "não perder os 35 vínculos do lote");
+  assert.ok(bindings.size >= 53, "não perder os 53 vínculos dos lotes");
   for (const [id, entry] of bindings) {
     assert.ok(ids.has(id), "ID inexistente: " + id);
     assert.match(entry.metadata, /origem:/);
@@ -30,10 +32,13 @@ test("MA Display: todos os vínculos possuem ID canônico único, ativo existent
   }
 });
 
-test("MA Display: 22 imagens novas mantêm o vínculo, SHA-256, formato e resolução 256x256", () => {
+test("MA Display: 40 imagens novas mantêm o vínculo, SHA-256, formato e resolução 256x256", () => {
   assert.equal(manifest.ativos.length, 22);
   assert.equal(new Set(manifest.ativos.map(a => a.id)).size, 22);
-  for (const a of manifest.ativos) {
+  assert.equal(manifestLote03.ativos.length, 18);
+  const todos = [...manifest.ativos, ...manifestLote03.ativos];
+  assert.equal(new Set(todos.map(a => a.id)).size, 40);
+  for (const a of todos) {
     const entry = bindings.get(a.id);
     assert.ok(entry, a.id);
     assert.match(entry.metadata, /origem: "modelo-imagem-chatgpt"/);
