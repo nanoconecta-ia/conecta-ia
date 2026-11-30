@@ -271,7 +271,7 @@ try{
    const page=await context.newPage(),errors=[],requests=[];
    page.on("pageerror",err=>errors.push(err.message));
    const fixture={...payload,veiculos:[{modelo:"HR",motor:"D4CB",de:2013,ate:2022},{modelo:"Bongo",motor:"D4BH",de:2006,ate:2011}],
-    categorias:[{nome:"Motor",slug:"motor",total:1}],total:1,
+    categorias:[{nome:"Motor",slug:"motor",total:1}],categorias_cascata:[{nome:"Sistema de motor",slug:"sistema-motor",total:0,filhos:[{nome:"Motor",slug:"motor",total:1,filhos:[]}]}],total:1,
     produtos:[{sku:"TESTE-SINTETICO",nome:"Peça sintética para teste",preco:null,marca:null,descricao:null,imagem:null,whatsapp:"https://wa.me/5562991654515?text=TESTE-SINTETICO",em_estoque:null,atualizado_em:null}]};
    await page.route("**/*",async route=>{
     const req=route.request(),url=new URL(req.url());
@@ -290,6 +290,14 @@ try{
    assert.equal(await page.locator('[data-mobis-layout="aprovado-v2"]').count(),1);
     assert.equal(await page.locator('[data-mobis-site="v3"]').count(),1,"layout completo V3 carregado");
    assert.equal(await page.locator(".v-hero").count(),0);
+   const cascata=page.locator(".ma-comercial-subcategorias");
+   await cascata.getByText("Sistema de motor",{exact:true}).click();
+   const filho=cascata.getByRole("button",{name:"Motor (1)",exact:true});
+   assert.equal(await filho.isVisible(),true,"subcategoria real expansível");
+   const respostaCategoria=page.waitForResponse(r=>r.url().endsWith("/loja-publica")&&(r.request().postData()||"").includes('"categoria":"motor"'));
+   await filho.click();await respostaCategoria;
+   await page.getByLabel("Sistema / categoria",{exact:true}).waitFor();
+   assert.equal(await page.getByLabel("Sistema / categoria",{exact:true}).inputValue(),"motor");
    await page.getByLabel("Montadora",{exact:true}).selectOption("Hyundai");
    await page.getByLabel("Veículo / modelo",{exact:true}).selectOption("HR");
    await page.getByLabel("Motor / versão",{exact:true}).selectOption("D4CB");
