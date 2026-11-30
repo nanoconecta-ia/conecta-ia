@@ -179,10 +179,12 @@ try{
   const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:"block"});
   const page=await context.newPage(),errors=[],requests=[];
   page.on("pageerror",err=>errors.push(err.message));
-  const fixture={...payload,layout:{blocos:["banner","taxonomia","catalogo","montadoras","empresa"],intervalo_segundos:6}};
+  const fixture={...payload,layout:{blocos:["banner","taxonomia","catalogo","montadoras","empresa"],intervalo_segundos:6},logos_montadoras:{Hyundai:"https://logos-teste.invalid/hyundai.png",Kia:"https://logos-teste.invalid/kia.png"}};
   await page.route("**/*",async route=>{
    const req=route.request(),url=new URL(req.url());
    if(url.hostname==="127.0.0.1")return route.continue();
+   // Pixel sintético apenas para verificar vínculo e carregamento; não é marca real.
+   if(url.hostname==="logos-teste.invalid")return route.fulfill({status:200,contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==","base64")});
    if(url.hostname.endsWith("supabase.co")&&url.pathname.endsWith("/functions/v1/loja-publica")){
     requests.push(JSON.parse(req.postData()||"{}"));
     return route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify(fixture)});
@@ -200,6 +202,20 @@ try{
   assert.equal(await hmi.locator(".ms-encontrar form").count(),1);
   assert.equal(await hmi.locator(".ma-hmi-categorias .ms-departamentos-lista button").count(),7);
   assert.equal(await hmi.locator(".ms-departamentos-lista").count(),1);
+  const marca=hmi.locator(".gcv3 .ma-logo-montadora");
+  await hmi.locator(".gcv3-paginacao .gcv3-ponto").nth(0).click();
+  assert.equal(await marca.getAttribute("data-montadora-nome"),"Hyundai");
+  assert.equal(await marca.locator("img").getAttribute("src"),fixture.logos_montadoras.Hyundai);
+  await hmi.locator(".gcv3-paginacao .gcv3-ponto").nth(1).click();
+  assert.equal(await marca.getAttribute("data-montadora-nome"),"Kia");
+  assert.equal(await marca.locator("img").getAttribute("src"),fixture.logos_montadoras.Kia);
+  await hmi.locator(".gcv3-paginacao .gcv3-ponto").nth(2).click();
+  assert.equal(await marca.getAttribute("data-montadora-nome"),"Mitsubishi");
+  assert.equal(await marca.locator("img").count(),0,"sem logo aprovado, não inventar imagem");
+  assert.equal(await marca.innerText(),"Mitsubishi");
+  assert.equal(await hmi.locator(".m2-modulo-veiculos .ma-logo-montadora img").count(),2);
+  await hmi.locator(".gcv3-paginacao .gcv3-ponto").nth(0).click();
+
   const hero=await hmi.locator(".ma-hmi-console > [data-bloco='banner']").boundingBox();
   const busca=await hmi.locator(".ma-hmi-buscas").boundingBox();
   assert.ok(hero&&busca);
