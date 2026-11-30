@@ -23,3 +23,8 @@
 .mobis-v2.m4[data-ma-comercial="cascata"] .ma-grupos-grade{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:1000px){.mobis-v2.m4[data-ma-comercial="cascata"] .ma-comercial-grade{grid-template-columns:minmax(0,1fr)} .mobis-v2.m4[data-ma-comercial="cascata"] .ms-departamentos-lista{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.mobis-v2.m4[data-ma-comercial="cascata"] .ms-departamentos-lista{grid-template-columns:minmax(0,1fr)} .mobis-v2.m4[data-ma-comercial="cascata"] .ma-grupos-grade{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.ma-comercial-subcategorias .ma-cascata-lista{list-style:none;padding:0;margin:0}
+.ma-comercial-subcategorias .ma-cascata-lista .ma-cascata-lista{padding-left:12px;border-left:1px solid #bfc3c7}
+.ma-comercial-subcategorias .ma-cascata-lista summary{padding:10px 4px;color:#1f2327;overflow-wrap:anywhere;box-sizing:border-box}
+.ma-comercial-subcategorias .ma-cascata-lista small{color:#4a5159;font-size:.78em}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { CascataCategoriasMobis, type RamoCategoriaMobis } from "../componentes/CascataCategoriasMobis.tsx";
 import { ControleMA } from "../componentes/ControleMA.tsx";
 import { EmpresaMobis } from "../componentes/EmpresaMobis.tsx";
 import { SUPABASE_URL, SUPABASE_CHAVE_PUBLICAVEL } from "../config.ts";
@@ -44,6 +45,7 @@ type Resposta = {
   loja:{nome:string;slug:string;ambiente?:"teste"|"producao";whatsapp?:string|null;venda_habilitada?:boolean};
   produtos:Produto[];banners?:Banner[];veiculos:Veiculo[];
   categorias:{nome:string;slug:string;total:number}[];
+  categorias_cascata?:RamoCategoriaMobis[];
   politicas?:PoliticasLojaPublicas|null;
   total:number;pagina:number;por_pagina:number;
   layout?:{blocos:string[];intervalo_segundos:number};
@@ -286,9 +288,8 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
          <div className="ma-comercial-grade">
            <aside className="ma-comercial-lateral" aria-label="Navegação lateral do catálogo">
              <section className="ma-hmi-categorias"><h2>Departamentos</h2><DepartamentosMobisV3 categorias={dados?.categorias??[]} selecionarDepartamento={selecionarDepartamento} departamentoAtivo={departamentoAtivo??undefined}/></section>
-             <details className="ma-comercial-subcategorias" open><summary>Mais categorias do catálogo</summary>
-               {(dados?.categorias??[]).filter(c=>c.total>0).map(c=><button key={c.slug} type="button" aria-pressed={f.categoria===c.slug} onClick={()=>{setCategoria(c.slug);setDepartamentoAtivo(null);setDepartamentoPendente(null);setF(a=>({...a,categoria:c.slug,pagina:1}));para("m2-catalogo")}}>{c.nome}</button>)}
-               {!(dados?.categorias??[]).some(c=>c.total>0)&&<p>Categorias em organização.</p>}
+             <details className="ma-comercial-subcategorias" open><summary>Categorias e subcategorias</summary>
+               {(dados?.categorias_cascata??[]).length>0?<CascataCategoriasMobis ramos={dados?.categorias_cascata??[]} ativo={f.categoria} onEscolher={slug=>{setCategoria(slug);setDepartamentoAtivo(null);setDepartamentoPendente(null);setF(a=>({...a,categoria:slug,pagina:1}));para("m2-catalogo")}}/>:<p>Categorias homologadas em organização.</p>}
              </details>
              <div className="ma-hmi-buscas">{filtrosVeiculo}</div>
            </aside>
