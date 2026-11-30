@@ -1,0 +1,125 @@
+{
+  "estado": "candidato",
+  "origem": "modelo-imagem-chatgpt",
+  "natureza": "ilustrativo",
+  "licenca": "uso-interno-mobis-ilustrativo",
+  "geradoEm": "2026-11-29",
+  "largura": 256,
+  "altura": 256,
+  "ativos": [
+    {
+      "id": "componente.kit-embreagem",
+      "arquivo": "kit-embreagem.webp",
+      "sha256": "0b63767f3dab0f7b384641eb6adfed5f0fe5d2d82d02ac378202e5f45d2e2cec",
+      "bytes": 18416
+    },
+    {
+      "id": "componente.disco-embreagem",
+      "arquivo": "disco-embreagem.webp",
+      "sha256": "8a59bc5540b6d684dc7f95959f6d2b78660f4a61b7965317ceb3cce532d7e3be",
+      "bytes": 16216
+    },
+    {
+      "id": "componente.plato-embreagem",
+      "arquivo": "plato-embreagem.webp",
+      "sha256": "dbf22c9485399cf967a9f6aa0dc6a35add0cd2af312f06370dd57c96db04a1dd",
+      "bytes": 15436
+    },
+    {
+      "id": "componente.rolamento-embreagem",
+      "arquivo": "rolamento-embreagem.webp",
+      "sha256": "21397fae5bf109bf865c1a3498265a285a6b8d3203a483d4e3818b4bf1d83c60",
+      "bytes": 9514
+    },
+    {
+      "id": "componente.volante-motor",
+      "arquivo": "volante-motor.webp",
+      "sha256": "4c9c42ee0c3d4098e7bfcd7797edb28a87921a5ac266f548607ee8eba1086b77",
+      "bytes": 12492
+    },
+    {
+      "id": "componente.homocinetica",
+      "arquivo": "homocinetica.webp",
+      "sha256": "7a4ce77aa406308f4b77b2e860cb38fb81dc9ee56c84479b00284cf55cae295a",
+      "bytes": 11296
+    },
+    {
+      "id": "componente.semi-eixo",
+      "arquivo": "semi-eixo.webp",
+      "sha256": "3d238327dda06159ab36ce3daaf6fd5a970f76122786d870c4202babd90f2dc4",
+      "bytes": 8680
+    },
+    {
+      "id": "componente.cilindro-mestre",
+      "arquivo": "cilindro-mestre.webp",
+      "sha256": "d02f9dc45c93f2b630032e6d021e40e1112d92060077455d251c7d858bf45cc1",
+      "bytes": 9124
+    },
+    {
+      "id": "componente.cilindro-auxiliar",
+      "arquivo": "cilindro-auxiliar.webp",
+      "sha256": "a16afce6e3cfe0f62e3137357df1016b591334126e5a4d6174e7960705e7e479",
+      "bytes": 8312
+    },
+    {
+      "id": "componente.pastilha-freio",
+      "arquivo": "pastilha-freio.webp",
+      "sha256": "74e103d800d62c7e4c62d21c99feb0e06c62ebba79f37fa9ca6e478e6b9b4e76",
+      "bytes": 14288
+    },
+    {
+      "id": "componente.disco-freio",
+      "arquivo": "disco-freio.webp",
+      "sha256": "d7d9abb5d9431ee2597cc28ec3acd312aeb1053b84652806ef1858e5756c022c",
+      "bytes": 10112
+    },
+    {
+      "id": "componente.pinca-freio",
+      "arquivo": "pinca-freio.webp",
+      "sha256": "397c200ca247d039f7c39ed826426c222c73dbb7d5fffa7361fad100ddf97dc8",
+      "bytes": 13856
+    },
+    {
+      "id": "componente.tambor-freio",
+      "arquivo": "tambor-freio.webp",
+      "sha256": "346c32e48d24d186bbe2baa1533db3f844734c3a244dd9a5f2dce1af77fdca84",
+      "bytes": 12576
+    },
+    {
+      "id": "componente.flexivel-freio",
+      "arquivo": "flexivel-freio.webp",
+      "sha256": "03f396845b98ab10094eafd22104d19d541ad6d1cdbd4febb7ea407e0e1bb4af",
+      "bytes": 9034
+    },
+    {
+      "id": "componente.radiador-core",
+      "arquivo": "radiador-core.webp",
+      "sha256": "8a925698a03648c05d32961f336949f039837ce52ae2c76a4690dac41d60ec7d",
+      "bytes": 18156
+    },
+    {
+      "id": "componente.bomba-dagua",
+      "arquivo": "bomba-dagua.webp",
+      "sha256": "325fa2e6f294c1c8d621325d70a70761692503d00bbe779382137d3b07f58a91",
+      "bytes": 12178
+    },
+    {
+      "id": "componente.valvula-termostatica",
+      "arquivo": "valvula-termostatica.webp",
+      "sha256": "a6f0f8a97d6945236a0ef70b8a8920ee90c6ebe9184d62d972a383760ff59636",
+      "bytes": 12320
+    },
+    {
+      "id": "componente.ventoinha",
+      "arquivo": "ventoinha.webp",
+      "sha256": "e2c96cb1899076fe089571325794bc90fc059c244a27d2499ee54753b9ba61a9",
+      "bytes": 11292
+    },
+    {
+      "id": "componente.mangueira-arrefec",
+      "arquivo": "mangueira-arrefec.webp",
+      "sha256": "15aba2248af4624617d113f19fce72276ea1bc885db22288cd7ef7646a9996ef",
+      "bytes": 8484
+    }
+  ]
+}

@@ -59,6 +59,26 @@ import componente_bico_injetor_maWebp from "../assets/ma-display-pilot/raster/bi
 import componente_bomba_combustivel_maWebp from "../assets/ma-display-pilot/raster/bomba-combustivel.webp";
 import componente_corpo_borboleta_maWebp from "../assets/ma-display-pilot/raster/corpo-borboleta.webp";
 
+import componente_kit_embreagem_maWebp from "../assets/ma-display-pilot/raster/kit-embreagem.webp";
+import componente_disco_embreagem_maWebp from "../assets/ma-display-pilot/raster/disco-embreagem.webp";
+import componente_plato_embreagem_maWebp from "../assets/ma-display-pilot/raster/plato-embreagem.webp";
+import componente_rolamento_embreagem_maWebp from "../assets/ma-display-pilot/raster/rolamento-embreagem.webp";
+import componente_volante_motor_maWebp from "../assets/ma-display-pilot/raster/volante-motor.webp";
+import componente_homocinetica_maWebp from "../assets/ma-display-pilot/raster/homocinetica.webp";
+import componente_semi_eixo_maWebp from "../assets/ma-display-pilot/raster/semi-eixo.webp";
+import componente_cilindro_mestre_maWebp from "../assets/ma-display-pilot/raster/cilindro-mestre.webp";
+import componente_cilindro_auxiliar_maWebp from "../assets/ma-display-pilot/raster/cilindro-auxiliar.webp";
+import componente_pastilha_freio_maWebp from "../assets/ma-display-pilot/raster/pastilha-freio.webp";
+import componente_disco_freio_maWebp from "../assets/ma-display-pilot/raster/disco-freio.webp";
+import componente_pinca_freio_maWebp from "../assets/ma-display-pilot/raster/pinca-freio.webp";
+import componente_tambor_freio_maWebp from "../assets/ma-display-pilot/raster/tambor-freio.webp";
+import componente_flexivel_freio_maWebp from "../assets/ma-display-pilot/raster/flexivel-freio.webp";
+import componente_radiador_core_maWebp from "../assets/ma-display-pilot/raster/radiador-core.webp";
+import componente_bomba_dagua_maWebp from "../assets/ma-display-pilot/raster/bomba-dagua.webp";
+import componente_valvula_termostatica_maWebp from "../assets/ma-display-pilot/raster/valvula-termostatica.webp";
+import componente_ventoinha_maWebp from "../assets/ma-display-pilot/raster/ventoinha.webp";
+import componente_mangueira_arrefec_maWebp from "../assets/ma-display-pilot/raster/mangueira-arrefec.webp";
+
 export interface AtivoRealistaMA {
   arquivo: string;
   origem: "modelo-imagem-canva" | "modelo-imagem-chatgpt" | "fotografia-real" | "fornecedor-autorizado" | "biblioteca-mobis-v3";
@@ -124,6 +144,25 @@ export const REALISTAS_MA: Readonly<Record<string, AtivoRealistaMA>> = {
   "componente.bico-injetor": { arquivo: componente_bico_injetor_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
   "componente.bomba-combustivel": { arquivo: componente_bomba_combustivel_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
   "componente.corpo-borboleta": { arquivo: componente_corpo_borboleta_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 03 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.kit-embreagem": { arquivo: componente_kit_embreagem_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.disco-embreagem": { arquivo: componente_disco_embreagem_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.plato-embreagem": { arquivo: componente_plato_embreagem_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.rolamento-embreagem": { arquivo: componente_rolamento_embreagem_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.volante-motor": { arquivo: componente_volante_motor_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.homocinetica": { arquivo: componente_homocinetica_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.semi-eixo": { arquivo: componente_semi_eixo_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.cilindro-mestre": { arquivo: componente_cilindro_mestre_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.cilindro-auxiliar": { arquivo: componente_cilindro_auxiliar_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.pastilha-freio": { arquivo: componente_pastilha_freio_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.disco-freio": { arquivo: componente_disco_freio_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.pinca-freio": { arquivo: componente_pinca_freio_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.tambor-freio": { arquivo: componente_tambor_freio_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.flexivel-freio": { arquivo: componente_flexivel_freio_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.radiador-core": { arquivo: componente_radiador_core_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.bomba-dagua": { arquivo: componente_bomba_dagua_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.valvula-termostatica": { arquivo: componente_valvula_termostatica_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.ventoinha": { arquivo: componente_ventoinha_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "componente.mangueira-arrefec": { arquivo: componente_mangueira_arrefec_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
 };
 
 export function realistaMA(id: string | null | undefined): AtivoRealistaMA | undefined {

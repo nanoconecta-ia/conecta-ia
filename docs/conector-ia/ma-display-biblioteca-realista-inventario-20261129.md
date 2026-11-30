@@ -73,25 +73,25 @@ Status **vinculado/candidato** não significa homologado; **a produzir** signifi
 | `componente.sensor` | Sensor | Sensor automotivo genérico | Vinculado/candidato |
 | `componente.chicote` | Chicote elétrico | Conjunto de fios | Vinculado/candidato |
 | `componente.bobina-ignicao` | Bobina de ignição | Bobina individual ou dupla | Vinculado/candidato |
-| `componente.kit-embreagem` | Kit de embreagem | Disco + platô + rolamento | A produzir |
-| `componente.disco-embreagem` | Disco de embreagem | Disco com cubo estriado | A produzir |
-| `componente.plato-embreagem` | Platô de embreagem | Platô com molas membrana | A produzir |
-| `componente.rolamento-embreagem` | Rolamento de embreagem | Atuador do platô | A produzir |
-| `componente.volante-motor` | Volante do motor | Volante de inércia | A produzir |
-| `componente.homocinetica` | Junta homocinética | Tulipa estriada do semi-eixo | A produzir |
-| `componente.semi-eixo` | Semi-eixo | Eixo com juntas nas pontas | A produzir |
-| `componente.cilindro-mestre` | Cilindro mestre | Cilindro mestre de freio ou embreagem | A produzir |
-| `componente.cilindro-auxiliar` | Cilindro auxiliar | Cilindro escravo (atuador) | A produzir |
-| `componente.pastilha-freio` | Pastilha de freio | Par de pastilhas com suporte metálico | A produzir |
-| `componente.disco-freio` | Disco de freio | Disco ventilado | A produzir |
-| `componente.pinca-freio` | Pinça de freio | Pinça (cálipeche) abraçando o disco | A produzir |
-| `componente.tambor-freio` | Tambor de freio | Tambor traseiro | A produzir |
-| `componente.flexivel-freio` | Flexível de freio | Mangueira de freio com terminais | A produzir |
-| `componente.radiador-core` | Radiador | Colmeia com reservatório | A produzir |
-| `componente.bomba-dagua` | Bomba d'água | Bomba acionada por correia | A produzir |
-| `componente.valvula-termostatica` | Válvula termostática | Cápsula de cera expansiva | A produzir |
-| `componente.ventoinha` | Ventoinha | Eletroventilador | A produzir |
-| `componente.mangueira-arrefec` | Mangueira | Mangueira de arrefecimento | A produzir |
+| `componente.kit-embreagem` | Kit de embreagem | Disco + platô + rolamento | Vinculado/candidato |
+| `componente.disco-embreagem` | Disco de embreagem | Disco com cubo estriado | Vinculado/candidato |
+| `componente.plato-embreagem` | Platô de embreagem | Platô com molas membrana | Vinculado/candidato |
+| `componente.rolamento-embreagem` | Rolamento de embreagem | Atuador do platô | Vinculado/candidato |
+| `componente.volante-motor` | Volante do motor | Volante de inércia | Vinculado/candidato |
+| `componente.homocinetica` | Junta homocinética | Tulipa estriada do semi-eixo | Vinculado/candidato |
+| `componente.semi-eixo` | Semi-eixo | Eixo com juntas nas pontas | Vinculado/candidato |
+| `componente.cilindro-mestre` | Cilindro mestre | Cilindro mestre de freio ou embreagem | Vinculado/candidato |
+| `componente.cilindro-auxiliar` | Cilindro auxiliar | Cilindro escravo (atuador) | Vinculado/candidato |
+| `componente.pastilha-freio` | Pastilha de freio | Par de pastilhas com suporte metálico | Vinculado/candidato |
+| `componente.disco-freio` | Disco de freio | Disco ventilado | Vinculado/candidato |
+| `componente.pinca-freio` | Pinça de freio | Pinça (cálipeche) abraçando o disco | Vinculado/candidato |
+| `componente.tambor-freio` | Tambor de freio | Tambor traseiro | Vinculado/candidato |
+| `componente.flexivel-freio` | Flexível de freio | Mangueira de freio com terminais | Vinculado/candidato |
+| `componente.radiador-core` | Radiador | Colmeia com reservatório | Vinculado/candidato |
+| `componente.bomba-dagua` | Bomba d'água | Bomba acionada por correia | Vinculado/candidato |
+| `componente.valvula-termostatica` | Válvula termostática | Cápsula de cera expansiva | Vinculado/candidato |
+| `componente.ventoinha` | Ventoinha | Eletroventilador | Vinculado/candidato |
+| `componente.mangueira-arrefec` | Mangueira | Mangueira de arrefecimento | Vinculado/candidato |
 | `componente.bico-injetor` | Bico injetor | Injetor eletrônico com leque | Vinculado/candidato |
 | `componente.bomba-combustivel` | Bomba de combustível | Bomba elétrica dentro do tanque | Vinculado/candidato |
 | `componente.corpo-borboleta` | Corpo de borboleta | TBI com válvula borboleta | Vinculado/candidato |
@@ -170,3 +170,7 @@ Os 22 binários WebP foram conferidos contra o manifesto SHA-256 e vinculados ne
 ## Lote 03 — suspensão, direção, elétrica e alimentação
 
 18 WebP novos de 256 × 256, 157.108 bytes, SHA-256 conferidos antes da transferência. Cobertura cumulativa proposta: 53/127 (41,7%); 74 pendentes. Todos ilustrativos/candidatos, sem validação de aplicação por imagem. A branch deste lote parte do PR #531 e não altera seus gates. Não implica publicação.
+
+## Lote 04 — transmissão, freios e arrefecimento
+
+19 novos WebP de 256 × 256, 231782 bytes, com manifesto SHA-256 e teste de integridade ampliado. Cobertura cumulativa proposta: 72/127 (56,7%): 15 sistemas e 57 componentes técnicos vinculados; 55 demais IDs pendentes. Imagens ilustrativas, candidatas, sem comprovação OEM ou aplicação. PR incremental dependente do lote 03; não implica publicação.
