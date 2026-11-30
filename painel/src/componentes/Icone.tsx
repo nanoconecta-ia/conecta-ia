@@ -36,6 +36,13 @@ const CAMINHOS: Record<string, string> = {
   voz: "M4 10v4h4l5 4V6l-5 4zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11",
   "voz-mudo": "M4 10v4h4l5 4V6l-5 4zM17 9l4 6M21 9l-4 6",
   enviar: "M12 19V5M6 11l6-6 6 6",
+  filtro: "M3 5h18l-7 8v6l-4 2v-8z",
+  atualizar: "M20 10a8 8 0 10-2 7M20 4v6h-6",
+  "seta-direita": "M9 5l7 7-7 7",
+  "seta-esquerda": "M15 5l-7 7 7 7",
+  info: "M12 2a10 10 0 100 20 10 10 0 000-20zM12 11v6M12 7h.01",
+  pausa: "M9 5v14M15 5v14",
+  reproduzir: "M8 5l12 7-12 7z",
 };
 
 export function Icone({ nome, tamanho = 20 }: { nome: string; tamanho?: number }) {
