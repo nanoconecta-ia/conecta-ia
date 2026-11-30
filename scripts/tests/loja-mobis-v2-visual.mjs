@@ -62,9 +62,12 @@ try{
   assert.equal(await page.locator(".ma-comercial-lateral .ms-encontrar form").count(),1,"filtros na lateral");
   const listaLateral=page.locator(".ma-comercial-lateral .ms-departamentos-lista");
   assert.equal(await listaLateral.evaluate(el=>getComputedStyle(el).display),"grid","cascata não pode herdar faixa flex horizontal");
-  const medidasLateral=await listaLateral.locator("button").evaluateAll(els=>els.map(el=>({x:el.offsetLeft,y:el.offsetTop,w:el.clientWidth,label:el.querySelector(":scope > span:nth-child(2)")?.getBoundingClientRect().width??0})));
+  const medidasLateral=await listaLateral.locator("button").evaluateAll(els=>els.map(el=>{
+    const label=el.querySelector(":scope > span:nth-child(2)");
+    return {x:el.offsetLeft,y:el.offsetTop,w:el.clientWidth,nome:label?.textContent,label:label?.getBoundingClientRect().width??0,semCorte:!!label&&label.scrollWidth<=label.clientWidth+1};
+  }));
   assert.equal(medidasLateral.length,7);
-  assert.ok(medidasLateral.every(m=>m.w>=110&&m.label>=65),"rótulos de departamentos sem compressão");
+  assert.ok(medidasLateral.every(m=>m.w>=110&&m.label>=65&&m.semCorte),"rótulos de departamentos sem compressão em "+width+"px: "+JSON.stringify(medidasLateral));
   if(width>1000||width<=480){
     assert.ok(medidasLateral.every((m,i)=>i===0||m.y>medidasLateral[i-1].y),"departamentos em linhas verticais");
   }
