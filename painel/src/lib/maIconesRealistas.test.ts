@@ -13,10 +13,12 @@ const manifest = JSON.parse(readFileSync(new URL("../../../docs/conector-ia/ma-d
 
 const manifestLote03 = JSON.parse(readFileSync(new URL("../../../docs/conector-ia/ma-display-lote-03-manifesto.json", import.meta.url), "utf8")) as typeof manifest;
 
+const manifestLote04 = JSON.parse(readFileSync(new URL("../../../docs/conector-ia/ma-display-lote-04-manifesto.json", import.meta.url), "utf8")) as typeof manifest;
+
 test("MA Display: todos os vínculos possuem ID canônico único, ativo existente e metadados explícitos", () => {
   const ids = new Set(ICONES_MA.map(i => i.id));
   assert.equal(bindings.size, entries.length, "sem vínculos duplicados");
-  assert.ok(bindings.size >= 53, "não perder os 53 vínculos dos lotes");
+  assert.ok(bindings.size >= 72, "não perder os 72 vínculos dos lotes");
   for (const [id, entry] of bindings) {
     assert.ok(ids.has(id), "ID inexistente: " + id);
     assert.match(entry.metadata, /origem:/);
@@ -27,17 +29,18 @@ test("MA Display: todos os vínculos possuem ID canônico único, ativo existent
     assert.ok(path, "importação ausente: " + id);
     assert.ok(readFileSync(new URL(path, import.meta.url)).length > 0, "ativo vazio: " + id);
   }
-  for (const i of ICONES_MA.filter(i => i.id.startsWith("sistema."))) {
-    assert.ok(bindings.has(i.id), "sistema sem variante: " + i.id);
+  for (const i of ICONES_MA.filter(i => i.id.startsWith("sistema.") || i.id.startsWith("componente."))) {
+    assert.ok(bindings.has(i.id), "sistema ou componente sem variante: " + i.id);
   }
 });
 
-test("MA Display: 40 imagens novas mantêm o vínculo, SHA-256, formato e resolução 256x256", () => {
+test("MA Display: 59 imagens novas mantêm o vínculo, SHA-256, formato e resolução 256x256", () => {
   assert.equal(manifest.ativos.length, 22);
   assert.equal(new Set(manifest.ativos.map(a => a.id)).size, 22);
   assert.equal(manifestLote03.ativos.length, 18);
-  const todos = [...manifest.ativos, ...manifestLote03.ativos];
-  assert.equal(new Set(todos.map(a => a.id)).size, 40);
+  assert.equal(manifestLote04.ativos.length, 19);
+  const todos = [...manifest.ativos, ...manifestLote03.ativos, ...manifestLote04.ativos];
+  assert.equal(new Set(todos.map(a => a.id)).size, 59);
   for (const a of todos) {
     const entry = bindings.get(a.id);
     assert.ok(entry, a.id);
