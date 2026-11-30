@@ -1,0 +1,446 @@
+{
+  "data": "2026-11-30",
+  "pacote": "MA-Display-3D-biblioteca-51-montadoras.zip",
+  "sha256": "8fc4dd7b8fd19d98aefc00e590e1337d18fade134127acfaa97c2326478b6eb9",
+  "verificacao": "137/137 imagens lidas e conferidas com SHA-256 individual do manifesto local; CRC ZIP íntegro",
+  "estado": "estudos_visuais_nao_homologados",
+  "publicacao": false,
+  "marcas": [
+    {
+      "chave": "agrale",
+      "estudos": [
+        "montadoras/256/agrale.webp",
+        "montadoras/512/agrale.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "audi",
+      "estudos": [
+        "montadoras/256/audi.webp",
+        "montadoras/512/audi.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "bajaj",
+      "estudos": [
+        "montadoras/256/bajaj.webp",
+        "montadoras/512/bajaj.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "bmw",
+      "estudos": [
+        "montadoras/256/bmw.webp",
+        "montadoras/512/bmw.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "byd",
+      "estudos": [
+        "montadoras/256/byd.webp",
+        "montadoras/512/byd.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "caoa-chery",
+      "estudos": [
+        "montadoras/256/caoa-chery.webp",
+        "montadoras/512/caoa-chery.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "changan",
+      "estudos": [
+        "montadoras/256/changan.webp",
+        "montadoras/512/changan.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "chevrolet",
+      "estudos": [
+        "montadoras/256/chevrolet.webp",
+        "montadoras/512/chevrolet.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "citroen",
+      "estudos": [
+        "montadoras/256/citroen.webp",
+        "montadoras/512/citroen.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "daf",
+      "estudos": [
+        "montadoras/256/daf.webp",
+        "montadoras/512/daf.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "dafra",
+      "estudos": [
+        "montadoras/256/dafra.webp",
+        "montadoras/512/dafra.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "denza",
+      "estudos": [
+        "montadoras/256/denza.webp",
+        "montadoras/512/denza.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "fiat",
+      "estudos": [
+        "montadoras/256/fiat.webp",
+        "montadoras/512/fiat.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "ford",
+      "estudos": [
+        "montadoras/256/ford.webp",
+        "montadoras/512/ford.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "foton",
+      "estudos": [
+        "montadoras/256/foton.webp",
+        "montadoras/512/foton.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "gac",
+      "estudos": [
+        "montadoras/256/gac.webp",
+        "montadoras/512/gac.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "geely",
+      "estudos": [
+        "montadoras/256/geely.webp",
+        "montadoras/512/geely.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "gwm",
+      "estudos": [
+        "montadoras/256/gwm.webp",
+        "montadoras/512/gwm.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "honda",
+      "estudos": [
+        "montadoras/256/honda.webp",
+        "montadoras/512/honda.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "hyundai",
+      "estudos": [
+        "montadoras/256/hyundai.webp",
+        "montadoras/512/hyundai.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "iveco",
+      "estudos": [
+        "montadoras/256/iveco.webp",
+        "montadoras/512/iveco.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "jac",
+      "estudos": [
+        "montadoras/256/jac.webp",
+        "montadoras/512/jac.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "jaecoo",
+      "estudos": [
+        "montadoras/256/jaecoo.webp",
+        "montadoras/512/jaecoo.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "jaguar",
+      "estudos": [
+        "montadoras/256/jaguar.webp",
+        "montadoras/512/jaguar.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "jeep",
+      "estudos": [
+        "montadoras/256/jeep.webp",
+        "montadoras/512/jeep.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "jetour",
+      "estudos": [
+        "montadoras/256/jetour.webp",
+        "montadoras/512/jetour.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "kawasaki",
+      "estudos": [
+        "montadoras/256/kawasaki.webp",
+        "montadoras/512/kawasaki.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "kia",
+      "estudos": [
+        "montadoras/256/kia.webp",
+        "montadoras/512/kia.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "land-rover",
+      "estudos": [
+        "montadoras/256/land-rover.webp",
+        "montadoras/512/land-rover.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "leapmotor",
+      "estudos": [
+        "montadoras/256/leapmotor.webp",
+        "montadoras/512/leapmotor.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "lexus",
+      "estudos": [
+        "montadoras/256/lexus.webp",
+        "montadoras/512/lexus.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "mercedes-benz",
+      "estudos": [
+        "montadoras/256/mercedes-benz.webp",
+        "montadoras/512/mercedes-benz.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "mg",
+      "estudos": [
+        "montadoras/256/mg.webp",
+        "montadoras/512/mg.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "mini",
+      "estudos": [
+        "montadoras/256/mini.webp",
+        "montadoras/512/mini.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "mitsubishi",
+      "estudos": [
+        "montadoras/256/mitsubishi.webp",
+        "montadoras/512/mitsubishi.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "nissan",
+      "estudos": [
+        "montadoras/256/nissan.webp",
+        "montadoras/512/nissan.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "omoda",
+      "estudos": [
+        "montadoras/256/omoda.webp",
+        "montadoras/512/omoda.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "peugeot",
+      "estudos": [
+        "montadoras/256/peugeot.webp",
+        "montadoras/512/peugeot.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "porsche",
+      "estudos": [
+        "montadoras/256/porsche.webp",
+        "montadoras/512/porsche.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "ram",
+      "estudos": [
+        "montadoras/256/ram.webp",
+        "montadoras/512/ram.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "renault",
+      "estudos": [
+        "montadoras/256/renault.webp",
+        "montadoras/512/renault.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "royal-enfield",
+      "estudos": [
+        "montadoras/256/royal-enfield.webp",
+        "montadoras/512/royal-enfield.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "scania",
+      "estudos": [
+        "montadoras/256/scania.webp",
+        "montadoras/512/scania.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "shineray",
+      "estudos": [
+        "montadoras/256/shineray.webp",
+        "montadoras/512/shineray.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "suzuki",
+      "estudos": [
+        "montadoras/256/suzuki.webp",
+        "montadoras/512/suzuki.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "toyota",
+      "estudos": [
+        "montadoras/256/toyota.webp",
+        "montadoras/512/toyota.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "triumph",
+      "estudos": [
+        "montadoras/256/triumph.webp",
+        "montadoras/512/triumph.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "volkswagen",
+      "estudos": [
+        "montadoras/256/volkswagen.webp",
+        "montadoras/512/volkswagen.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "volvo",
+      "estudos": [
+        "montadoras/256/volvo.webp",
+        "montadoras/512/volvo.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "yamaha",
+      "estudos": [
+        "montadoras/256/yamaha.webp",
+        "montadoras/512/yamaha.webp"
+      ],
+      "logo_oficial_liberado": false
+    },
+    {
+      "chave": "zeekr",
+      "estudos": [
+        "montadoras/256/zeekr.webp",
+        "montadoras/512/zeekr.webp"
+      ],
+      "logo_oficial_liberado": false
+    }
+  ],
+  "veiculos": {
+    "candidatos_genericos": [
+      "furgao-carga",
+      "suv",
+      "picape",
+      "caminhao-pesado",
+      "moto",
+      "onibus",
+      "hatchback",
+      "crossover"
+    ],
+    "revisao_individual": [
+      "caminhao-leve",
+      "hyundai-hr-carroceria-referencia",
+      "hyundai-suv-referencia",
+      "kia-picape-conceito",
+      "kia-suv-referencia",
+      "mitsubishi-picape-referencia",
+      "mitsubishi-suv-referencia",
+      "seda-hyundai-referencia"
+    ]
+  },
+  "paineis": [
+    "hyundai",
+    "kia",
+    "mitsubishi"
+  ],
+  "observacao": "Binários permanecem no pacote externo da conversa; não estão neste repositório. Emblemas gerados nunca substituem fontes oficiais; nenhum direito ou aplicação homologado por este registro. Moldura CSS independente implementada na branch do PR #536. Os 127 IDs técnicos permanecem intactos."
+}
