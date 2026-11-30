@@ -67,6 +67,14 @@ try{
   assert.ok((await hero.locator(".gcv3-copy p").innerText()).length<150,"texto comercial curto");
   await page.getByText(/Itens em organização por aplicação aprovada/).waitFor({timeout:10000});
   assert.equal(await page.locator('.ms-pesquisa').count(),1,"somente uma busca textual V3");
+  // Hierarquia tipográfica: display nos títulos, texto normal nas ações e campos.
+  for(const sel of [".ma-hmi-busca-texto h2",".ma-hmi-categorias h2",".gcv3-titulo-link"]){
+    assert.equal(await page.locator(sel).first().evaluate(el=>getComputedStyle(el).fontStyle),"italic","título display "+sel);
+  }
+  for(const sel of [".ms-pesquisa input[type=search]",".ms-pesquisa button[type=submit]",".ms-menu .ms-departamentos"]){
+    assert.equal(await page.locator(sel).first().evaluate(el=>getComputedStyle(el).fontStyle),"normal","controle legível "+sel);
+  }
+
   // Mesmo componente e placa MA Display do painel: ações comerciais mantêm os rótulos.
   for(const [sel,nome] of [
     ['.ms-pesquisa button[type="submit"]','busca'],

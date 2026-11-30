@@ -164,3 +164,31 @@
  }
  .mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-logos .ma-logo-montadora-texto{color:CanvasText}
 }
+
+/* Hierarquia tipográfica MA Display — apenas vitrine HMI.
+ * Reutiliza famílias de referência existentes; não é uma nova fonte proprietária.
+ * Logotipos, fotos, paleta publicada, códigos e conteúdo não são modificados. */
+.mobis-v2.m4[data-mobis-site="v3"][data-ma-hmi="ativo"]{
+ --ma-hmi-display-font:var(--mobis-v3-fonte-titulo,"Eurostile Next Heavy","Arial Black","Inter Variable",Inter,Arial,sans-serif);
+ --ma-hmi-text-font:var(--mobis-v3-fonte-texto,"Montserrat","Inter Variable",Inter,Arial,sans-serif);
+ --ma-hmi-code-font:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+}
+.mobis-v2.m4[data-mobis-site="v3"][data-ma-hmi="ativo"] :is(.ma-hmi-identidade,.gcv3-copy h1,.gcv3-titulo-link,.ma-hmi-categorias h2,.ma-hmi-busca-texto h2,.ms-encontrar-titulo h2,.ma-grupos-montadoras h2,.m2-cab-secao h2,.m2-modulo-titulo h2){
+ font-family:var(--ma-hmi-display-font);font-weight:800;font-style:italic;
+ letter-spacing:.005em;overflow-wrap:anywhere;
+}
+.mobis-v2.m4[data-mobis-site="v3"][data-ma-hmi="ativo"] .ma-hmi-identidade small{font-family:var(--ma-hmi-text-font);font-style:normal;font-weight:600;letter-spacing:0}
+.mobis-v2.m4[data-mobis-site="v3"][data-ma-hmi="ativo"] :is(.ms-menu button,.ms-menu a,.ms-departamentos-lista button,.ma-grupos-grade button,.m02-organizacao button,.gcv3-cta,.ms-pesquisa button,.ms-encontrar button,.m2-paginas button){
+ font-family:var(--ma-hmi-text-font);font-style:normal;font-weight:700;letter-spacing:0;
+}
+.mobis-v2.m4[data-mobis-site="v3"][data-ma-hmi="ativo"] :is(.m2-produto h3,.m2-produto p,.ms-encontrar p,.ma-grupos-nota,.ma-logo-montadora-texto,.ms-pesquisa input,.ms-encontrar input,.ms-encontrar select){
+ font-family:var(--ma-hmi-text-font);font-style:normal;letter-spacing:0;
+}
+.mobis-v2.m4[data-mobis-site="v3"][data-ma-hmi="ativo"] :is(.m2-produto h3,.ma-logo-montadora-texto){font-weight:700;overflow-wrap:anywhere}
+.mobis-v2.m4[data-mobis-site="v3"][data-ma-hmi="ativo"] :is(.m2-ref-aprovadas span,.m2-sku-tecnico,.gcv3-sku){
+ font-family:var(--ma-hmi-code-font);font-style:normal;font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none;overflow-wrap:anywhere;
+}
+.mobis-v2.m4[data-mobis-site="v3"][data-ma-hmi="ativo"] :is(.ms-pesquisa input,.ms-encontrar input,.ms-encontrar select){font-size:1rem}
+@media(max-width:530px){
+ .mobis-v2.m4[data-mobis-site="v3"][data-ma-hmi="ativo"] :is(.ma-hmi-categorias h2,.ma-hmi-busca-texto h2,.ms-encontrar-titulo h2){font-size:1.05rem}
+}

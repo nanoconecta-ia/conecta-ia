@@ -210,7 +210,7 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
             </a>
             <span className="pelicula pelicula-glass" aria-hidden="true"/>
           </div>
-          <div><small>SKU {p.sku}{p.marca?" · "+p.marca:""}</small>
+          <div><small><span className="m2-sku-tecnico">SKU {p.sku}</span>{p.marca?" · "+p.marca:""}</small>
             {p.referencias_aprovadas?.length ? <div className="m2-ref-aprovadas" aria-label={"Referências aprovadas do SKU "+p.sku}>
               {p.referencias_aprovadas.map((r,i)=><span key={r.tipo+":"+r.valor+":"+i}>
                 <b>{r.tipo==="fabricante"?"FABRICANTE":r.tipo==="oem"?"OEM":r.tipo.toUpperCase()}</b> {r.valor}
