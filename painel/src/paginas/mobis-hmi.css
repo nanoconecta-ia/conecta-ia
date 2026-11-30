@@ -1,7 +1,11 @@
 /* Modelo 04 — MA Display HMI. Escopo exclusivo, sem alterar ativos oficiais ou fotos. */
 .mobis-v2.m4[data-mobis-site="v3"][data-mobis-modelo="hmi"]{
-  --hmi-metal:linear-gradient(125deg,#bfc3c7,#f2f5f7 20%,#7d8991 51%,#dce2e6 78%,#a6a6a6);
-  --hmi-panel:linear-gradient(150deg,#303b45,#11171d 75%);
+  --hmi-brush:repeating-linear-gradient(0deg,#ffffff07 0 1px,#00000009 1px 2px,transparent 2px 4px);
+  --hmi-metal:var(--hmi-brush),linear-gradient(115deg,#171b1f,#343b41 28%,#121619 65%,#262c31);
+  --hmi-panel:var(--hmi-brush),linear-gradient(150deg,#30373e,#11171d 75%);
+  --hmi-chrome:linear-gradient(120deg,#777f86,#e5e9ec 30%,#89949d 55%,#c2c9cf 80%,#606a72);
+  --hmi-edge:inset 0 1px 0 #ffffff35,inset 0 -1px 0 #00000099,0 3px 9px #00000038;
+  --hmi-red:linear-gradient(155deg,#e2181a,#9e1012);
 }
 .mobis-v2.m4[data-mobis-modelo="hmi"] .ms-cabecalho{border-bottom:3px solid #a6a6a6}
 .mobis-v2.m4[data-mobis-modelo="hmi"] .ms-principal{background:var(--hmi-panel)}
@@ -39,3 +43,53 @@
  .mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-categorias{margin:8px}
 }
 @media(forced-colors:active){.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-console,.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-buscas{background:Canvas;color:CanvasText;border:1px solid CanvasText}}
+
+/* HMI preto escovado: superfícies estáticas, sem textura sobre fotografias ou logotipos.
+ * O acabamento escuro fica restrito à estrutura; catálogo e campos mantêm legibilidade. */
+@media (forced-colors:none){
+ .mobis-v2.m4[data-mobis-modelo="hmi"] :is(.ms-cabecalho,.ma-hmi-console,.ma-hmi-categorias){
+   border:1px solid #9ba4ac;
+   box-shadow:var(--hmi-edge);
+ }
+ .mobis-v2.m4[data-mobis-modelo="hmi"] .ms-cabecalho{
+   border-bottom:3px solid #a6a6a6;
+   background:var(--hmi-metal);
+ }
+ .mobis-v2.m4[data-mobis-modelo="hmi"] :is(.ms-faixa-superior,.ms-navegacao){
+   background:var(--hmi-metal);
+ }
+ .mobis-v2.m4[data-mobis-modelo="hmi"] .ms-principal{
+   background:var(--hmi-metal);
+ }
+ .mobis-v2.m4[data-mobis-modelo="hmi"] :is(.ms-menu,.ms-departamentos-lista) :is(button,a){
+   background:var(--hmi-panel);
+   color:#f5f7f9;
+   box-shadow:var(--hmi-edge);
+   border-color:#87919a;
+ }
+ .mobis-v2.m4[data-mobis-modelo="hmi"] .ms-departamentos-lista button[aria-pressed="true"]{
+   background:var(--hmi-red);
+   border-color:#E2181A;
+   box-shadow:var(--hmi-edge);
+ }
+ .mobis-v2.m4[data-mobis-modelo="hmi"] :is(.ma-hmi-buscas,.ms-encontrar,.ma-controle-glifo){
+   background:var(--hmi-panel);
+   color:#f5f7f9;
+   box-shadow:var(--hmi-edge);
+ }
+ .mobis-v2.m4[data-mobis-modelo="hmi"] :is(.ma-hmi-busca-texto h2,.ma-hmi-categorias h2){
+   background:var(--hmi-brush),linear-gradient(105deg,#a10e15 0 12%,#30373e 45%,#11171d 100%);
+   border:1px solid #87919a;
+ }
+ .mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-buscas .ms-pesquisa input[type="search"],
+ .mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-buscas .ms-encontrar :is(select,input){
+   background:#fff;color:#1f2327;
+ }
+ .mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-console .gcv3-painel{
+   border-color:#a6a6a6;
+   box-shadow:var(--hmi-edge);
+ }
+ .mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-categorias{
+   border-top:3px solid #bfc3c7;
+ }
+}
