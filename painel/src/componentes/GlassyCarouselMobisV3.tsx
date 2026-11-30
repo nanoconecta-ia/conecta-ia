@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { IconePeca } from "./IconePeca.tsx";
 import { ControleMA } from "./ControleMA.tsx";
+import { LogoMontadoraMobis } from "./LogoMontadoraMobis.tsx";
 import { identidadeDaMontadora, type IdentidadeMontadora } from "../lib/showroomMobis.ts";
 import marcaMobis from "../assets/marcas/mobis-mstyle-v3-sem-slogan.svg";
 import "./glassy-carousel-mobis-v3.css";
@@ -24,7 +25,7 @@ const paginasAprovadas=(paginas:readonly PerfilAprovado[]|undefined)=>
 type Slide = {
   id:string; tipo:"campanha"|"veiculo"|"aplicacao"; titulo:string; subtitulo:string;
   etiqueta:string; imagem:string|null; url:string; preco:number|null; sku:string|null; flash:boolean;
-  montadora:IdentidadeMontadora;
+  montadora:IdentidadeMontadora; modeloMontadora?:string;
 };
 
 const moeda=(valor:number)=>valor.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -32,11 +33,12 @@ const moeda=(valor:number)=>valor.toLocaleString("pt-BR",{style:"currency",curre
  * Nenhum banner fictício, equivalência OEM inferida ou produto clonado.
  */
 export function GlassyCarouselMobisV3({
-  banners,veiculos,paginasPorSku={},intervalo=6,
+  banners,veiculos,paginasPorSku={},intervalo=6,logosMontadoras,
 }:{
   banners:readonly Banner[];veiculos:readonly Veiculo[];
   paginasPorSku?:PaginasPorSku;
   intervalo?:number;
+  logosMontadoras?:Readonly<Record<string,string>>;
 }){
   const [atual,setAtual]=useState(0);
   const [pausado,setPausado]=useState(false);
@@ -57,7 +59,7 @@ export function GlassyCarouselMobisV3({
       subtitulo:"Perfil individual de aplicação: "+a.modelo,
       etiqueta:"MOBIS · "+a.modelo.toUpperCase(),
       imagem:fotoDaLinha(a.modelo,veiculos)??b.imagem??null,
-      url:"#/a/"+a.slug,preco:null,sku:b.sku,flash:false,montadora:identidadeDaMontadora(a.modelo),
+      url:"#/a/"+a.slug,preco:null,sku:b.sku,flash:false,montadora:identidadeDaMontadora(a.modelo),modeloMontadora:a.modelo,
     }));
   });
   // Sem campanha aprovada, só há banners INSTITUCIONAIS por linha de veículo.
@@ -70,7 +72,7 @@ export function GlassyCarouselMobisV3({
     etiqueta:"LINHA "+v.nome.toUpperCase(),
     imagem:v.foto,
     url:"#/loja/mobis/veiculo/"+encodeURIComponent(v.valor),
-    preco:null,sku:null,flash:false,montadora:identidadeDaMontadora(v.nome),
+    preco:null,sku:null,flash:false,montadora:identidadeDaMontadora(v.nome),modeloMontadora:v.nome,
   }));
   const indice=Math.min(atual,Math.max(0,slides.length-1));
   const slide=slides[indice];
@@ -94,6 +96,7 @@ export function GlassyCarouselMobisV3({
         onKeyDown={e=>{if(e.key==="ArrowRight"){e.preventDefault();mover(1);}if(e.key==="ArrowLeft"){e.preventDefault();mover(-1);}}}>
         <div className="gcv3-copy" key={"copy-"+slide.id}>
           <img className="gcv3-mstyle-logo" src={marcaMobis} alt="MOBIS AUTOPEÇAS" loading="lazy"/>
+          {slide.modeloMontadora&&<LogoMontadoraMobis modelo={slide.modeloMontadora} logos={logosMontadoras}/>}
           <span className={"gcv3-etiqueta"+(slide.flash?" gcv3-etiqueta-flash":"")}>{slide.etiqueta}</span>
           <h1><a className="gcv3-titulo-link" href={slide.url}>{slide.titulo}</a></h1>
           {slide.subtitulo!==slide.titulo&&<p>{slide.subtitulo}</p>}

@@ -104,10 +104,10 @@
 .mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-console .gcv3-topo{color:#f5f7f9}
 .mobis-v2.m4[data-ma-hmi="ativo"][data-mobis-modelo="tecnico"] .ma-hmi-categorias .ms-departamentos-lista button{min-height:108px}
 @media(forced-colors:none){
- .mobis-v2.m4[data-ma-hmi="ativo"] .ms-principal :is(.ms-especialidade,.ms-especialidade strong,.ms-acoes a>small){
+ .mobis-v2.m4[data-mobis-site="v3"][data-ma-hmi="ativo"] .ms-principal :is(.ms-especialidade,.ms-especialidade strong,.ms-acoes a>small){
   color:#f5f7f9!important;-webkit-text-fill-color:currentColor!important;
  }
- .mobis-v2.m4[data-ma-hmi="ativo"] .ms-principal .ms-especialidade small{color:#ff9296!important;-webkit-text-fill-color:currentColor!important}
+ .mobis-v2.m4[data-mobis-site="v3"][data-ma-hmi="ativo"] .ms-principal .ms-especialidade small{color:#ff9296!important;-webkit-text-fill-color:currentColor!important}
  .mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-categorias .ms-departamentos-lista button[aria-pressed="true"]{background:var(--hmi-red)}
 }
 @media(max-width:530px){
