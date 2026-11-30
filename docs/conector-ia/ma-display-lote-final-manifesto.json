@@ -1,0 +1,506 @@
+{
+  "estado": "candidato",
+  "natureza": "ilustrativo",
+  "licenca": "uso-interno-mobis-ilustrativo",
+  "geradoEm": "2026-11-29",
+  "largura": 256,
+  "altura": 256,
+  "baseCanonica": "ef93820ab80bf9178f6917fb3e6b3f1db5499369",
+  "ativos": [
+    {
+      "id": "veiculo.passeio",
+      "rotulo": "Passeio",
+      "arquivo": "veiculo--passeio.webp",
+      "sha256": "464579bc119f8a24ff7a2d97179caca58ccf5ec528b3cf418f8e99deea738b40",
+      "bytes": 10292,
+      "origem": "modelo-imagem-chatgpt",
+      "estilo": "render-ilustrativo"
+    },
+    {
+      "id": "veiculo.suv",
+      "rotulo": "SUV",
+      "arquivo": "veiculo--suv.webp",
+      "sha256": "4c346dbb1144e7ba2d2b9932a56521b2c40d0413eecfe9b780e4fd30bf8d69eb",
+      "bytes": 10810,
+      "origem": "modelo-imagem-chatgpt",
+      "estilo": "render-ilustrativo"
+    },
+    {
+      "id": "veiculo.furgao",
+      "rotulo": "Furgão",
+      "arquivo": "veiculo--furgao.webp",
+      "sha256": "59cb4645e27903d3db318b98d863ad78dfbe2e3cc5aca40f93608c0e122269b0",
+      "bytes": 10004,
+      "origem": "modelo-imagem-chatgpt",
+      "estilo": "render-ilustrativo"
+    },
+    {
+      "id": "veiculo.picape",
+      "rotulo": "Picape",
+      "arquivo": "veiculo--picape.webp",
+      "sha256": "b2711eca7658e0d44257652b45310ea72dc69d40d0154446557e0aa7fa66ed93",
+      "bytes": 10798,
+      "origem": "modelo-imagem-chatgpt",
+      "estilo": "render-ilustrativo"
+    },
+    {
+      "id": "veiculo.caminhao",
+      "rotulo": "Caminhão leve",
+      "arquivo": "veiculo--caminhao.webp",
+      "sha256": "1922956a2405f82e40430641899c6395bd9ec753fd4f1577e0175668798da469",
+      "bytes": 10002,
+      "origem": "modelo-imagem-chatgpt",
+      "estilo": "render-ilustrativo"
+    },
+    {
+      "id": "veiculo.moto",
+      "rotulo": "Moto",
+      "arquivo": "veiculo--moto.webp",
+      "sha256": "b29f68fd357a388b4089a4c7dc063dea81fd799f40f1632e72cae678dcb4ff00",
+      "bytes": 12784,
+      "origem": "modelo-imagem-chatgpt",
+      "estilo": "render-ilustrativo"
+    },
+    {
+      "id": "combustivel.diesel",
+      "rotulo": "Diesel",
+      "arquivo": "combustivel--diesel.webp",
+      "sha256": "4492edeb5b39c42bfb04c2d08b51222e9338c993c8ba590813b4f2d0dad0784c",
+      "bytes": 13744,
+      "origem": "modelo-imagem-chatgpt",
+      "estilo": "render-ilustrativo"
+    },
+    {
+      "id": "combustivel.gasolina",
+      "rotulo": "Gasolina",
+      "arquivo": "combustivel--gasolina.webp",
+      "sha256": "2d50c51a36fc3aa31763612317ae7e323dfb6bb5e696a0ba7d59bf6b029049c6",
+      "bytes": 10570,
+      "origem": "modelo-imagem-chatgpt",
+      "estilo": "render-ilustrativo"
+    },
+    {
+      "id": "combustivel.etanol",
+      "rotulo": "Etanol",
+      "arquivo": "combustivel--etanol.webp",
+      "sha256": "49a115ab0c0e1ce96619e88cf374c412510741722c19068dde5f9c777adc7ec0",
+      "bytes": 12650,
+      "origem": "modelo-imagem-chatgpt",
+      "estilo": "render-ilustrativo"
+    },
+    {
+      "id": "combustivel.flex",
+      "rotulo": "Flex",
+      "arquivo": "combustivel--flex.webp",
+      "sha256": "27af923b9c73aa2bd098e24a3fede71821662a8aa0d8c002ea2116e171d57d5f",
+      "bytes": 10648,
+      "origem": "modelo-imagem-chatgpt",
+      "estilo": "render-ilustrativo"
+    },
+    {
+      "id": "combustivel.eletrico",
+      "rotulo": "Elétrico",
+      "arquivo": "combustivel--eletrico.webp",
+      "sha256": "ee8790898f6748a82f791d7b09c2f1ae04625109922c87d1e707290688d360b5",
+      "bytes": 12334,
+      "origem": "modelo-imagem-chatgpt",
+      "estilo": "render-ilustrativo"
+    },
+    {
+      "id": "combustivel.hibrido",
+      "rotulo": "Híbrido",
+      "arquivo": "combustivel--hibrido.webp",
+      "sha256": "d4e3e9f5d604ecbf65b2ff995b8d5b2f13f64b0cdfe19c8b9a6a65a8e101ac38",
+      "bytes": 16720,
+      "origem": "modelo-imagem-chatgpt",
+      "estilo": "render-ilustrativo"
+    },
+    {
+      "id": "raiz.erp",
+      "rotulo": "Identidade ERP",
+      "arquivo": "raiz--erp.webp",
+      "sha256": "a3f5f516fce7a71acaf58a7828ee7cda2468d5ca9a8f7a1e8cfcd3cd9803031f",
+      "bytes": 5854,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "raiz.lifecycle",
+      "rotulo": "Nano Lifecycle",
+      "arquivo": "raiz--lifecycle.webp",
+      "sha256": "0f180f3bdc7037c697fa94a799e8cb2382c87aedf18b009407144966686a3015",
+      "bytes": 5168,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "raiz.engineering",
+      "rotulo": "Nano Engineering",
+      "arquivo": "raiz--engineering.webp",
+      "sha256": "06f555e83b224341ce2623ef1fb7f1c7f2c37a0c45e34bb6edea430a92443f94",
+      "bytes": 5442,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "raiz.taxonomy",
+      "rotulo": "Nano Taxonomy",
+      "arquivo": "raiz--taxonomy.webp",
+      "sha256": "77516ca0d8ba9d4939b60fa6f1bb934bf58de7568b334951b22f8b370c06041e",
+      "bytes": 4408,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "raiz.visual",
+      "rotulo": "Nano Visual Studio",
+      "arquivo": "raiz--visual.webp",
+      "sha256": "374b2de84f8cec1268feaada9406948b6a3e01e051f9503965681841abb38ea5",
+      "bytes": 4646,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "raiz.commercial",
+      "rotulo": "Nano Commercial",
+      "arquivo": "raiz--commercial.webp",
+      "sha256": "fad01a765b0f9b9e78a6303e984e240f7b90697bafb80721f7b651eb74013249",
+      "bytes": 4934,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "raiz.supplier",
+      "rotulo": "Nano Supplier",
+      "arquivo": "raiz--supplier.webp",
+      "sha256": "388677a0db769cbd4b018d78c3d3295c136e747901ec73b81f1b91745de9aec1",
+      "bytes": 4372,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "raiz.radar",
+      "rotulo": "Nano Radar",
+      "arquivo": "raiz--radar.webp",
+      "sha256": "b3ab1aff56c6364d13153208c97a5478a6bbda9ec3ddc03995cf3f70049bb825",
+      "bytes": 6502,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "raiz.seo",
+      "rotulo": "Nano SEO",
+      "arquivo": "raiz--seo.webp",
+      "sha256": "f73b2a3f1ca139d57d1a7dd24e4e04ebd98231305fea131f412baa7f5da4962f",
+      "bytes": 5026,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "raiz.vitrine",
+      "rotulo": "Vitrine Mobis",
+      "arquivo": "raiz--vitrine.webp",
+      "sha256": "4e0f262bdcd212aefdf3d24c815b4641bd61bdf73bde57835e6c5eec07bcb93d",
+      "bytes": 5062,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "raiz.analytics",
+      "rotulo": "Nano Analytics",
+      "arquivo": "raiz--analytics.webp",
+      "sha256": "2cee8a396cc05b0088f95cf57e8fd52e9951f774f10bf56e7b5aead234051213",
+      "bytes": 4634,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "raiz.auditor",
+      "rotulo": "Nano Auditor",
+      "arquivo": "raiz--auditor.webp",
+      "sha256": "0f7212854b005c74f7a9c085ef4be5048e8011b36cab94e4a2be24f3af43e971",
+      "bytes": 5386,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "modulo.inicio",
+      "rotulo": "Início",
+      "arquivo": "modulo--inicio.webp",
+      "sha256": "50c9756c63bba271bcc64b2edac8f1846b0f1a1fa97a40fa6229e2e8e653574b",
+      "bytes": 4952,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "modulo.nano",
+      "rotulo": "Nano.IA",
+      "arquivo": "modulo--nano.webp",
+      "sha256": "846e5d3382f88a4f8f6cb04bc65e45fe589cfefd1557b4fda5d629c8d955033c",
+      "bytes": 4704,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "modulo.robo",
+      "rotulo": "Assistente",
+      "arquivo": "modulo--robo.webp",
+      "sha256": "9aaf2e2880580e91cc3c54945bec6929d3d4bb12b427a117a53fd8aabe0509eb",
+      "bytes": 4238,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "modulo.olho",
+      "rotulo": "Observação",
+      "arquivo": "modulo--olho.webp",
+      "sha256": "e56f2b389433be9c3faf9adf8fdbe333d183c0fdb40065f4bf1d2349f6887dd1",
+      "bytes": 5724,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "modulo.catalogo",
+      "rotulo": "Catálogo",
+      "arquivo": "modulo--catalogo.webp",
+      "sha256": "b01106a36a36726e1a4323b261e1ad385a4ce55ba17dcefbaabf16fcae61027c",
+      "bytes": 6164,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "modulo.matriz",
+      "rotulo": "Matriz",
+      "arquivo": "modulo--matriz.webp",
+      "sha256": "78e8d2c5214e7bb4062a1630099e9225c9e9974e1db7a631a5e271ef454d1e91",
+      "bytes": 5046,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "modulo.taxonomia",
+      "rotulo": "Taxonomia",
+      "arquivo": "modulo--taxonomia.webp",
+      "sha256": "2036bbc23b09cf7a7def05f5763efce43ce41989bd30745f83db834ef5c6a495",
+      "bytes": 4274,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "modulo.revisao",
+      "rotulo": "Revisão",
+      "arquivo": "modulo--revisao.webp",
+      "sha256": "d2ff2227a76d2d2934be7f60c7d1431d6eac60e83191c03e2edb7d29d8291d1b",
+      "bytes": 4320,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "modulo.historico",
+      "rotulo": "Histórico",
+      "arquivo": "modulo--historico.webp",
+      "sha256": "15d899d1e75d7da7608a7452191870528d638b9a75c0ec13caa674ba73396bc6",
+      "bytes": 4870,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "modulo.ajustes",
+      "rotulo": "Ajustes",
+      "arquivo": "modulo--ajustes.webp",
+      "sha256": "f581c7c7c22ec846fccdb6c5d8883aaa24dae2cbb58880067009185b756761ad",
+      "bytes": 3942,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "modulo.grafico",
+      "rotulo": "Indicadores",
+      "arquivo": "modulo--grafico.webp",
+      "sha256": "c82429ece41101d7589a5e0bd1659465fbb6efac2aaf89aa7f1c85643b67e24b",
+      "bytes": 3790,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "modulo.imagens",
+      "rotulo": "Imagens",
+      "arquivo": "modulo--imagens.webp",
+      "sha256": "11770b5cd3b15c6a5193ced2c78c245cc11e7e1dc28922a45d1b3313ccff955b",
+      "bytes": 4418,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "modulo.web",
+      "rotulo": "Web",
+      "arquivo": "modulo--web.webp",
+      "sha256": "0f52463e8cf9f94752d54529bbf1d76d323381a6a1a26b4452a456c2ed36f7fb",
+      "bytes": 5940,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "modulo.contexto",
+      "rotulo": "Espelho do ERP",
+      "arquivo": "modulo--contexto.webp",
+      "sha256": "5fc54f3701e1527d1527e6b05b4956d2e2b56a3f1b1209d402a7df67cd5bf9f9",
+      "bytes": 3904,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "tipo.montadora",
+      "rotulo": "Montadora",
+      "arquivo": "tipo--montadora.webp",
+      "sha256": "97131fa76550e47cc51bb97e8bbec1c353896862bf8afd43340a208c5f341491",
+      "bytes": 4670,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "tipo.modelo",
+      "rotulo": "Modelo",
+      "arquivo": "tipo--modelo.webp",
+      "sha256": "1293ab97e800a12b7bc6605e5d18a0a8ddf714c93583d0a007876cbb69d3a962",
+      "bytes": 4364,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "tipo.geracao",
+      "rotulo": "Geração",
+      "arquivo": "tipo--geracao.webp",
+      "sha256": "5c0abc3047c06bac5c37cbb527115cb2067dfd149e2783f8de09eafe032b1b40",
+      "bytes": 6508,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "tipo.carroceria",
+      "rotulo": "Carroceria",
+      "arquivo": "tipo--carroceria.webp",
+      "sha256": "1c9afde1695550c43d58936d07bea76a25177bad2b0bf2c36ac0162108a357c8",
+      "bytes": 3538,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "tipo.motor",
+      "rotulo": "Motor",
+      "arquivo": "tipo--motor.webp",
+      "sha256": "2e72acc625a11f16aabb66070da3b80779bf4d2967a33605f57165f325014168",
+      "bytes": 4352,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "tipo.tracao",
+      "rotulo": "Tração",
+      "arquivo": "tipo--tracao.webp",
+      "sha256": "e2fdede0f5624e748386b4b876640b3adf8965a691980edce9817477943611d7",
+      "bytes": 5042,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "tipo.combustivel",
+      "rotulo": "Combustível",
+      "arquivo": "tipo--combustivel.webp",
+      "sha256": "1f207e857671a40ef3761f5fa18bf5a701931f99b2292df125a653af386164f7",
+      "bytes": 4284,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "tipo.propulsao",
+      "rotulo": "Propulsão",
+      "arquivo": "tipo--propulsao.webp",
+      "sha256": "c68905cd7084f81544c9c17008f3b7e6a69d1feae2a19e2011b4e6f43055a7e2",
+      "bytes": 4564,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "tipo.sistema",
+      "rotulo": "Sistema",
+      "arquivo": "tipo--sistema.webp",
+      "sha256": "2c24d0a70ba3f895020b45fc3eb13cb63c95ba25db7c70306bdc23d642156cae",
+      "bytes": 4424,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "tipo.componente",
+      "rotulo": "Componente",
+      "arquivo": "tipo--componente.webp",
+      "sha256": "02ee941abf71dbf806ccc229ded34d9a9676a079b60911e1b716b338c873d0f6",
+      "bytes": 5664,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "tipo.categoria",
+      "rotulo": "Categoria",
+      "arquivo": "tipo--categoria.webp",
+      "sha256": "7929f11ffb00e9e58e2569c0ff2eb849b32dd271fa45f6dad41d06c1ec9207b4",
+      "bytes": 3432,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "tipo.ano",
+      "rotulo": "Ano",
+      "arquivo": "tipo--ano.webp",
+      "sha256": "cdc36aafdcbc1a98076d404ed6ef1918dbbc9251bbb97d8b7ef01b0bb6544d51",
+      "bytes": 4372,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "tipo.mercado",
+      "rotulo": "Mercado",
+      "arquivo": "tipo--mercado.webp",
+      "sha256": "041a2593f7312f29f30a9e7ba2a2286996f760cc49e65f7f3adc8014ae5bb9db",
+      "bytes": 5288,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "tipo.oem",
+      "rotulo": "OEM",
+      "arquivo": "tipo--oem.webp",
+      "sha256": "b6029fdec0ddc165839c2e7b423209134c667216cd1cc6c0aa7a1b926b515a93",
+      "bytes": 4828,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "tipo.sku",
+      "rotulo": "SKU",
+      "arquivo": "tipo--sku.webp",
+      "sha256": "787f64cf02d10755db4ea0a0444130a0d702ac9ac098f5cb4548c4ba1b6eefae",
+      "bytes": 4996,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "tipo.aplicacao",
+      "rotulo": "Aplicação",
+      "arquivo": "tipo--aplicacao.webp",
+      "sha256": "1c131761ff15df5a0debc76619b4440574e8f5acd1fd40cdfd34cb2d293958ec",
+      "bytes": 4932,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    },
+    {
+      "id": "tipo.epc",
+      "rotulo": "EPC",
+      "arquivo": "tipo--epc.webp",
+      "sha256": "555fc89f661c89dbc88f26731327683ff28fd5c77b4b4d5ed1c9d47b91e84db3",
+      "bytes": 4152,
+      "origem": "biblioteca-canonica-ma",
+      "estilo": "relevo-metalico-do-glifo"
+    }
+  ]
+}
