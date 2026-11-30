@@ -168,6 +168,49 @@ try{
   await context.close();
   console.log("MOBIS NOVO LAYOUT "+width+"px OK: rota pública, filtros, não publicado, responsivo");
  }
+
+ // Modelo 04: versão publicada sintética, sem alterar o ponteiro real da loja.
+ for(const width of [390,1280]){
+  const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:"block"});
+  const page=await context.newPage(),errors=[],requests=[];
+  page.on("pageerror",err=>errors.push(err.message));
+  const fixture={...payload,layout:{blocos:["banner","taxonomia","catalogo","montadoras","empresa"],intervalo_segundos:6}};
+  await page.route("**/*",async route=>{
+   const req=route.request(),url=new URL(req.url());
+   if(url.hostname==="127.0.0.1")return route.continue();
+   if(url.hostname.endsWith("supabase.co")&&url.pathname.endsWith("/functions/v1/loja-publica")){
+    requests.push(JSON.parse(req.postData()||"{}"));
+    return route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify(fixture)});
+   }
+   return route.abort();
+  });
+  await page.goto(base+"/#/loja/mobis");
+  const hmi=page.locator('[data-mobis-modelo="hmi"]');
+  await hmi.waitFor();
+  assert.equal(await hmi.locator(".ms-logo img").count(),1);
+  assert.match(await hmi.locator(".ms-logo img").getAttribute("src"),/mobis-mstyle-v3-sem-slogan/);
+  assert.equal(await hmi.locator(".ma-hmi-console").count(),1);
+  assert.equal(await hmi.locator(".ma-hmi-console .ms-pesquisa").count(),1);
+  assert.equal(await hmi.locator(".ms-pesquisa").count(),1);
+  assert.equal(await hmi.locator(".ms-encontrar form").count(),1);
+  assert.equal(await hmi.locator(".ma-hmi-categorias .ms-departamentos-lista button").count(),7);
+  assert.equal(await hmi.locator(".ms-departamentos-lista").count(),1);
+  const hero=await hmi.locator(".ma-hmi-console > [data-bloco='banner']").boundingBox();
+  const busca=await hmi.locator(".ma-hmi-buscas").boundingBox();
+  assert.ok(hero&&busca);
+  if(width===1280)assert.ok(busca.x>=hero.x+hero.width-1,"desktop lado a lado");
+  else assert.ok(busca.y>=hero.y+hero.height-1,"mobile empilhado");
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"HMI sem overflow "+width);
+  await page.screenshot({path:root+"evidencias-chat/loja-mobis-hmi-"+width+"-SIMULADO.png",fullPage:width===390});
+  await hmi.locator(".ms-codigo-exato input[type=checkbox]").check();
+  await hmi.locator("#ms-buscar").fill("CI000120");
+  const response=page.waitForResponse(r=>r.url().endsWith("/loja-publica")&&(r.request().postData()||"").includes('"referencia_exata":true')&&(r.request().postData()||"").includes('"q":"CI000120"'));
+  await hmi.locator(".ms-pesquisa button[type=submit]").click();await response;
+  assert.ok(requests.some(r=>r.q==="CI000120"&&r.referencia_exata===true));
+  assert.equal(await hmi.getByRole("heading",{name:"Indexar e enriquecer"}).count(),0);
+  assert.deepEqual(errors,[]);
+  await context.close();
+ }
  // O bug do PR #318 ocorre na raiz do domínio, sem hash. Servimos o mesmo
  // frontend local sob hosts simulados; nenhum DNS ou serviço real é alterado.
  for(const host of ["mobisautopecas.com.br","www.mobisautopecas.com.br"]){
