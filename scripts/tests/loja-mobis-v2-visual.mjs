@@ -309,4 +309,37 @@ try{
    console.log("DOMÍNIO SIMULADO "+host+" "+width+"px OK: layout, catálogo, cascata e consulta");
   }
  }
+
+ // Galeria compartilhada: apenas fotos sintéticas liberadas no fixture de cada rota.
+ for(const width of [390,1280]){
+  const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:"block"});
+  const page=await context.newPage();
+  const fotos=["https://fotos-teste.invalid/peca-frente.png","https://fotos-teste.invalid/peca-lado.png"];
+  const sku="TESTE-GALERIA";
+  const produto={sku,nome:"Peça sintética de galeria",marca:null,descricao:null,preco:null,imagem:fotos[0],whatsapp:null};
+  await page.route("**/*",async route=>{
+   const url=new URL(route.request().url());
+   if(url.hostname==="127.0.0.1")return route.continue();
+   if(url.hostname==="fotos-teste.invalid")return route.fulfill({status:200,contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==","base64")});
+   if(url.hostname.endsWith("supabase.co")&&url.pathname.endsWith("/functions/v1/loja-publica")){
+    const req=JSON.parse(route.request().postData()||"{}");
+    const body=req.aplicacao_slug?{...payload,pagina_aplicacao:{slug:req.aplicacao_slug,titulo:"Aplicação sintética",descricao:"Teste",modelo:"HR",status:"aprovado",indexavel:true,sku_pai:sku,fotos,preco:null,estoque:null,whatsapp:null}}:{...payload,produtos:[produto],ficha:{veiculos:[],fotos:[...fotos,fotos[0]]}};
+    return route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify(body)});
+   }
+   return route.abort();
+  });
+  for(const hash of ["#/p/mobis/"+sku,"#/a/teste-galeria"]){
+   await page.goto(base+"/"+hash);
+   const galeria=page.locator(".ma-galeria");await galeria.waitFor();
+   assert.equal(await galeria.locator(".ma-galeria-miniaturas button").count(),2,"sem duplicar fotografia principal");
+   assert.equal(await galeria.locator(".ma-galeria-principal img").getAttribute("src"),fotos[0]);
+   await galeria.getByRole("button",{name:"Selecionar foto 2",exact:true}).click();
+   assert.equal(await galeria.locator(".ma-galeria-principal img").getAttribute("src"),fotos[1]);
+   assert.equal(await galeria.getByRole("button",{name:"Selecionar foto 2",exact:true}).getAttribute("aria-pressed"),"true");
+   await galeria.getByRole("button",{name:"Foto anterior",exact:true}).click();
+   assert.equal(await galeria.locator(".ma-galeria-principal img").getAttribute("src"),fotos[0]);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"ficha sem overflow "+width);
+  }
+  await context.close();
+ }
 } finally {await browser?.close();server.kill("SIGTERM");}
