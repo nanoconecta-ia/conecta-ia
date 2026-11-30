@@ -67,6 +67,14 @@ try{
     return {x:el.offsetLeft,y:el.offsetTop,w:el.clientWidth,nome:label?.textContent,label:label?.getBoundingClientRect().width??0,semCorte:!!label&&label.scrollWidth<=label.clientWidth+1};
   }));
   assert.equal(medidasLateral.length,7);
+  const placasLaterais=await listaLateral.locator("button").evaluateAll(els=>els.map(el=>{
+    const placa=el.querySelector(":scope > :first-child .ma-icone")??el.firstElementChild;
+    const label=el.querySelector(":scope > span:nth-child(2)");
+    if(!placa||!label)return {ok:false,nome:label?.textContent};
+    const b=el.getBoundingClientRect(),p=placa.getBoundingClientRect(),l=label.getBoundingClientRect();
+    return {nome:label.textContent,ok:p.left>=b.left-1&&p.top>=b.top-1&&p.right<=l.left+1&&p.bottom<=b.bottom-3&&p.width<=41&&p.height<=41&&p.width>=30&&p.height>=30,placa:[p.width,p.height],distancia:l.left-p.right,folgaInferior:b.bottom-p.bottom};
+  }));
+  assert.ok(placasLaterais.every(p=>p.ok),"placas contidas sem sobreposição em "+width+"px: "+JSON.stringify(placasLaterais));
   assert.ok(medidasLateral.every(m=>m.w>=110&&m.label>=65&&m.semCorte),"rótulos de departamentos sem compressão em "+width+"px: "+JSON.stringify(medidasLateral));
   if(width>1000||width<=480){
     assert.ok(medidasLateral.every((m,i)=>i===0||m.y>medidasLateral[i-1].y),"departamentos em linhas verticais");

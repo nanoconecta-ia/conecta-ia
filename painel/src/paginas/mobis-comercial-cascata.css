@@ -42,3 +42,10 @@
 .mobis-v2.m4[data-mobis-modelo="tecnico"][data-ma-comercial="cascata"] main .ma-comercial-lateral .ms-departamentos-lista button>small{justify-self:stretch;width:auto;max-width:none;text-align:left;min-width:0;white-space:normal;overflow-wrap:normal;word-break:normal}
 .mobis-v2.m4[data-mobis-modelo="tecnico"][data-ma-comercial="cascata"] main .ma-comercial-lateral .ms-departamentos-lista button{grid-template-columns:42px minmax(0,1fr);justify-items:stretch}
 .mobis-v2.m4[data-mobis-modelo="tecnico"][data-ma-comercial="cascata"] main .ma-comercial-lateral .ms-departamentos-lista button>:first-child{justify-self:center;align-self:center}
+
+/* A placa MA realista interna tem dimensão inline original de 66px.
+ * Na lateral comercial, dimensionar a placa inteira e seu conteúdo, não só o raster. */
+.mobis-v2.m4[data-mobis-modelo="tecnico"][data-ma-comercial="cascata"] main .ma-comercial-lateral .ms-departamentos-lista button>:first-child{box-sizing:border-box;grid-column:1;min-width:0;min-height:0;margin:0;align-items:center;justify-content:center}
+.mobis-v2.m4[data-mobis-modelo="tecnico"][data-ma-comercial="cascata"] main .ma-comercial-lateral .ms-departamentos-lista button>:first-child .ma-icone{width:40px!important;height:40px!important;min-width:0;min-height:0;max-width:100%;max-height:100%;box-sizing:border-box;flex:0 0 auto;margin:0;padding:0;overflow:hidden;border-radius:7px}
+.mobis-v2.m4[data-mobis-modelo="tecnico"][data-ma-comercial="cascata"] main .ma-comercial-lateral .ms-departamentos-lista button>:first-child .ma-icone img{width:100%!important;height:100%!important;max-width:100%;max-height:100%;object-fit:contain;box-sizing:border-box}
+.mobis-v2.m4[data-mobis-modelo="tecnico"][data-ma-comercial="cascata"] main .ma-comercial-lateral .ms-departamentos-lista button>:first-child .ma-icone svg{width:26px!important;height:26px!important;max-width:100%;max-height:100%}
