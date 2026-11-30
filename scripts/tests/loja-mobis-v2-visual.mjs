@@ -60,6 +60,15 @@ try{
   if(width>1000)assert.ok(lateral.x+lateral.width<=centro.x+1,"desktop lateral esquerda");
   else assert.ok(lateral.y+lateral.height<=centro.y+1,"mobile empilhado");
   assert.equal(await page.locator(".ma-comercial-lateral .ms-encontrar form").count(),1,"filtros na lateral");
+  const listaLateral=page.locator(".ma-comercial-lateral .ms-departamentos-lista");
+  assert.equal(await listaLateral.evaluate(el=>getComputedStyle(el).display),"grid","cascata não pode herdar faixa flex horizontal");
+  const medidasLateral=await listaLateral.locator("button").evaluateAll(els=>els.map(el=>({x:el.offsetLeft,y:el.offsetTop,w:el.clientWidth,label:el.querySelector(":scope > span:nth-child(2)")?.getBoundingClientRect().width??0})));
+  assert.equal(medidasLateral.length,7);
+  assert.ok(medidasLateral.every(m=>m.w>=110&&m.label>=65),"rótulos de departamentos sem compressão");
+  if(width>1000||width<=480){
+    assert.ok(medidasLateral.every((m,i)=>i===0||m.y>medidasLateral[i-1].y),"departamentos em linhas verticais");
+  }
+
   assert.equal(await hero.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,"banner sem estouro lateral em "+width+"px");
 
   assert.equal(await page.locator('.ms-departamentos-lista button').count(),7,"sete departamentos com ícones oficiais V3");
