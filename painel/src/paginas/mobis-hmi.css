@@ -1,5 +1,5 @@
-/* Modelo 04 — MA Display HMI. Escopo exclusivo, sem alterar ativos oficiais ou fotos. */
-.mobis-v2.m4[data-mobis-site="v3"][data-mobis-modelo="hmi"]{
+/* MA Display HMI — modelos Técnico (02) e HMI (04). Escopo exclusivo, sem alterar ativos oficiais ou fotos. */
+.mobis-v2.m4[data-mobis-site="v3"][data-ma-hmi="ativo"]{
   --hmi-brush:repeating-linear-gradient(0deg,#ffffff07 0 1px,#00000009 1px 2px,transparent 2px 4px);
   --hmi-metal:var(--hmi-brush),linear-gradient(115deg,#171b1f,#343b41 28%,#121619 65%,#262c31);
   --hmi-panel:var(--hmi-brush),linear-gradient(150deg,#30373e,#11171d 75%);
@@ -7,89 +7,109 @@
   --hmi-edge:inset 0 1px 0 #ffffff35,inset 0 -1px 0 #00000099,0 3px 9px #00000038;
   --hmi-red:linear-gradient(155deg,#e2181a,#9e1012);
 }
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ms-cabecalho{border-bottom:3px solid #a6a6a6}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ms-principal{background:var(--hmi-panel)}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ms-principal-grid{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ms-logo{flex:0 1 280px;max-width:100%}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ms-logo img{width:100%;height:auto;object-fit:contain}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-identidade{color:#f5f7f9;font-size:clamp(1rem,2vw,1.6rem);font-weight:800;letter-spacing:.035em;border-inline-start:2px solid #E2181A;padding-inline-start:14px}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-identidade small{display:block;font-size:.75rem;letter-spacing:0}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ms-especialidade{flex:1 1 180px;color:#fff;min-width:0}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ms-navegacao{background:var(--hmi-metal);padding-block:7px}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ms-menu{justify-content:flex-start;overflow-x:auto;gap:6px}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ms-menu :is(button,a){flex:0 0 auto;min-height:58px;min-width:80px;background:var(--hmi-panel);border:1px solid #9aa5ad;border-radius:10px;color:#fff;padding:6px 10px;white-space:nowrap}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ms-menu :is(button,a):hover,.mobis-v2.m4[data-mobis-modelo="hmi"] .ms-menu :is(button,a):focus-visible{border-color:#E2181A;box-shadow:inset 0 -3px #E2181A}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-console{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);align-items:stretch;gap:12px;padding:12px;max-width:1580px;margin:12px auto;background:var(--hmi-metal);border-radius:16px;box-sizing:border-box}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-console>*{min-width:0}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-console .gcv3{width:100%;max-width:100%;padding-inline:0;margin:0}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-console .gcv3 .m2-wrap{width:100%;max-width:none;padding-inline:0}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-console .gcv3-painel{min-width:0;border:1px solid #7f8b95}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-buscas{background:var(--hmi-panel);color:#f5f7f9;border:1px solid #7f8b95;border-radius:12px;padding:12px;min-width:0}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-busca-texto h2,.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-categorias h2{margin:0 0 10px;padding:9px 12px;border-radius:7px;background:linear-gradient(110deg,#a10e15,#303b45 70%);color:#fff;font-size:1.05rem}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-buscas .ms-aplicacoes{padding:10px 0 0;background:none}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-buscas .ms-container{width:100%;padding:0;max-width:none}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-buscas .ms-aplicacoes-grid{display:block}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-buscas .ms-encontrar{padding:10px;border-radius:9px}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-buscas .ms-encontrar form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-buscas .ms-encontrar form button{grid-column:1/-1}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-categorias{max-width:1580px;margin:12px auto;padding:10px;border-radius:14px;background:var(--hmi-metal);box-sizing:border-box}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-categorias .ms-departamentos-faixa{background:transparent}
-.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-categorias .ms-departamentos-lista button[aria-pressed="true"]{border-color:#E2181A;outline:2px solid #E2181A;outline-offset:-3px}
-@media(max-width:1050px){.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-console{grid-template-columns:minmax(0,1fr)}}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ms-cabecalho{border-bottom:3px solid #a6a6a6}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ms-principal{background:var(--hmi-panel)}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ms-principal-grid{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ms-logo{flex:0 1 280px;max-width:100%}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ms-logo img{width:100%;height:auto;object-fit:contain}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-identidade{color:#f5f7f9;font-size:clamp(1rem,2vw,1.6rem);font-weight:800;letter-spacing:.035em;border-inline-start:2px solid #E2181A;padding-inline-start:14px}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-identidade small{display:block;font-size:.75rem;letter-spacing:0}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ms-especialidade{flex:1 1 180px;color:#fff;min-width:0}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ms-navegacao{background:var(--hmi-metal);padding-block:7px}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ms-menu{justify-content:flex-start;overflow-x:auto;gap:6px}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ms-menu :is(button,a){flex:0 0 auto;min-height:58px;min-width:80px;background:var(--hmi-panel);border:1px solid #9aa5ad;border-radius:10px;color:#fff;padding:6px 10px;white-space:nowrap}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ms-menu :is(button,a):hover,.mobis-v2.m4[data-ma-hmi="ativo"] .ms-menu :is(button,a):focus-visible{border-color:#E2181A;box-shadow:inset 0 -3px #E2181A}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-console{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);align-items:stretch;gap:12px;padding:12px;max-width:1580px;margin:12px auto;background:var(--hmi-metal);border-radius:16px;box-sizing:border-box}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-console>*{min-width:0}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-console .gcv3{width:100%;max-width:100%;padding-inline:0;margin:0}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-console .gcv3 .m2-wrap{width:100%;max-width:none;padding-inline:0}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-console .gcv3-painel{min-width:0;border:1px solid #7f8b95}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-buscas{background:var(--hmi-panel);color:#f5f7f9;border:1px solid #7f8b95;border-radius:12px;padding:12px;min-width:0}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-busca-texto h2,.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-categorias h2{margin:0 0 10px;padding:9px 12px;border-radius:7px;background:linear-gradient(110deg,#a10e15,#303b45 70%);color:#fff;font-size:1.05rem}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-buscas .ms-aplicacoes{padding:10px 0 0;background:none}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-buscas .ms-container{width:100%;padding:0;max-width:none}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-buscas .ms-aplicacoes-grid{display:block}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-buscas .ms-encontrar{padding:10px;border-radius:9px}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-buscas .ms-encontrar form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-buscas .ms-encontrar form button{grid-column:1/-1}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-categorias{max-width:1580px;margin:12px auto;padding:10px;border-radius:14px;background:var(--hmi-metal);box-sizing:border-box}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-categorias .ms-departamentos-faixa{background:transparent}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-categorias .ms-departamentos-lista button[aria-pressed="true"]{border-color:#E2181A;outline:2px solid #E2181A;outline-offset:-3px}
+@media(max-width:1050px){.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-console{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){
- .mobis-v2.m4[data-mobis-modelo="hmi"] .ms-logo{flex-basis:180px}
- .mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-identidade{font-size:.9rem}
- .mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-console{margin:8px;padding:7px;gap:8px}
- .mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-categorias{margin:8px}
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ms-logo{flex-basis:180px}
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-identidade{font-size:.9rem}
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-console{margin:8px;padding:7px;gap:8px}
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-categorias{margin:8px}
 }
-@media(forced-colors:active){.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-console,.mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-buscas{background:Canvas;color:CanvasText;border:1px solid CanvasText}}
+@media(forced-colors:active){.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-console,.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-buscas{background:Canvas;color:CanvasText;border:1px solid CanvasText}}
 
 /* HMI preto escovado: superfícies estáticas, sem textura sobre fotografias ou logotipos.
  * O acabamento escuro fica restrito à estrutura; catálogo e campos mantêm legibilidade. */
 @media (forced-colors:none){
- .mobis-v2.m4[data-mobis-modelo="hmi"] :is(.ms-cabecalho,.ma-hmi-console,.ma-hmi-categorias){
+ .mobis-v2.m4[data-ma-hmi="ativo"] :is(.ms-cabecalho,.ma-hmi-console,.ma-hmi-categorias){
    border:1px solid #9ba4ac;
    box-shadow:var(--hmi-edge);
  }
- .mobis-v2.m4[data-mobis-modelo="hmi"] .ms-cabecalho{
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ms-cabecalho{
    border-bottom:3px solid #a6a6a6;
    background:var(--hmi-metal);
  }
- .mobis-v2.m4[data-mobis-modelo="hmi"] :is(.ms-faixa-superior,.ms-navegacao){
+ .mobis-v2.m4[data-ma-hmi="ativo"] :is(.ms-faixa-superior,.ms-navegacao){
    background:var(--hmi-metal);
  }
- .mobis-v2.m4[data-mobis-modelo="hmi"] .ms-principal{
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ms-principal{
    background:var(--hmi-metal);
  }
- .mobis-v2.m4[data-mobis-modelo="hmi"] :is(.ms-menu,.ms-departamentos-lista) :is(button,a){
+ .mobis-v2.m4[data-ma-hmi="ativo"] :is(.ms-menu,.ms-departamentos-lista) :is(button,a){
    background:var(--hmi-panel);
    color:#f5f7f9;
    box-shadow:var(--hmi-edge);
    border-color:#87919a;
  }
- .mobis-v2.m4[data-mobis-modelo="hmi"] .ms-departamentos-lista button[aria-pressed="true"]{
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ms-departamentos-lista button[aria-pressed="true"]{
    background:var(--hmi-red);
    border-color:#E2181A;
    box-shadow:var(--hmi-edge);
  }
- .mobis-v2.m4[data-mobis-modelo="hmi"] :is(.ma-hmi-buscas,.ms-encontrar,.ma-controle-glifo){
+ .mobis-v2.m4[data-ma-hmi="ativo"] :is(.ma-hmi-buscas,.ms-encontrar,.ma-controle-glifo){
    background:var(--hmi-panel);
    color:#f5f7f9;
    box-shadow:var(--hmi-edge);
  }
- .mobis-v2.m4[data-mobis-modelo="hmi"] :is(.ma-hmi-busca-texto h2,.ma-hmi-categorias h2){
+ .mobis-v2.m4[data-ma-hmi="ativo"] :is(.ma-hmi-busca-texto h2,.ma-hmi-categorias h2){
    background:var(--hmi-brush),linear-gradient(105deg,#a10e15 0 12%,#30373e 45%,#11171d 100%);
    border:1px solid #87919a;
  }
- .mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-buscas .ms-pesquisa input[type="search"],
- .mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-buscas .ms-encontrar :is(select,input){
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-buscas .ms-pesquisa input[type="search"],
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-buscas .ms-encontrar :is(select,input){
    background:#fff;color:#1f2327;
  }
- .mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-console .gcv3-painel{
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-console .gcv3-painel{
    border-color:#a6a6a6;
    box-shadow:var(--hmi-edge);
  }
- .mobis-v2.m4[data-mobis-modelo="hmi"] .ma-hmi-categorias{
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-categorias{
    border-top:3px solid #bfc3c7;
  }
+}
+
+/* A identidade HMI no Técnico não modifica o ponteiro, ordem ou fotos.
+ * O banner mantém fundo gelo e texto grafite; a estrutura do cabeçalho é escura. */
+.mobis-v2.m4[data-ma-hmi="ativo"] .ms-cabecalho{background-color:#1f2327;background-image:var(--hmi-metal)}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-buscas .ms-aplicacoes{position:static;box-shadow:none;border:0}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-buscas .ms-encontrar{box-sizing:border-box;max-width:100%}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-buscas .ms-pesquisa{min-width:0}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-console .gcv3{border-bottom:0;background:transparent}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-console .gcv3-topo{color:#f5f7f9}
+.mobis-v2.m4[data-ma-hmi="ativo"][data-mobis-modelo="tecnico"] .ma-hmi-categorias .ms-departamentos-lista button{min-height:108px}
+@media(forced-colors:none){
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ms-principal :is(.ms-especialidade,.ms-especialidade strong,.ms-acoes a>small){
+  color:#f5f7f9!important;-webkit-text-fill-color:currentColor!important;
+ }
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ms-principal .ms-especialidade small{color:#ff9296!important;-webkit-text-fill-color:currentColor!important}
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-categorias .ms-departamentos-lista button[aria-pressed="true"]{background:var(--hmi-red)}
+}
+@media(max-width:530px){
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-buscas .ms-encontrar form{grid-template-columns:minmax(0,1fr)}
 }

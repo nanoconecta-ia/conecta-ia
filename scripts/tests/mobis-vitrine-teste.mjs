@@ -125,8 +125,9 @@ try {
       });
       for(const k of ["titulo","especialidade","contato"]){
         if(k==="contato"&&!cores[k])continue;
-        assert.equal(cores[k]?.cor,"rgb(31, 35, 39)","texto grafite sobre gelo: "+k+" / "+width);
-        assert.equal(cores[k]?.pintura,"rgb(31, 35, 39)","pintura real grafite: "+k+" / "+width);
+        const esperada=k==="titulo"?"rgb(31, 35, 39)":"rgb(245, 247, 249)";
+        assert.equal(cores[k]?.cor,esperada,"contraste HMI: "+k+" / "+width);
+        assert.equal(cores[k]?.pintura,esperada,"pintura real HMI: "+k+" / "+width);
       }
       assert.equal(cores.codigo?.cor,"rgb(245, 247, 249)","busca exata legível");
       assert.equal(cores.codigo?.fundo,"rgb(31, 35, 39)","fundo grafite da busca exata");
@@ -154,7 +155,7 @@ try {
     assert.equal(await page.locator("main #ms-aplicacoes").count(),1,
       "o seletor de veículo deve existir uma única vez, mesmo com os módulos reordenados");
     assert.equal(await page.locator(".mobis-v2.m4").getAttribute("data-mobis-modelo"),"tecnico",
-      "ordens manuais mantêm o visual técnico em vez de inventar uma quarta identidade");
+      "ordens manuais mantêm o visual técnico sem criar identidade por ordem desconhecida");
     assert.deepEqual(erros,[],"sem exceções JS ao montar a ordem personalizada");
     await context.close();
   }
@@ -165,13 +166,14 @@ try {
       ["oficial",["banner","taxonomia","montadoras","catalogo","empresa"]],
       ["tecnico",["banner","montadoras","taxonomia","catalogo","empresa"]],
       ["impacto",["banner","catalogo","montadoras","taxonomia","empresa"]],
+      ["hmi",["banner","taxonomia","catalogo","montadoras","empresa"]],
     ]) {
       const {context,page,erros}=await abrir({ambiente:"teste",venda_habilitada:false,layoutOrdem:blocos},390);
       assert.equal(await page.locator(".mobis-v2.m4").getAttribute("data-mobis-modelo"),modelo);
       const real=await page.locator("main .m2-bloco-modular").evaluateAll(els=>els.map(el=>el.getAttribute("data-modulo")));
       assert.deepEqual(real,blocos);
       // Modelo 02 (técnico) move os 7 sistemas para a faixa de departamentos; os demais mantêm a grade dedicada.
-      assert.equal(await page.locator(modelo==="tecnico"?".ms-departamentos-lista button":".m2-modulo-sistemas-grid button").count(),7,"os 7 sistemas do veículo aparecem no modelo "+modelo);
+      assert.equal(await page.locator((modelo==="tecnico"||modelo==="hmi")?".ms-departamentos-lista button":".m2-modulo-sistemas-grid button").count(),7,"os 7 sistemas do veículo aparecem no modelo "+modelo);
       assert.equal(await page.locator(".m2-produto").count(),0,"modelo visual não pode liberar produto não publicado");
       await verificarIdentidadeMA(page,modelo);
       await page.reload();

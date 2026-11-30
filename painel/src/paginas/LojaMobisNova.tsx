@@ -176,7 +176,7 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
   // Na ausência de versão publicada, a ordem padrão corresponde ao Modelo 02 (Técnico).
   const ordemVitrine=ordemPublica(dados?.layout?.blocos);
   const modeloVisual=modeloVisualDaOrdem(ordemVitrine);
-  const hmi=modeloVisual==="hmi"&&contexto?.tipo!=="empresa";
+  const hmi=(modeloVisual==="tecnico"||modeloVisual==="hmi")&&contexto?.tipo!=="empresa";
   const coresPublicas=paletaPublicada(dados?.paleta);
   // V3 visual somente quando a paleta oficial foi aprovada/publicada pela rotina da loja.
   // A logo e o favicon V3 já são os arquivos originais; cores antigas publicadas não são sobrepostas.
@@ -246,7 +246,7 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
         </a>)}
       </div>
     </section>,
-    taxonomia: hmi?<section className="ma-hmi-categorias" aria-label="Categorias principais"><h2>Categorias principais</h2><DepartamentosMobisV3 categorias={dados?.categorias??[]} selecionarDepartamento={selecionarDepartamento} departamentoAtivo={departamentoAtivo??undefined}/></section>:modeloVisual==="tecnico"?null:<section className="m2-wrap m2-modulo-sistemas" id="m2-sistemas" aria-label="Sistemas de peças">
+    taxonomia: modeloVisual==="hmi"&&hmi?<section className="ma-hmi-categorias" aria-label="Categorias principais"><h2>Categorias principais</h2><DepartamentosMobisV3 categorias={dados?.categorias??[]} selecionarDepartamento={selecionarDepartamento} departamentoAtivo={departamentoAtivo??undefined}/></section>:modeloVisual==="tecnico"?null:<section className="m2-wrap m2-modulo-sistemas" id="m2-sistemas" aria-label="Sistemas de peças">
       <div className="m2-modulo-titulo"><span>SELEÇÃO POR SISTEMA</span><h2>Escolha o sistema do veículo</h2>
         <p>Navegue pelas categorias técnicas sem duplicar produtos ou estoque.</p></div>
       <div className="m2-modulo-sistemas-grid">{SETORES_MOBIS_V3.map(s=><button key={s.chave} type="button"
@@ -270,7 +270,7 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
     departamentoPendente={departamentoPendente}
     onLimpar={()=>{setF(VAZIO);setBusca("");setModelo("");setMotor("");setAno("");setCategoria("");setAbaBusca("descricao");setDepartamentoAtivo(null);setDepartamentoPendente(null);}}/>;
   const tecnicoNaVitrine=modeloVisual==="tecnico"&&contexto?.tipo!=="empresa";
-  return <div className="mobis-v2 m4" id="m2-topo" data-mobis-layout="aprovado-v2" data-mobis-modelo={modeloVisual} data-mobis-site="v3" data-layout-versionado="true" data-mobis-palette="branco-gelo" data-mobis-visual="claro-v4" data-paleta-publicada={coresPublicas?"sim":"nao"} data-mobis-v3-publicada={v3Publicada?"sim":"nao"} style={coresPublicas?variaveisPaletaMobis(coresPublicas) as CSSProperties:undefined}>
+  return <div className="mobis-v2 m4" id="m2-topo" data-mobis-layout="aprovado-v2" data-mobis-modelo={modeloVisual} data-ma-hmi={hmi?"ativo":undefined} data-mobis-site="v3" data-layout-versionado="true" data-mobis-palette="branco-gelo" data-mobis-visual="claro-v4" data-paleta-publicada={coresPublicas?"sim":"nao"} data-mobis-v3-publicada={v3Publicada?"sim":"nao"} style={coresPublicas?variaveisPaletaMobis(coresPublicas) as CSSProperties:undefined}>
     <CabecalhoMobisV3
        busca={busca} onBusca={setBusca} onEnviar={aplicar} whatsapp={whatsapp} exata={abaBusca==="referencia"} onExata={v=>setAbaBusca(v?"referencia":"descricao")}
        ir={irVitrine} categorias={dados?.categorias??[]} selecionarDepartamento={selecionarDepartamento}
@@ -278,20 +278,15 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
     <main>
       {contexto?.tipo==="empresa" ? <EmpresaMobis whatsapp={whatsapp} politicas={dados?.politicas}/> : <>
        {modeloVisual!=="tecnico"&&!hmi&&filtrosVeiculo}
-       {ordemVitrine.map(id=><div key={id} className="m2-bloco-modular" data-modulo={id}>{id==="banner"&&hmi?<div className="ma-hmi-console">{blocosSite[id]}<aside className="ma-hmi-buscas" aria-label="Busca rápida e por aplicação"><div className="ma-hmi-busca-texto"><h2>Busca rápida</h2><BuscaMobisV3 busca={busca} onBusca={setBusca} onEnviar={aplicar} exata={abaBusca==="referencia"} onExata={v=>setAbaBusca(v?"referencia":"descricao")}/></div>{filtrosVeiculo}</aside></div>:blocosSite[id]}{id==="banner"&&tecnicoNaVitrine&&<>
-         <div className="m02-busca m2-wrap" data-bloco="busca">
-           <BuscaMobisV3 busca={busca} onBusca={setBusca} onEnviar={aplicar}
-             exata={abaBusca==="referencia"} onExata={v=>setAbaBusca(v?"referencia":"descricao")}/>
-         </div>
-         <DepartamentosMobisV3 categorias={dados?.categorias??[]} selecionarDepartamento={selecionarDepartamento}
-           departamentoAtivo={departamentoAtivo??undefined}/>
+       {ordemVitrine.map(id=><div key={id} className="m2-bloco-modular" data-modulo={id}>{id==="banner"&&hmi?<div className="ma-hmi-console">{blocosSite[id]}<aside className="ma-hmi-buscas" aria-label="Busca rápida e por aplicação"><div className="ma-hmi-busca-texto" data-bloco="busca"><h2>Busca rápida</h2><BuscaMobisV3 busca={busca} onBusca={setBusca} onEnviar={aplicar} exata={abaBusca==="referencia"} onExata={v=>setAbaBusca(v?"referencia":"descricao")}/></div>{filtrosVeiculo}</aside></div>:blocosSite[id]}{id==="banner"&&tecnicoNaVitrine&&<>
+         <section className="ma-hmi-categorias" aria-label="Categorias principais"><h2>Categorias principais</h2><DepartamentosMobisV3 categorias={dados?.categorias??[]} selecionarDepartamento={selecionarDepartamento}
+           departamentoAtivo={departamentoAtivo??undefined}/></section>
          <nav className="m02-organizacao m2-wrap" aria-label="Organização do catálogo">
            <strong>Organização do catálogo</strong>
            <button type="button" onClick={()=>para("ms-departamentos")}><ControleMA nome="caixas"/> Sistema</button>
            <button type="button" onClick={()=>para("m2-montadoras")}><ControleMA nome="rede"/> Veículo</button>
            <button type="button" onClick={()=>para("ms-aplicacoes")}><ControleMA nome="filtro"/> Aplicação</button>
          </nav>
-         {filtrosVeiculo}
        </>}</div>)}
       </>}
     </main>

@@ -108,3 +108,6 @@
 .layout-editor-modelo-hmi .layout-editor-modelo-mini{background:#1f2327;border-color:#87919a}
 .layout-editor-modelo-hmi .layout-editor-mini-banner{background:linear-gradient(110deg,#eaf2f6 0 65%,#303b45 65%);border-left-color:#e2181a}
 @media(min-width:1000px){.layout-editor-modelos-grade{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.layout-editor-modelo-tecnico .layout-editor-modelo-mini{background:#1f2327;border-color:#87919a}
+.layout-editor-modelo-tecnico .layout-editor-mini-banner{background:linear-gradient(110deg,#eaf2f6 0 65%,#303b45 65%);border-left-color:#e2181a}

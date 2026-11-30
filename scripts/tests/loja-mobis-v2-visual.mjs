@@ -53,7 +53,12 @@ try{
   assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.mobis-v2')).backgroundColor),'rgb(234, 242, 246)',"fundo gelo oficial V3");
   assert.equal(await page.locator('.ms-cabecalho').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(31, 35, 39)',"masthead grafite oficial #1F2327 da V3");
   const caixa=await hero.boundingBox();
-  assert.ok(caixa&&caixa.width>=width-1,"banner ocupa a largura da tela em "+width+"px");
+  assert.ok(caixa&&caixa.width>0&&caixa.width<=width,"banner contido no console HMI em "+width+"px");
+  assert.equal(await page.locator('[data-mobis-modelo="tecnico"][data-ma-hmi="ativo"] .ma-hmi-console').count(),1,"Técnico usa HMI");
+  const buscaHmi=await page.locator(".ma-hmi-buscas").boundingBox();
+  assert.ok(buscaHmi);
+  if(width>1050)assert.ok(buscaHmi.x>=caixa.x+caixa.width-1,"desktop lado a lado");
+  else assert.ok(buscaHmi.y>=caixa.y+caixa.height-1,"mobile empilhado");
   assert.equal(await hero.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,"banner sem estouro lateral em "+width+"px");
 
   assert.equal(await page.locator('.ms-departamentos-lista button').count(),7,"sete departamentos com ícones oficiais V3");

@@ -17,7 +17,7 @@ export const PADRAO_LAYOUT = {
 export const MODELOS_VISUAIS_MOBIS = [
   { id:"oficial", numero:"01", nome:"Oficial", descricao:"Gelo claro, vitrine institucional e navegação simples",
     blocos:["banner","taxonomia","montadoras","catalogo","empresa"] },
-  { id:"tecnico", numero:"02", nome:"Técnico", descricao:"Bento industrial, sistemas, veículos e busca por referência",
+  { id:"tecnico", numero:"02", nome:"Técnico", descricao:"MA Display HMI · busca técnica integrada, sistemas e veículos",
     blocos:["banner","montadoras","taxonomia","catalogo","empresa"] },
   { id:"impacto", numero:"03", nome:"Impacto", descricao:"Destaques amplos, ofertas autorizadas e vitrine comercial",
     blocos:["banner","catalogo","montadoras","taxonomia","empresa"] },

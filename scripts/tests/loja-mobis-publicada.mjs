@@ -30,7 +30,7 @@ try{
   await page.locator('[data-mobis-layout="aprovado-v2"]').waitFor();
   assert.equal(await page.locator('[data-mobis-modelo="tecnico"]').count(),1,"Modelo 02 Técnico deve ser a vitrine inicial sem publicação alternativa");
   const ordemEntrada=await page.locator('main [data-bloco="banner"],main [data-bloco="busca"],main #ms-departamentos,main [data-bloco="filtros"]').evaluateAll(els=>els.map(el=>el.getAttribute("data-bloco")??el.id));
-  assert.deepEqual(ordemEntrada,["banner","busca","ms-departamentos","filtros"],"carrossel, busca, categorias e filtros na ordem do Modelo 02");
+  assert.deepEqual(ordemEntrada,["banner","busca","filtros","ms-departamentos"],"Modelo 02 HMI: carrossel, buscas integradas e categorias");
   assert.equal(await page.locator('[data-mobis-palette="branco-gelo"]').count(),1,"publicação usa paleta branca");
   // Modelo claro v4: banner fluido com a imagem do veículo correto de cada modelo; sem as fotos do Wikimedia nem mascotes.
   assert.equal(await page.locator('[data-mobis-visual="claro-v4"]').count(),1,"layout claro publicado");
