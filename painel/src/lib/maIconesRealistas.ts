@@ -79,9 +79,65 @@ import componente_valvula_termostatica_maWebp from "../assets/ma-display-pilot/r
 import componente_ventoinha_maWebp from "../assets/ma-display-pilot/raster/ventoinha.webp";
 import componente_mangueira_arrefec_maWebp from "../assets/ma-display-pilot/raster/mangueira-arrefec.webp";
 
+import veiculo_passeio_maWebp from "../assets/ma-display-pilot/raster/veiculo--passeio.webp";
+import veiculo_suv_maWebp from "../assets/ma-display-pilot/raster/veiculo--suv.webp";
+import veiculo_furgao_maWebp from "../assets/ma-display-pilot/raster/veiculo--furgao.webp";
+import veiculo_picape_maWebp from "../assets/ma-display-pilot/raster/veiculo--picape.webp";
+import veiculo_caminhao_maWebp from "../assets/ma-display-pilot/raster/veiculo--caminhao.webp";
+import veiculo_moto_maWebp from "../assets/ma-display-pilot/raster/veiculo--moto.webp";
+import combustivel_diesel_maWebp from "../assets/ma-display-pilot/raster/combustivel--diesel.webp";
+import combustivel_gasolina_maWebp from "../assets/ma-display-pilot/raster/combustivel--gasolina.webp";
+import combustivel_etanol_maWebp from "../assets/ma-display-pilot/raster/combustivel--etanol.webp";
+import combustivel_flex_maWebp from "../assets/ma-display-pilot/raster/combustivel--flex.webp";
+import combustivel_eletrico_maWebp from "../assets/ma-display-pilot/raster/combustivel--eletrico.webp";
+import combustivel_hibrido_maWebp from "../assets/ma-display-pilot/raster/combustivel--hibrido.webp";
+import raiz_erp_maWebp from "../assets/ma-display-pilot/raster/raiz--erp.webp";
+import raiz_lifecycle_maWebp from "../assets/ma-display-pilot/raster/raiz--lifecycle.webp";
+import raiz_engineering_maWebp from "../assets/ma-display-pilot/raster/raiz--engineering.webp";
+import raiz_taxonomy_maWebp from "../assets/ma-display-pilot/raster/raiz--taxonomy.webp";
+import raiz_visual_maWebp from "../assets/ma-display-pilot/raster/raiz--visual.webp";
+import raiz_commercial_maWebp from "../assets/ma-display-pilot/raster/raiz--commercial.webp";
+import raiz_supplier_maWebp from "../assets/ma-display-pilot/raster/raiz--supplier.webp";
+import raiz_radar_maWebp from "../assets/ma-display-pilot/raster/raiz--radar.webp";
+import raiz_seo_maWebp from "../assets/ma-display-pilot/raster/raiz--seo.webp";
+import raiz_vitrine_maWebp from "../assets/ma-display-pilot/raster/raiz--vitrine.webp";
+import raiz_analytics_maWebp from "../assets/ma-display-pilot/raster/raiz--analytics.webp";
+import raiz_auditor_maWebp from "../assets/ma-display-pilot/raster/raiz--auditor.webp";
+import modulo_inicio_maWebp from "../assets/ma-display-pilot/raster/modulo--inicio.webp";
+import modulo_nano_maWebp from "../assets/ma-display-pilot/raster/modulo--nano.webp";
+import modulo_robo_maWebp from "../assets/ma-display-pilot/raster/modulo--robo.webp";
+import modulo_olho_maWebp from "../assets/ma-display-pilot/raster/modulo--olho.webp";
+import modulo_catalogo_maWebp from "../assets/ma-display-pilot/raster/modulo--catalogo.webp";
+import modulo_matriz_maWebp from "../assets/ma-display-pilot/raster/modulo--matriz.webp";
+import modulo_taxonomia_maWebp from "../assets/ma-display-pilot/raster/modulo--taxonomia.webp";
+import modulo_revisao_maWebp from "../assets/ma-display-pilot/raster/modulo--revisao.webp";
+import modulo_historico_maWebp from "../assets/ma-display-pilot/raster/modulo--historico.webp";
+import modulo_ajustes_maWebp from "../assets/ma-display-pilot/raster/modulo--ajustes.webp";
+import modulo_grafico_maWebp from "../assets/ma-display-pilot/raster/modulo--grafico.webp";
+import modulo_imagens_maWebp from "../assets/ma-display-pilot/raster/modulo--imagens.webp";
+import modulo_web_maWebp from "../assets/ma-display-pilot/raster/modulo--web.webp";
+import modulo_contexto_maWebp from "../assets/ma-display-pilot/raster/modulo--contexto.webp";
+import tipo_montadora_maWebp from "../assets/ma-display-pilot/raster/tipo--montadora.webp";
+import tipo_modelo_maWebp from "../assets/ma-display-pilot/raster/tipo--modelo.webp";
+import tipo_geracao_maWebp from "../assets/ma-display-pilot/raster/tipo--geracao.webp";
+import tipo_carroceria_maWebp from "../assets/ma-display-pilot/raster/tipo--carroceria.webp";
+import tipo_motor_maWebp from "../assets/ma-display-pilot/raster/tipo--motor.webp";
+import tipo_tracao_maWebp from "../assets/ma-display-pilot/raster/tipo--tracao.webp";
+import tipo_combustivel_maWebp from "../assets/ma-display-pilot/raster/tipo--combustivel.webp";
+import tipo_propulsao_maWebp from "../assets/ma-display-pilot/raster/tipo--propulsao.webp";
+import tipo_sistema_maWebp from "../assets/ma-display-pilot/raster/tipo--sistema.webp";
+import tipo_componente_maWebp from "../assets/ma-display-pilot/raster/tipo--componente.webp";
+import tipo_categoria_maWebp from "../assets/ma-display-pilot/raster/tipo--categoria.webp";
+import tipo_ano_maWebp from "../assets/ma-display-pilot/raster/tipo--ano.webp";
+import tipo_mercado_maWebp from "../assets/ma-display-pilot/raster/tipo--mercado.webp";
+import tipo_oem_maWebp from "../assets/ma-display-pilot/raster/tipo--oem.webp";
+import tipo_sku_maWebp from "../assets/ma-display-pilot/raster/tipo--sku.webp";
+import tipo_aplicacao_maWebp from "../assets/ma-display-pilot/raster/tipo--aplicacao.webp";
+import tipo_epc_maWebp from "../assets/ma-display-pilot/raster/tipo--epc.webp";
+
 export interface AtivoRealistaMA {
   arquivo: string;
-  origem: "modelo-imagem-canva" | "modelo-imagem-chatgpt" | "fotografia-real" | "fornecedor-autorizado" | "biblioteca-mobis-v3";
+  origem: "biblioteca-canonica-ma" | "modelo-imagem-canva" | "modelo-imagem-chatgpt" | "fotografia-real" | "fornecedor-autorizado" | "biblioteca-mobis-v3";
   licenca: "uso-interno-mobis-ilustrativo" | "comercial-autorizado";
   natureza: "ilustrativo" | "fotografico-verificado";
   geradoEm: string;
@@ -163,6 +219,61 @@ export const REALISTAS_MA: Readonly<Record<string, AtivoRealistaMA>> = {
   "componente.valvula-termostatica": { arquivo: componente_valvula_termostatica_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
   "componente.ventoinha": { arquivo: componente_ventoinha_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
   "componente.mangueira-arrefec": { arquivo: componente_mangueira_arrefec_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote 04 — candidato; não prova identidade nem aplicação de produto." },
+  "veiculo.passeio": { arquivo: veiculo_passeio_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — render ilustrativo genérico; candidato, não prova identidade ou aplicação." },
+  "veiculo.suv": { arquivo: veiculo_suv_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — render ilustrativo genérico; candidato, não prova identidade ou aplicação." },
+  "veiculo.furgao": { arquivo: veiculo_furgao_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — render ilustrativo genérico; candidato, não prova identidade ou aplicação." },
+  "veiculo.picape": { arquivo: veiculo_picape_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — render ilustrativo genérico; candidato, não prova identidade ou aplicação." },
+  "veiculo.caminhao": { arquivo: veiculo_caminhao_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — render ilustrativo genérico; candidato, não prova identidade ou aplicação." },
+  "veiculo.moto": { arquivo: veiculo_moto_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — render ilustrativo genérico; candidato, não prova identidade ou aplicação." },
+  "combustivel.diesel": { arquivo: combustivel_diesel_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — render ilustrativo genérico; candidato, não prova identidade ou aplicação." },
+  "combustivel.gasolina": { arquivo: combustivel_gasolina_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — render ilustrativo genérico; candidato, não prova identidade ou aplicação." },
+  "combustivel.etanol": { arquivo: combustivel_etanol_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — render ilustrativo genérico; candidato, não prova identidade ou aplicação." },
+  "combustivel.flex": { arquivo: combustivel_flex_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — render ilustrativo genérico; candidato, não prova identidade ou aplicação." },
+  "combustivel.eletrico": { arquivo: combustivel_eletrico_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — render ilustrativo genérico; candidato, não prova identidade ou aplicação." },
+  "combustivel.hibrido": { arquivo: combustivel_hibrido_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — render ilustrativo genérico; candidato, não prova identidade ou aplicação." },
+  "raiz.erp": { arquivo: raiz_erp_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "raiz.lifecycle": { arquivo: raiz_lifecycle_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "raiz.engineering": { arquivo: raiz_engineering_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "raiz.taxonomy": { arquivo: raiz_taxonomy_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "raiz.visual": { arquivo: raiz_visual_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "raiz.commercial": { arquivo: raiz_commercial_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "raiz.supplier": { arquivo: raiz_supplier_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "raiz.radar": { arquivo: raiz_radar_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "raiz.seo": { arquivo: raiz_seo_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "raiz.vitrine": { arquivo: raiz_vitrine_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "raiz.analytics": { arquivo: raiz_analytics_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "raiz.auditor": { arquivo: raiz_auditor_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "modulo.inicio": { arquivo: modulo_inicio_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "modulo.nano": { arquivo: modulo_nano_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "modulo.robo": { arquivo: modulo_robo_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "modulo.olho": { arquivo: modulo_olho_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "modulo.catalogo": { arquivo: modulo_catalogo_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "modulo.matriz": { arquivo: modulo_matriz_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "modulo.taxonomia": { arquivo: modulo_taxonomia_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "modulo.revisao": { arquivo: modulo_revisao_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "modulo.historico": { arquivo: modulo_historico_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "modulo.ajustes": { arquivo: modulo_ajustes_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "modulo.grafico": { arquivo: modulo_grafico_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "modulo.imagens": { arquivo: modulo_imagens_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "modulo.web": { arquivo: modulo_web_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "modulo.contexto": { arquivo: modulo_contexto_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "tipo.montadora": { arquivo: tipo_montadora_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "tipo.modelo": { arquivo: tipo_modelo_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "tipo.geracao": { arquivo: tipo_geracao_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "tipo.carroceria": { arquivo: tipo_carroceria_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "tipo.motor": { arquivo: tipo_motor_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "tipo.tracao": { arquivo: tipo_tracao_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "tipo.combustivel": { arquivo: tipo_combustivel_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "tipo.propulsao": { arquivo: tipo_propulsao_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "tipo.sistema": { arquivo: tipo_sistema_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "tipo.componente": { arquivo: tipo_componente_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "tipo.categoria": { arquivo: tipo_categoria_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "tipo.ano": { arquivo: tipo_ano_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "tipo.mercado": { arquivo: tipo_mercado_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "tipo.oem": { arquivo: tipo_oem_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "tipo.sku": { arquivo: tipo_sku_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "tipo.aplicacao": { arquivo: tipo_aplicacao_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
+  "tipo.epc": { arquivo: tipo_epc_maWebp, origem: "biblioteca-canonica-ma", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Lote final — relevo metálico do glifo canônico; candidato, não prova identidade ou aplicação." },
 };
 
 export function realistaMA(id: string | null | undefined): AtivoRealistaMA | undefined {
