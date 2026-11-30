@@ -285,6 +285,10 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
       {contexto?.tipo==="empresa" ? <EmpresaMobis whatsapp={whatsapp} politicas={dados?.politicas}/> : <>
        {tecnicoNaVitrine?<div className="ma-loja-comercial">
          <div className="ma-hmi-busca-texto ma-comercial-busca" data-bloco="busca"><h2>Buscar no catálogo</h2><BuscaMobisV3 busca={busca} onBusca={setBusca} onEnviar={aplicar} exata={abaBusca==="referencia"} onExata={v=>setAbaBusca(v?"referencia":"descricao")}/></div>
+         <nav className="ma-comercial-atalhos-mobile" aria-label="Atalhos do catálogo no celular">
+           <button type="button" onClick={()=>para("m2-destaques")}><ControleMA nome="imagem"/> Ver destaques</button>
+           <button type="button" onClick={()=>para("m2-catalogo")}><ControleMA nome="catalogo"/> Ver produtos</button>
+         </nav>
          <div className="ma-comercial-grade">
            <aside className="ma-comercial-lateral" aria-label="Navegação lateral do catálogo">
              <section className="ma-hmi-categorias"><h2>Departamentos</h2><DepartamentosMobisV3 categorias={dados?.categorias??[]} selecionarDepartamento={selecionarDepartamento} departamentoAtivo={departamentoAtivo??undefined}/></section>

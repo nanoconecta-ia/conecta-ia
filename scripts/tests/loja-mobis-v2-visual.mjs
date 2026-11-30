@@ -60,6 +60,10 @@ try{
   if(width>1000)assert.ok(lateral.x+lateral.width<=centro.x+1,"desktop lateral esquerda");
   else assert.ok(lateral.y+lateral.height<=centro.y+1,"mobile empilhado");
   assert.equal(await page.locator(".ma-comercial-lateral .ms-encontrar form").count(),1,"filtros na lateral");
+  const atalhos=page.locator(".ma-comercial-atalhos-mobile");
+  assert.equal(await atalhos.isVisible(),width<=1000,"atalhos apenas em tela empilhada");
+  if(width<=1000){await atalhos.getByRole("button",{name:"Ver produtos",exact:true}).click();await page.locator("#m2-catalogo").waitFor({state:"visible"});await page.locator("#ms-buscar").scrollIntoViewIfNeeded();}
+
   const listaLateral=page.locator(".ma-comercial-lateral .ms-departamentos-lista");
   assert.equal(await listaLateral.evaluate(el=>getComputedStyle(el).display),"grid","cascata não pode herdar faixa flex horizontal");
   const medidasLateral=await listaLateral.locator("button").evaluateAll(els=>els.map(el=>{
