@@ -1,3 +1,4 @@
+import { GaleriaFotosMobis } from "../componentes/GaleriaFotosMobis.tsx";
 import { useEffect, useState } from "react";
 import { SUPABASE_URL, SUPABASE_CHAVE_PUBLICAVEL } from "../config.ts";
 
@@ -44,7 +45,6 @@ export function PaginaAplicacaoMobis({slug}:{slug:string}){
   },[slug]);
   const p=dados?.pagina_aplicacao;
   const publicavel=p && p.status==="aprovado" && p.indexavel===true;
-  const foto=p?.fotos?.[0]??null;
   const veiculo=identidadeVeiculo(p?.modelo??"");
   return <main className="mobis-v2 mobis-aplicacao-v3" style={{minHeight:"100vh",background:"#eaf2f6",color:"#1f2327",paddingBottom:45}}>
     <header style={{background:"#fff",borderBottom:"1px solid #dfe4e8",padding:"14px max(16px, calc((100vw - 1200px)/2))",display:"flex",alignItems:"center",flexWrap:"wrap",gap:20,justifyContent:"space-between"}}>
@@ -71,19 +71,7 @@ export function PaginaAplicacaoMobis({slug}:{slug:string}){
         </p>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,310px),1fr))",gap:26,alignItems:"start"}}>
           <section className="mobis-peca-foto-secao" aria-label={"Fotografias da peça física SKU "+p.sku_pai}>
-            <div className="mobis-peca-foto-principal">
-              {foto ? <a href={foto} target="_blank" rel="noopener noreferrer" aria-label={"Abrir fotografia aprovada da peça "+p.sku_pai}>
-                <img src={foto} alt={"Fotografia real da peça física SKU "+p.sku_pai} loading="eager" />
-              </a> : <div className="mobis-peca-sem-foto" role="status">
-                <strong>Foto real da peça em preparação</strong>
-                <small>SKU {p.sku_pai} · A fotografia será incluída após verificação e aprovação.</small>
-              </div>}
-            </div>
-            {p.fotos.length>1 && <div className="mobis-peca-miniaturas" aria-label="Mais fotografias aprovadas do mesmo produto físico">
-              {p.fotos.slice(1,5).map((src,i)=><a href={src} target="_blank" rel="noopener noreferrer" key={src}>
-                <img src={src} alt={"Outra fotografia da peça "+p.sku_pai+", imagem "+(i+2)} loading="lazy"/>
-              </a>)}
-            </div>}
+            <GaleriaFotosMobis key={p.sku_pai} sku={p.sku_pai} fotos={p.fotos??[]}/>
             <p className="mobis-foto-legenda">Fotografias exclusivas do produto físico {p.sku_pai}, em fundo branco, após autorização de uso. Nenhuma foto de outra peça ou veículo será usada.</p>
           </section>
           <section style={{background:"#fff",border:"1px solid #d3dce2",borderRadius:12,padding:22}}>

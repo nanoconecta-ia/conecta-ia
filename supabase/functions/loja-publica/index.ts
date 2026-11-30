@@ -197,12 +197,21 @@ Deno.serve(async (req) => {
 
   // Ficha do produto (página do produto): pedido com { sku } devolve as aplicações aprovadas daquele produto publicado
   const skuFicha = typeof c?.sku === "string" && c.sku.length <= 80 && !/[\u0000-\u001F\u007F]/.test(c.sku) ? c.sku : "";
-  let ficha: { veiculos: ReturnType<typeof veiculosDaFicha> } | null = null;
+  let ficha: { veiculos: ReturnType<typeof veiculosDaFicha>; fotos?:string[] } | null = null;
   if (skuFicha) {
     let consultaFicha = sb.from("produtos").select("id").eq("loja_id", loja.id).eq("sku", skuFicha);
     consultaFicha = consultaFicha.eq("publicado", true).eq("situacao", "A");
     const { data: alvo } = await consultaFicha.maybeSingle();
-    if (alvo) ficha = { veiculos: veiculosDaFicha(apls, alvo.id as string) };
+    if (alvo) {
+      ficha = { veiculos: veiculosDaFicha(apls, alvo.id as string) };
+      if (loja.slug === "mobis") {
+        // Mesmo portão de fotos da página filha, somente o SKU público exato.
+        const { data: fotos } = await sb.from("imagens_publicaveis").select("url,principal,ordem")
+          .eq("loja_id", loja.id).eq("produto_id", alvo.id)
+          .order("principal", { ascending: false }).order("ordem").limit(8);
+        ficha.fotos = (fotos ?? []).map((i: {url:string}) => i.url);
+      }
+    }
   }
 
   // imagem principal aprovada de cada produto da página

@@ -158,3 +158,5 @@
   .m4-rodape-enxuto .m4-canal{transition:none}
   .m4-rodape-enxuto .m4-canal:hover{transform:none}
 }
+
+.m4-rodape-enxuto .m4-rodape-coluna h2{display:flex;align-items:center;gap:8px}.m4-rodape-enxuto .m4-rodape-coluna h2 svg{flex:none}

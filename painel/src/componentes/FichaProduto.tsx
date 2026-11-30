@@ -1,3 +1,4 @@
+import { GaleriaFotosMobis } from "./GaleriaFotosMobis.tsx";
 import type { CampoTecnicoMobis } from "../lib/fichaPilotoMobis.ts";
 import { IconePeca, IconeVeiculo } from "./IconePeca.tsx";
 import { TIPOS_VEICULO, iconeDaCategoria } from "../lib/icones.ts";
@@ -9,7 +10,7 @@ const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", curren
 type ReferenciaAprovada = { tipo: string; valor: string };
 type ProdutoComReferencias = Produto & { referencias_aprovadas?: ReferenciaAprovada[] };
 
-export function FichaProduto({ produto, veiculos, mostrarDetalhes = false, tecnicaPiloto = null }: { produto: ProdutoComReferencias; veiculos: FichaVeiculo[]; mostrarDetalhes?: boolean; tecnicaPiloto?: CampoTecnicoMobis[] | null }) {
+export function FichaProduto({ produto, veiculos, mostrarDetalhes = false, tecnicaPiloto = null, fotosMobis }: { produto: ProdutoComReferencias; veiculos: FichaVeiculo[]; mostrarDetalhes?: boolean; tecnicaPiloto?: CampoTecnicoMobis[] | null; fotosMobis?: string[] }) {
   const f = montarFicha(produto, veiculos);
   const referenciasOem = (produto.referencias_aprovadas ?? []).filter((r) => r.tipo === "oem" && typeof r.valor === "string" && r.valor.trim());
   return (
@@ -19,7 +20,7 @@ export function FichaProduto({ produto, veiculos, mostrarDetalhes = false, tecni
         <span className="ficha-codigo"><small>CÓDIGO</small><b className="mono">{f.codigo}</b></span>
       </header>
       <div className="ficha-corpo">
-        <div className="ficha-foto">{produto.imagem ? <img src={produto.imagem} alt={"Foto real aprovada da peça física "+f.codigo} /> : <span>Foto real da peça em preparação</span>}</div>
+        <div className="ficha-foto">{fotosMobis!==undefined?<GaleriaFotosMobis key={produto.sku} sku={produto.sku} fotos={fotosMobis}/>:produto.imagem ? <img src={produto.imagem} alt={"Foto real aprovada da peça física "+f.codigo} /> : <span>Foto real da peça em preparação</span>}</div>
         <div className="ficha-texto">
           <h1>{f.titulo}</h1>
           {f.veiculos && <p className="ficha-veiculo">{f.veiculos}</p>}

@@ -1,0 +1,25 @@
+/* Modelo 02: loja convencional; HMI preservado como acabamento, não como painel de controle. */
+.mobis-v2.m4[data-ma-comercial="cascata"] .ma-loja-comercial{max-width:1560px;margin:auto;padding:14px clamp(10px,2vw,24px);box-sizing:border-box}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ma-comercial-busca{background:#1f2327;padding:12px;border-radius:9px;margin-bottom:14px}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ma-comercial-busca .ms-pesquisa{width:100%;max-width:none;margin:0}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ma-comercial-grade{display:grid;grid-template-columns:minmax(230px,280px) minmax(0,1fr);gap:18px;align-items:start}
+.mobis-v2.m4[data-ma-comercial="cascata"] :is(.ma-comercial-lateral,.ma-comercial-centro){min-width:0}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ma-comercial-lateral{display:grid;gap:12px}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ma-hmi-categorias{margin:0;padding:10px;max-width:none}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ms-departamentos-lista{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:0;width:100%;overflow:visible}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ms-departamentos-lista button{display:grid;grid-template-columns:42px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;text-align:left;justify-items:start;gap:2px 10px;padding:8px;min-height:58px;width:100%;min-width:0;border-radius:7px}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ms-departamentos-lista button>:first-child{grid-row:1/3;width:40px!important;height:40px!important;max-width:100%}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ms-departamentos-lista button>:first-child :is(img,svg){width:40px!important;height:40px!important;max-width:100%}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ms-departamentos-lista button span:not(:first-child){white-space:normal}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ms-departamentos-lista button small{font-size:.72rem}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ma-comercial-subcategorias{background:#fff;color:#1f2327;border:1px solid #bfc3c7;border-radius:9px;padding:12px}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ma-comercial-subcategorias summary{font-weight:800;cursor:pointer;min-height:44px;display:list-item}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ma-comercial-subcategorias button{display:block;width:100%;min-height:44px;text-align:left;padding:8px;border:0;border-bottom:1px solid #e1e5e8;background:#fff;color:#1f2327;font:inherit;overflow-wrap:anywhere}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ma-comercial-subcategorias button[aria-pressed="true"]{border-left:3px solid #e2181a;font-weight:800}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ma-hmi-buscas .ms-encontrar form{grid-template-columns:minmax(0,1fr)}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ma-comercial-centro .m2-wrap{width:100%;max-width:none;padding-inline:0;box-sizing:border-box}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ma-comercial-centro .gcv3{padding-inline:0;max-width:100%;min-width:0}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ma-comercial-centro .m2-produto-grade{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.mobis-v2.m4[data-ma-comercial="cascata"] .ma-grupos-grade{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1000px){.mobis-v2.m4[data-ma-comercial="cascata"] .ma-comercial-grade{grid-template-columns:minmax(0,1fr)} .mobis-v2.m4[data-ma-comercial="cascata"] .ms-departamentos-lista{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.mobis-v2.m4[data-ma-comercial="cascata"] .ms-departamentos-lista{grid-template-columns:minmax(0,1fr)} .mobis-v2.m4[data-ma-comercial="cascata"] .ma-grupos-grade{grid-template-columns:repeat(2,minmax(0,1fr))}}

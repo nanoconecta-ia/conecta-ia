@@ -1,3 +1,4 @@
+import { Icone } from "./Icone.tsx";
 import type { MouseEvent } from "react";
 import type { PoliticasLojaPublicas } from "./RodapeLoja.tsx";
 import { linkWhatsAppPublico, REDES_OFICIAIS_MOBIS } from "../lib/publicoLoja.ts";
@@ -76,14 +77,14 @@ export function RodapeMobisEnxuto({
         </div>
 
         <section className="m4-rodape-coluna" aria-label="Atendimento">
-          <h2>Atendimento</h2>
+          <h2><Icone nome="conversa"/> Atendimento</h2>
           {telefone && (ligar ? <a href={ligar}>{telefone}</a> : <span>{telefone}</span>)}
           {email && <a href={"mailto:" + email}>{email}</a>}
           {!wa && !telefone && !email && <p>Atendimento em atualização.</p>}
         </section>
 
         <section className="m4-rodape-coluna" aria-label="Redes sociais e atendimento online">
-          <h2>Redes sociais</h2>
+          <h2><Icone nome="rede"/> Redes sociais</h2>
           <nav className="m4-rodape-canais" aria-label="Perfis oficiais e WhatsApp da Mobis">
             {facebook && <a className="m4-canal m4-canal-facebook" href={facebook} target="_blank" rel="noopener noreferrer"
               aria-label="Abrir a página principal da Mobis Autopeças no Facebook">
@@ -105,7 +106,7 @@ export function RodapeMobisEnxuto({
         </section>
 
         <section className="m4-rodape-coluna" aria-label="Localização e identificação da empresa">
-          <h2>Localização</h2>
+          <h2><Icone nome="loja"/> Localização</h2>
           <strong>Goiânia — GO</strong>
           {endereco && <address>{endereco}</address>}
           {maps && <a href={maps} target="_blank" rel="noopener noreferrer">Ver no Google Maps ↗</a>}
@@ -114,7 +115,7 @@ export function RodapeMobisEnxuto({
         </section>
 
         <nav className="m4-rodape-coluna m4-rodape-institucional" aria-label="Institucional e políticas">
-          <h2>Institucional</h2>
+          <h2><Icone nome="arquivo"/> Institucional</h2>
           <a href="#/loja/mobis/empresa">Sobre a Mobis e como consultar</a>
           <a href="#/loja/mobis" onClick={irPara("m2-catalogo")}>Catálogo</a>
           <a href="#/loja/mobis" onClick={irPara("ms-aplicacoes")}>Buscar por veículo</a>

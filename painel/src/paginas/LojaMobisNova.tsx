@@ -28,6 +28,7 @@ import "./mobis-tres-modelos.css";
 import "./mobis-02-entrega-real.css";
 import "../ma-display-prismatic.css";
 import "./mobis-hmi.css";
+import "./mobis-comercial-cascata.css";
 
 /** Vitrine Mobis aprovada: exclusiva da loja pública, sem controles Conecta.IA.
  * Todo dado comercial e aplicação vem da Edge Function loja-publica, que filtra
@@ -273,24 +274,32 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
     departamentoPendente={departamentoPendente}
     onLimpar={()=>{setF(VAZIO);setBusca("");setModelo("");setMotor("");setAno("");setCategoria("");setAbaBusca("descricao");setDepartamentoAtivo(null);setDepartamentoPendente(null);}}/>;
   const tecnicoNaVitrine=modeloVisual==="tecnico"&&contexto?.tipo!=="empresa";
-  return <div className="mobis-v2 m4" id="m2-topo" data-mobis-layout="aprovado-v2" data-mobis-modelo={modeloVisual} data-ma-hmi={hmi?"ativo":undefined} data-mobis-site="v3" data-layout-versionado="true" data-mobis-palette="branco-gelo" data-mobis-visual="claro-v4" data-paleta-publicada={coresPublicas?"sim":"nao"} data-mobis-v3-publicada={v3Publicada?"sim":"nao"} style={coresPublicas?variaveisPaletaMobis(coresPublicas) as CSSProperties:undefined}>
+  return <div className="mobis-v2 m4" id="m2-topo" data-mobis-layout="aprovado-v2" data-mobis-modelo={modeloVisual} data-ma-hmi={hmi?"ativo":undefined} data-ma-comercial={tecnicoNaVitrine?"cascata":undefined} data-mobis-site="v3" data-layout-versionado="true" data-mobis-palette="branco-gelo" data-mobis-visual="claro-v4" data-paleta-publicada={coresPublicas?"sim":"nao"} data-mobis-v3-publicada={v3Publicada?"sim":"nao"} style={coresPublicas?variaveisPaletaMobis(coresPublicas) as CSSProperties:undefined}>
     <CabecalhoMobisV3
        busca={busca} onBusca={setBusca} onEnviar={aplicar} whatsapp={whatsapp} exata={abaBusca==="referencia"} onExata={v=>setAbaBusca(v?"referencia":"descricao")}
        ir={irVitrine} categorias={dados?.categorias??[]} selecionarDepartamento={selecionarDepartamento}
        departamentoAtivo={departamentoAtivo??undefined} bannersPresentes={banners.length>0} buscaNaVitrine={tecnicoNaVitrine||hmi} hmi={hmi}/>
     <main>
       {contexto?.tipo==="empresa" ? <EmpresaMobis whatsapp={whatsapp} politicas={dados?.politicas}/> : <>
+       {tecnicoNaVitrine?<div className="ma-loja-comercial">
+         <div className="ma-hmi-busca-texto ma-comercial-busca" data-bloco="busca"><h2>Buscar no catálogo</h2><BuscaMobisV3 busca={busca} onBusca={setBusca} onEnviar={aplicar} exata={abaBusca==="referencia"} onExata={v=>setAbaBusca(v?"referencia":"descricao")}/></div>
+         <div className="ma-comercial-grade">
+           <aside className="ma-comercial-lateral" aria-label="Navegação lateral do catálogo">
+             <section className="ma-hmi-categorias"><h2>Departamentos</h2><DepartamentosMobisV3 categorias={dados?.categorias??[]} selecionarDepartamento={selecionarDepartamento} departamentoAtivo={departamentoAtivo??undefined}/></section>
+             <details className="ma-comercial-subcategorias" open><summary>Mais categorias do catálogo</summary>
+               {(dados?.categorias??[]).filter(c=>c.total>0).map(c=><button key={c.slug} type="button" aria-pressed={f.categoria===c.slug} onClick={()=>{setCategoria(c.slug);setDepartamentoAtivo(null);setDepartamentoPendente(null);setF(a=>({...a,categoria:c.slug,pagina:1}));para("m2-catalogo")}}>{c.nome}</button>)}
+               {!(dados?.categorias??[]).some(c=>c.total>0)&&<p>Categorias em organização.</p>}
+             </details>
+             <div className="ma-hmi-buscas">{filtrosVeiculo}</div>
+           </aside>
+           <div className="ma-comercial-centro">
+             {ordemVitrine.map(id=><div key={id} className="m2-bloco-modular" data-modulo={id}>{blocosSite[id]}</div>)}
+           </div>
+         </div>
+       </div>:<>
        {modeloVisual!=="tecnico"&&!hmi&&filtrosVeiculo}
-       {ordemVitrine.map(id=><div key={id} className="m2-bloco-modular" data-modulo={id}>{id==="banner"&&hmi?<div className="ma-hmi-console">{blocosSite[id]}<aside className="ma-hmi-buscas" aria-label="Busca rápida e por aplicação"><div className="ma-hmi-busca-texto" data-bloco="busca"><h2>Busca rápida</h2><BuscaMobisV3 busca={busca} onBusca={setBusca} onEnviar={aplicar} exata={abaBusca==="referencia"} onExata={v=>setAbaBusca(v?"referencia":"descricao")}/></div>{filtrosVeiculo}</aside></div>:blocosSite[id]}{id==="banner"&&tecnicoNaVitrine&&<>
-         <section className="ma-hmi-categorias" aria-label="Categorias principais"><h2>Categorias principais</h2><DepartamentosMobisV3 categorias={dados?.categorias??[]} selecionarDepartamento={selecionarDepartamento}
-           departamentoAtivo={departamentoAtivo??undefined}/></section>
-         <nav className="m02-organizacao m2-wrap" aria-label="Organização do catálogo">
-           <strong>Organização do catálogo</strong>
-           <button type="button" onClick={()=>para("ms-departamentos")}><ControleMA nome="caixas"/> Sistema</button>
-           <button type="button" onClick={()=>para("m2-montadoras")}><ControleMA nome="rede"/> Veículo</button>
-           <button type="button" onClick={()=>para("ms-aplicacoes")}><ControleMA nome="filtro"/> Aplicação</button>
-         </nav>
-       </>}</div>)}
+       {ordemVitrine.map(id=><div key={id} className="m2-bloco-modular" data-modulo={id}>{id==="banner"&&hmi?<div className="ma-hmi-console">{blocosSite[id]}<aside className="ma-hmi-buscas" aria-label="Busca rápida e por aplicação"><div className="ma-hmi-busca-texto" data-bloco="busca"><h2>Busca rápida</h2><BuscaMobisV3 busca={busca} onBusca={setBusca} onEnviar={aplicar} exata={abaBusca==="referencia"} onExata={v=>setAbaBusca(v?"referencia":"descricao")}/></div>{filtrosVeiculo}</aside></div>:blocosSite[id]}</div>)}
+       </>}
       </>}
     </main>
     <RodapeMobisEnxuto nome={dados?.loja.nome??"Mobis Autopeças"} whatsapp={dados?.loja.whatsapp} politicas={dados?.politicas}/>
