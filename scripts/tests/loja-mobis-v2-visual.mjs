@@ -219,6 +219,15 @@ try{
   assert.equal(await grupos.locator('[data-ma-grupo="utilitarios-diesel"]').getAttribute("aria-pressed"),"true");
   assert.equal(await grupos.locator("#ma-grupos-marcas .ma-logo-montadora").count(),17);
   assert.equal(await grupos.locator("#ma-grupos-marcas .ma-logo-montadora img").count(),2);
+  const placas=grupos.locator("#ma-grupos-marcas .ma-logo-montadora");
+  assert.equal(await placas.filter({has:page.locator("img")}).count(),2);
+  assert.equal(await grupos.locator('[data-midia-estado="nome-textual"]').count(),15);
+  assert.equal(await grupos.locator('[data-midia-estado="aprovada"]').count(),2);
+  const medida=await placas.first().boundingBox();
+  assert.ok(medida&&Math.abs(medida.width-medida.height)<=2,"placa 3D quadrada");
+  assert.equal(await placas.first().locator("img").evaluate(el=>getComputedStyle(el).objectFit),"contain");
+  assert.equal(await placas.first().locator("img").evaluate(el=>getComputedStyle(el).filter),"none");
+
   await grupos.locator('[data-ma-grupo="eletrificados-novas-marcas"]').click();
   assert.equal(await grupos.locator('[data-ma-grupo="eletrificados-novas-marcas"]').getAttribute("aria-pressed"),"true");
   assert.equal(await grupos.locator("#ma-grupos-marcas .ma-logo-montadora").count(),14);

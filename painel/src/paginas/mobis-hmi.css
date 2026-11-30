@@ -131,3 +131,36 @@
 .mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-logos .ma-logo-montadora{width:100%;height:58px;justify-self:stretch}
 @media(max-width:1000px){.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-grade{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:530px){.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-grade{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Biblioteca Brasil: moldura HMI independente da marca oficial.
+ * Nunca usar os estudos de emblemas gerados como fallback público. */
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-logos .ma-logo-montadora{
+  position:relative;display:flex;align-items:center;justify-content:center;
+  width:100%;height:auto;aspect-ratio:1;min-width:0;min-height:0;
+  padding:clamp(12px,2vw,24px);box-sizing:border-box;isolation:isolate;
+  border:2px solid #a6b0b8;border-radius:18%;
+  background:linear-gradient(145deg,#eff3f6 0%,#8c969f 9%,#30383e 22%,#15191d 50%,#4c555c 79%,#d7dce0 94%,#626b73 100%);
+  box-shadow:inset 0 1px 1px #fff,0 3px 6px #11171d44;
+}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-logos .ma-logo-montadora::before{
+  content:"";position:absolute;inset:10%;z-index:-1;
+  border:2px solid #e2181a;border-radius:15%;background:#fff;
+  box-shadow:0 0 5px #e2181a66,inset 0 0 0 1px #d5dbe0;
+}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-logos .ma-logo-montadora img{
+  width:100%;max-width:100%;height:auto;max-height:64%;object-fit:contain;
+  filter:none;transform:none;background:transparent;box-shadow:none;border:0;
+}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-logos .ma-logo-montadora-texto{
+  color:#1f2327;background:transparent;text-align:center;overflow-wrap:anywhere;
+  font-size:clamp(.75rem,1.1vw,.95rem);max-width:100%;
+}
+@media(forced-colors:active){
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-logos .ma-logo-montadora{
+  background:Canvas;color:CanvasText;border-color:CanvasText;box-shadow:none;
+ }
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-logos .ma-logo-montadora::before{
+  background:Canvas;border-color:CanvasText;box-shadow:none;
+ }
+ .mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-logos .ma-logo-montadora-texto{color:CanvasText}
+}
