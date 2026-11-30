@@ -66,6 +66,30 @@ try{
   const painel=page.locator('[data-conecta-layout="aprovado-v2"]');
   assert.ok(await painel.locator('[data-ativo-estado="ma-display"]').count()>0,'biblioteca universal MA Display ativa no painel Mobis');
   assert.equal(await painel.locator('[data-ativo-estado="atlas-historico"]').count(),0,'Mobis não renderiza atlas anterior');
+  // Controles do shell: mesma placa, glifo reconhecível e alvo de toque sem alterar ações.
+  for(const [seletor,nome] of [['.ap-busca','busca'],['.ap-preferencias>summary','ajustes'],['.ap-estudio-abrir','agentes'],...(width<781?[['.ap-menu-abrir','menu']]:[])]){
+    const controle=painel.locator(seletor),glifo=controle.locator('[data-ma-controle="'+nome+'"]');
+    assert.equal(await glifo.isVisible(),true,'glifo visível '+nome+' '+width);
+    const caixa=await glifo.boundingBox(),alvo=await controle.boundingBox();
+    assert.ok(caixa&&Math.abs(caixa.width-36)<1&&Math.abs(caixa.height-36)<1,'placa uniforme '+nome+' '+width);
+    assert.ok(alvo&&alvo.width>=44&&alvo.height>=44,'alvo de toque '+nome+' '+width);
+    assert.equal(await glifo.locator('svg').count(),1,'SVG funcional '+nome);
+  }
+  const aparencia=painel.locator('.ap-preferencias>summary');
+  await aparencia.click();
+  await painel.getByLabel('Paleta do Conecta.IA').waitFor({state:'visible'});
+  assert.equal(await painel.locator('.ap-preferencias').getAttribute('open'),'','aparência abre preferências');
+  await aparencia.click();
+  assert.equal(await painel.locator('.ap-preferencias').getAttribute('open'),null,'aparência fecha preferências');
+  if(width<781){
+    const menu=painel.locator('.ap-menu-abrir');
+    await menu.click();
+    assert.equal(await menu.getAttribute('aria-expanded'),'true');
+    assert.equal(await menu.locator('[data-ma-controle="fechar"]').count(),1);
+    await painel.getByRole('button',{name:'Fechar menu de navegação',exact:true}).click({position:{x:width-30,y:150}});
+    assert.equal(await menu.getAttribute('aria-expanded'),'false');
+  }
+
   assert.equal(await painel.locator('.ap-ativo').evaluateAll(els=>els.filter(el=>getComputedStyle(el).backgroundImage.includes('atlas-modelo-aprovado')).length),0,'atlas não é pintado no painel Mobis');
 
   assert.equal(await mapa.locator('[data-raiz-operacional]').count(),12,'as 12 raízes canônicas estão presentes');
