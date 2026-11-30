@@ -13,10 +13,7 @@ import { PREFERENCIAS, lerPreferencia, armazemLocal, aplicarTema, gravarPreferen
 import marcaMobis from "../assets/marcas/mobis-mstyle-v3-sem-slogan.svg";
 import { urlLojaPublica } from "../lib/lojaHost.ts";
 
-/** Glifo funcional: mantém SVG de controle, sem simular uma peça automotiva. */
-function ControleMA({nome}:{nome:string}){
- return <span className="ma-controle-glifo" data-ma-controle={nome} aria-hidden="true"><Icone nome={nome} tamanho={22}/></span>;
-}
+import { ControleMA } from "./ControleMA.tsx";
 
 const PRINCIPAIS=[
  ["/","Conecta.IA","inicio"],["/estudio","Estúdio do Nano","nano"],["/conectores","Conectores e agentes","nano"],
