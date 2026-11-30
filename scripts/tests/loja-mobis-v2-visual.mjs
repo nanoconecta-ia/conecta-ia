@@ -214,6 +214,19 @@ try{
   assert.equal(await marca.locator("img").count(),0,"sem logo aprovado, não inventar imagem");
   assert.equal(await marca.innerText(),"Mitsubishi");
   assert.equal(await hmi.locator(".m2-modulo-veiculos .ma-logo-montadora img").count(),2);
+  const grupos=hmi.locator(".ma-grupos-montadoras");
+  assert.equal(await grupos.locator("[data-ma-grupo]").count(),7);
+  assert.equal(await grupos.locator('[data-ma-grupo="utilitarios-diesel"]').getAttribute("aria-pressed"),"true");
+  assert.equal(await grupos.locator("#ma-grupos-marcas .ma-logo-montadora").count(),17);
+  assert.equal(await grupos.locator("#ma-grupos-marcas .ma-logo-montadora img").count(),2);
+  await grupos.locator('[data-ma-grupo="eletrificados-novas-marcas"]').click();
+  assert.equal(await grupos.locator('[data-ma-grupo="eletrificados-novas-marcas"]').getAttribute("aria-pressed"),"true");
+  assert.equal(await grupos.locator("#ma-grupos-marcas .ma-logo-montadora").count(),14);
+  assert.equal(await grupos.locator("#ma-grupos-marcas .ma-logo-montadora img").count(),0,"sem logotipo aprovado não inventar imagem");
+  assert.equal(await grupos.locator("#ma-grupos-marcas").getByText("BYD",{exact:true}).count(),1);
+  await grupos.locator('[data-ma-grupo="utilitarios-diesel"]').click();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"grupos nacionais sem overflow");
+
   await hmi.locator(".gcv3-paginacao .gcv3-ponto").nth(0).click();
 
   const hero=await hmi.locator(".ma-hmi-console > [data-bloco='banner']").boundingBox();
