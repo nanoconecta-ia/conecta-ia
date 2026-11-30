@@ -5,7 +5,11 @@ import { MONTADORAS_MOBIS, modelosAprovadosDaMontadora } from "./blocosCatalogoM
 export function logoMontadoraMobis(modelo:string,logos:Readonly<Record<string,string>>|undefined){
   const candidatas=MONTADORAS_MOBIS.filter(m=>modelosAprovadosDaMontadora(m.nome,[modelo]).length===1);
   if(candidatas.length!==1)return null;
-  const nome=candidatas[0].nome;
+  return logoPorNomeMontadoraMobis(candidatas[0].nome,logos);
+}
+
+/** Nome explícito do inventário visual, não inferido por SKU. */
+export function logoPorNomeMontadoraMobis(nome:string,logos:Readonly<Record<string,string>>|undefined){
   const normalizar=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
   const entradas=Object.entries(logos??{}).filter(([k])=>normalizar(k)===normalizar(nome));
   let url:string|null=null;

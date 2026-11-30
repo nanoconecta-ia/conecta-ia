@@ -113,3 +113,21 @@
 @media(max-width:530px){
  .mobis-v2.m4[data-ma-hmi="ativo"] .ma-hmi-buscas .ms-encontrar form{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Grupo nacional: acabamento 3D nas placas, não nos arquivos das marcas. */
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-montadoras{background:var(--hmi-metal);color:#f5f7f9;border:1px solid #87919a;border-radius:14px;padding:clamp(12px,2vw,22px);margin-bottom:22px;min-width:0}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-montadoras h2{margin:0 0 8px;padding-left:12px;border-left:4px solid #e2181a;font-size:clamp(1.15rem,2vw,1.6rem);color:#fff}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-montadoras p{color:#eaf2f6;font-size:.85rem;margin:8px 0 14px}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-grade{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-grade button{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 5px;background:var(--hmi-panel);color:#fff;border:1px solid #87919a;border-radius:12px;box-shadow:var(--hmi-edge);cursor:pointer;overflow-wrap:anywhere}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-grade button .ma-icone{max-width:100%}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-grade button strong{text-align:center;font-size:.93rem;color:#fff}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-grade button small{text-align:center;color:#d7e0e4;font-size:.74rem}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-grade button[aria-pressed="true"]{border-color:#e2181a;box-shadow:inset 0 0 0 1px #e2181a,0 0 9px #e2181a55}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-grade button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-marcas{margin-top:12px;padding:12px;background:var(--hmi-panel);border:1px solid #87919a;border-radius:10px}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-marcas h3{margin:0 0 10px;color:#fff;font-size:1rem}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-logos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px}
+.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-logos .ma-logo-montadora{width:100%;height:58px;justify-self:stretch}
+@media(max-width:1000px){.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-grade{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:530px){.mobis-v2.m4[data-ma-hmi="ativo"] .ma-grupos-grade{grid-template-columns:repeat(2,minmax(0,1fr))}}
