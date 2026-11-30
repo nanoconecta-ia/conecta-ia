@@ -14,6 +14,9 @@ import cabecotePng from "../assets/ma-display-pilot/raster/cabecote.png";
 import carroceriaSvg from "../assets/mobis-v3-sistemas/carroceria.svg";
 import acessoriosSvg from "../assets/mobis-v3-sistemas/acessorios.svg";
 
+import injecaoPng from "../assets/ma-display-pilot/raster/injecao.png";
+import virabrequimPng from "../assets/ma-display-pilot/raster/virabrequim.png";
+
 export interface AtivoRealistaMA {
   arquivo: string;
   origem: "modelo-imagem-canva" | "fotografia-real" | "fornecedor-autorizado" | "biblioteca-mobis-v3";
@@ -37,6 +40,8 @@ export const REALISTAS_MA: Readonly<Record<string, AtivoRealistaMA>> = {
   "componente.cabecote":    { arquivo: cabecotePng,       origem: "modelo-imagem-canva", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-28", nota: "cabecote é componente do sistema.motor, exibido como atalho visual conforme norma 28/11" },
   "sistema.carroceria":     { arquivo: carroceriaSvg,     origem: "biblioteca-mobis-v3", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "SVG oficial M-STYLE V3 reaproveitado como ativo realista; mantém paleta grafite/vermelho/aço" },
   "sistema.acessorios":     { arquivo: acessoriosSvg,     origem: "biblioteca-mobis-v3", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "SVG oficial M-STYLE V3 reaproveitado como ativo realista; mantém paleta grafite/vermelho/aço" },
+  "sistema.alimentacao":    { arquivo: injecaoPng,        origem: "modelo-imagem-canva", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-28", nota: "Ativo preexistente do piloto, representação ilustrativa do sistema de injeção; candidato, não prova aplicação." },
+  "componente.virabrequim":  { arquivo: virabrequimPng,    origem: "modelo-imagem-canva", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-28", nota: "Ativo preexistente do piloto; candidato, não representa SKU específico." },
 };
 
 export function realistaMA(id: string | null | undefined): AtivoRealistaMA | undefined {
