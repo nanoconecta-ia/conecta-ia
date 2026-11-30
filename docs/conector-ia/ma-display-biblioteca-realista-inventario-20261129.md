@@ -29,35 +29,35 @@ Status **vinculado/candidato** não significa homologado; **a produzir** signifi
 | `sistema.filtros` | Filtros | Filtragem | Vinculado/candidato |
 | `sistema.eletrica` | Elétrica e ignição | Sistema elétrico | Vinculado/candidato |
 | `sistema.arrefecimento` | Arrefecimento | Sistema de arrefecimento | Vinculado/candidato |
-| `sistema.escapamento` | Escapamento | Sistema de escape | A produzir |
+| `sistema.escapamento` | Escapamento | Sistema de escape | Vinculado/candidato |
 | `sistema.transmissao` | Embreagem e transmissão | Transmissão | Vinculado/candidato |
-| `sistema.iluminacao` | Iluminação | Iluminação | A produzir |
+| `sistema.iluminacao` | Iluminação | Iluminação | Vinculado/candidato |
 | `sistema.lubrificantes` | Lubrificantes e fluidos | Fluidos | Vinculado/candidato |
 | `sistema.carroceria` | Carroceria e acabamento | Carroceria | Vinculado/candidato |
 | `sistema.acessorios` | Acessórios | Acessórios e ferramentas | Vinculado/candidato |
 | `sistema.alimentacao` | Alimentação e injeção | Injeção | Vinculado/candidato |
-| `sistema.vela` | Velas | Ignição por vela | A produzir |
-| `sistema.todas` | Todas as peças | Agrupador de categorias | A produzir |
+| `sistema.vela` | Velas | Ignição por vela | Vinculado/candidato |
+| `sistema.todas` | Todas as peças | Agrupador de categorias | Vinculado/candidato |
 | `componente.cabecote` | Cabeçote | Componente do sistema motor | Vinculado/candidato |
-| `componente.cabecote-parcial` | Cabeçote parcial | Cabeçote sem válvulas | A produzir |
-| `componente.comando` | Comando de válvulas | Eixo de comando com cames | A produzir |
-| `componente.valvula-admissao` | Válvula de admissão | Válvula de admissão (tulipa + haste) | A produzir |
-| `componente.valvula-escape` | Válvula de escape | Válvula de escape (tulipa + haste) | A produzir |
-| `componente.guia-valvula` | Guia de válvula | Guia tubular da haste da válvula | A produzir |
-| `componente.retentor-admissao` | Retentor de admissão | Vedação da haste de admissão | A produzir |
-| `componente.retentor-escape` | Retentor de escape | Vedação da haste de escape | A produzir |
-| `componente.coletor-admissao` | Coletor de admissão | Manifold de admissão | A produzir |
-| `componente.coletor-escape` | Coletor de escape | Manifold de escape convergente | A produzir |
-| `componente.motor-completo` | Motor completo | Conjunto motor (cabeçote + bloco) | A produzir |
-| `componente.motor-parcial` | Motor parcial | Short block + cabeçote (sem acessórios) | A produzir |
-| `componente.bloco-parcial` | Bloco parcial | Short block (sem cabeçote) | A produzir |
+| `componente.cabecote-parcial` | Cabeçote parcial | Cabeçote sem válvulas | Vinculado/candidato |
+| `componente.comando` | Comando de válvulas | Eixo de comando com cames | Vinculado/candidato |
+| `componente.valvula-admissao` | Válvula de admissão | Válvula de admissão (tulipa + haste) | Vinculado/candidato |
+| `componente.valvula-escape` | Válvula de escape | Válvula de escape (tulipa + haste) | Vinculado/candidato |
+| `componente.guia-valvula` | Guia de válvula | Guia tubular da haste da válvula | Vinculado/candidato |
+| `componente.retentor-admissao` | Retentor de admissão | Vedação da haste de admissão | Vinculado/candidato |
+| `componente.retentor-escape` | Retentor de escape | Vedação da haste de escape | Vinculado/candidato |
+| `componente.coletor-admissao` | Coletor de admissão | Manifold de admissão | Vinculado/candidato |
+| `componente.coletor-escape` | Coletor de escape | Manifold de escape convergente | Vinculado/candidato |
+| `componente.motor-completo` | Motor completo | Conjunto motor (cabeçote + bloco) | Vinculado/candidato |
+| `componente.motor-parcial` | Motor parcial | Short block + cabeçote (sem acessórios) | Vinculado/candidato |
+| `componente.bloco-parcial` | Bloco parcial | Short block (sem cabeçote) | Vinculado/candidato |
 | `componente.virabrequim` | Virabrequim | Munhões, moentes e contrapesos | Vinculado/candidato |
-| `componente.biela` | Biela | Conecta pistão ao virabrequim | A produzir |
-| `componente.pistao` | Pistão | Pistão com anéis | A produzir |
-| `componente.bronzina` | Bronzina | Mancal de bronzina (meia-lua) | A produzir |
-| `componente.jet-cooler` | Jet cooler | Bico de resfriamento da saia do pistão | A produzir |
-| `componente.junta-cabecote` | Junta de cabeçote | Vedação entre bloco e cabeçote | A produzir |
-| `componente.parafuso-cabecote` | Parafuso de cabeçote | Parafuso estojo do cabeçote | A produzir |
+| `componente.biela` | Biela | Conecta pistão ao virabrequim | Vinculado/candidato |
+| `componente.pistao` | Pistão | Pistão com anéis | Vinculado/candidato |
+| `componente.bronzina` | Bronzina | Mancal de bronzina (meia-lua) | Vinculado/candidato |
+| `componente.jet-cooler` | Jet cooler | Bico de resfriamento da saia do pistão | Vinculado/candidato |
+| `componente.junta-cabecote` | Junta de cabeçote | Vedação entre bloco e cabeçote | Vinculado/candidato |
+| `componente.parafuso-cabecote` | Parafuso de cabeçote | Parafuso estojo do cabeçote | Vinculado/candidato |
 | `componente.amortecedor` | Amortecedor | Cilindro hidráulico com haste | A produzir |
 | `componente.mola-suspensao` | Mola helicoidal | Mola de compressão da suspensão | A produzir |
 | `componente.bandeja-suspensao` | Bandeja de suspensão | Braço inferior/superior | A produzir |
@@ -162,3 +162,7 @@ node scripts/importar-ma-display-lote-01.mjs /caminho/da/pasta-extraida
 ```
 
 O script valida SHA-256, tamanho, ID canônico e colisões antes de escrever os ativos e o mapa. Não faz commit, push nem deploy. Revise o diff e o build; mantenha o PR em rascunho até a homologação visual e autorização de uso público. O novo conjunto elevará a cobertura de 13 para 17 vínculos, completando os 15 sistemas, se a importação for concluída. A biblioteca em produção permanece inalterada.
+
+## Integração dos sistemas e motor — atualização
+
+Os 22 binários WebP foram conferidos contra o manifesto SHA-256 e vinculados nesta revisão da branch do PR #531. Cobertura proposta: 35/127 IDs (15/15 sistemas, 20/20 componentes de motor). Os 92 demais IDs ainda não possuem variante vinculada. A nota anterior sobre os arquivos fora do GitHub descreve o estado histórico anterior a este commit. A autorização do lojista para prosseguir e publicar foi recebida; os ativos continuam candidatos até validação técnica, visual, de direitos e dos fluxos de publicação. Não afirmar publicação com base neste commit.
