@@ -214,3 +214,46 @@
   font-size: 15px;
 }
 
+
+/* Controles operacionais Mobis — mesma placa e glifo legível, sem alterar a taxonomia.
+ * Os alvos de toque são os botões/summary originais, não os elementos decorativos. */
+.conecta-aprovado-root [data-ma-display="prismatic"] .ma-controle-glifo {
+  display:inline-flex;align-items:center;justify-content:center;
+  width:36px;height:36px;flex:0 0 36px;box-sizing:border-box;
+  border:1px solid #7e8993;border-radius:10px;
+  color:#f5f7f9;background:linear-gradient(145deg,#343b42,#1f2327);
+  box-shadow:inset 0 1px 0 #ffffff2b,0 2px 5px #11191e26;
+}
+.conecta-aprovado-root [data-ma-display="prismatic"] .ma-controle-glifo svg{display:block;flex:none}
+.conecta-aprovado-root [data-ma-display="prismatic"] :is(button.ap-menu-abrir,button.ap-busca,button.ap-estudio-abrir,.ap-preferencias>summary){
+  min-height:44px;min-width:44px;box-sizing:border-box;padding:4px;
+  align-items:center;justify-content:center;gap:6px;border-radius:12px;
+}
+.conecta-aprovado-root [data-ma-display="prismatic"] .ap-preferencias>summary{
+  background:transparent;box-shadow:none;border:1px solid transparent;
+}
+.conecta-aprovado-root [data-ma-display="prismatic"] :is(button.ap-menu-abrir,button.ap-busca,button.ap-estudio-abrir,.ap-preferencias>summary,button.ap-recolher):focus-visible{
+  outline:2px solid var(--marca);outline-offset:2px;
+}
+.conecta-aprovado-root [data-ma-display="prismatic"] :is(button.ap-menu-abrir,button.ap-busca,button.ap-estudio-abrir,.ap-preferencias>summary,button.ap-recolher):hover .ma-controle-glifo,
+.conecta-aprovado-root [data-ma-display="prismatic"] :is(button[aria-expanded="true"],.ap-preferencias[open]>summary) .ma-controle-glifo{
+  border-color:#E2181A;box-shadow:inset 0 -2px #E2181A;
+}
+.conecta-aprovado-root [data-ma-display="prismatic"] button.ap-recolher{min-height:44px}
+.conecta-aprovado-root [data-ma-display="prismatic"].ap-recolhido button.ap-recolher svg{transform:rotate(180deg)}
+@media(max-width:1150px){
+  .conecta-aprovado-root [data-ma-display="prismatic"] :is(.ap-busca,.ap-estudio-abrir,.ap-preferencias>summary)>.ma-controle-glifo{display:inline-flex}
+}
+@media(max-width:780px){
+  .conecta-aprovado-root [data-ma-display="prismatic"] .ap-topbar{height:auto;min-height:62px;gap:6px;padding:8px 12px}
+  .conecta-aprovado-root [data-ma-display="prismatic"] .ap-caminho{flex:1 1 100px;min-width:0;overflow-wrap:anywhere;white-space:normal}
+  .conecta-aprovado-root [data-ma-display="prismatic"] :is(.ap-busca,.ap-preferencias){margin-left:0}
+  .conecta-aprovado-root [data-ma-display="prismatic"] :is(.ap-busca,.ap-estudio-abrir,.ap-preferencias>summary)>span:not(.ma-controle-glifo){display:none}
+  .conecta-aprovado-root [data-ma-display="prismatic"] .ap-preferencias-painel{position:fixed;top:auto;right:12px;margin-top:8px}
+}
+@media(forced-colors:active){
+  .conecta-aprovado-root [data-ma-display="prismatic"] .ma-controle-glifo{background:Canvas;color:CanvasText;border-color:ButtonText;box-shadow:none}
+}
+html[data-tema="contraste"] .conecta-aprovado-root [data-ma-display="prismatic"] .ma-controle-glifo{
+  background:#000;color:#fff;border-color:#fff;box-shadow:none;
+}
