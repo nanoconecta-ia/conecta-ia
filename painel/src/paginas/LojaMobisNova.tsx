@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { ControleMA } from "../componentes/ControleMA.tsx";
 import { EmpresaMobis } from "../componentes/EmpresaMobis.tsx";
 import { SUPABASE_URL, SUPABASE_CHAVE_PUBLICAVEL } from "../config.ts";
 import { RodapeMobisEnxuto } from "../componentes/RodapeMobisEnxuto.tsx";
@@ -190,7 +191,7 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
         <div className="m2-cab-secao"><div><span className="m2-kicker">PEÇAS E COMPONENTES</span><h2>{modeloVisual==="tecnico"?"Destaques da loja":"Produtos no catálogo"}</h2><small>{estado==="carregando"?"Consultando…":estado==="ok"?(dados?.total??0)>0?String(dados?.total??0)+" produtos para consulta":"Novos itens em preparação":""}</small></div></div>
         {(f.q||f.modelo||f.motor||f.ano||f.categoria)&&<p className="m2-busca-selecionada">Busca selecionada: {[f.q,f.modelo,f.motor,f.ano,dados?.categorias.find(c=>c.slug===f.categoria)?.nome??f.categoria].filter(Boolean).join(" · ")}</p>}
         {estado==="carregando"&&<div className="m2-vazio">Consultando catálogo público autorizado…</div>}
-        {(estado==="erro"||estado==="limite")&&<div className="m2-vazio"><strong>Não foi possível carregar o catálogo.</strong><p>{estado==="limite"?"Limite de consultas atingido.":"Tente novamente."}</p><button onClick={()=>setTentativa(x=>x+1)}>Tentar novamente</button></div>}
+        {(estado==="erro"||estado==="limite")&&<div className="m2-vazio"><strong>Não foi possível carregar o catálogo.</strong><p>{estado==="limite"?"Limite de consultas atingido.":"Tente novamente."}</p><button onClick={()=>setTentativa(x=>x+1)}><ControleMA nome="atualizar"/> Tentar novamente</button></div>}
         {estado==="naoachada"&&<div className="m2-vazio">Loja não encontrada.</div>}
         {estado==="ok"&&dados?.produtos.length===0&&<p className="m2-catalogo-discreto" role="status">
           {Object.entries(f).some(([k,v])=>k!=="pagina"&&Boolean(v))
@@ -230,7 +231,7 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
             </div>
           </div>
         </article>})}</div>}
-        {dados&&paginas>1&&<nav className="m2-paginas" aria-label="Páginas de produtos"><button disabled={f.pagina<=1} onClick={()=>setF({...f,pagina:f.pagina-1})}>Anterior</button><span>{f.pagina} / {paginas}</span><button disabled={f.pagina>=paginas} onClick={()=>setF({...f,pagina:f.pagina+1})}>Próxima</button></nav>}
+        {dados&&paginas>1&&<nav className="m2-paginas" aria-label="Páginas de produtos"><button disabled={f.pagina<=1} onClick={()=>setF({...f,pagina:f.pagina-1})}><ControleMA nome="seta-esquerda"/> Anterior</button><span>{f.pagina} / {paginas}</span><button disabled={f.pagina>=paginas} onClick={()=>setF({...f,pagina:f.pagina+1})}>Próxima <ControleMA nome="seta-direita"/></button></nav>}
       </section>
     </>,
     montadoras: <section className="m2-wrap m2-modulo-montadoras" id="m2-montadoras" aria-label="Montadoras e modelos de veículos">
@@ -284,9 +285,9 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
            departamentoAtivo={departamentoAtivo??undefined}/>
          <nav className="m02-organizacao m2-wrap" aria-label="Organização do catálogo">
            <strong>Organização do catálogo</strong>
-           <button type="button" onClick={()=>para("ms-departamentos")}>Sistema</button>
-           <button type="button" onClick={()=>para("m2-montadoras")}>Veículo</button>
-           <button type="button" onClick={()=>para("ms-aplicacoes")}>Aplicação</button>
+           <button type="button" onClick={()=>para("ms-departamentos")}><ControleMA nome="caixas"/> Sistema</button>
+           <button type="button" onClick={()=>para("m2-montadoras")}><ControleMA nome="rede"/> Veículo</button>
+           <button type="button" onClick={()=>para("ms-aplicacoes")}><ControleMA nome="filtro"/> Aplicação</button>
          </nav>
          {filtrosVeiculo}
        </>}</div>)}
