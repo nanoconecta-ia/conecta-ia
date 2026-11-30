@@ -1,0 +1,861 @@
+{
+  "versao": 1,
+  "escopo": "Inventário inicial de candidatos à biblioteca de logos das marcas de veículos do mercado e frota brasileira; não é censo exaustivo, nem cadastro homologado de montadoras ou compatibilidades.",
+  "data": "2026-11-29",
+  "fontes_segmentos": [
+    "https://anfavea.com.br/site/institucional/associadas/",
+    "https://anfavea.com.br/site/central-de-dados/",
+    "https://www.fenabrave.org.br/portalv2/Noticia/17491"
+  ],
+  "grupos": [
+    {
+      "id": "utilitarios-diesel",
+      "nome": "Picapes, vans e comerciais leves — prioridade Mobis",
+      "marcas": [
+        "hyundai",
+        "kia",
+        "mitsubishi",
+        "toyota",
+        "ford",
+        "chevrolet",
+        "nissan",
+        "volkswagen",
+        "fiat",
+        "renault",
+        "mercedes-benz",
+        "iveco",
+        "peugeot",
+        "citroen",
+        "ram",
+        "foton",
+        "jac"
+      ]
+    },
+    {
+      "id": "passeio-suv",
+      "nome": "Automóveis e SUVs",
+      "marcas": [
+        "chevrolet",
+        "fiat",
+        "volkswagen",
+        "ford",
+        "renault",
+        "toyota",
+        "honda",
+        "hyundai",
+        "kia",
+        "nissan",
+        "mitsubishi",
+        "jeep",
+        "peugeot",
+        "citroen",
+        "suzuki"
+      ]
+    },
+    {
+      "id": "eletrificados-novas-marcas",
+      "nome": "Eletrificados e novas marcas — grupo de navegação, não tipo exclusivo de propulsão",
+      "marcas": [
+        "byd",
+        "gwm",
+        "caoa-chery",
+        "geely",
+        "omoda",
+        "jaecoo",
+        "gac",
+        "leapmotor",
+        "jetour",
+        "changan",
+        "denza",
+        "zeekr",
+        "mg",
+        "jac"
+      ]
+    },
+    {
+      "id": "premium",
+      "nome": "Marcas premium",
+      "marcas": [
+        "audi",
+        "bmw",
+        "mercedes-benz",
+        "volvo",
+        "land-rover",
+        "jaguar",
+        "porsche",
+        "mini",
+        "lexus"
+      ]
+    },
+    {
+      "id": "pesados",
+      "nome": "Caminhões e ônibus",
+      "marcas": [
+        "mercedes-benz",
+        "volkswagen",
+        "volvo",
+        "scania",
+        "iveco",
+        "daf",
+        "ford",
+        "agrale",
+        "foton"
+      ]
+    },
+    {
+      "id": "motocicletas",
+      "nome": "Motocicletas — expansão futura",
+      "marcas": [
+        "honda",
+        "yamaha",
+        "suzuki",
+        "kawasaki",
+        "bmw",
+        "royal-enfield",
+        "triumph",
+        "shineray",
+        "dafra",
+        "bajaj"
+      ]
+    }
+  ],
+  "marcas": [
+    {
+      "chave_proposta": "hyundai",
+      "nome": "Hyundai",
+      "grupo_ids": [
+        "utilitarios-diesel",
+        "passeio-suv"
+      ],
+      "cadastro_encontrado": true,
+      "registros_midia_encontrados": 1,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "pendente_midia_ou_homologacao"
+    },
+    {
+      "chave_proposta": "kia",
+      "nome": "Kia",
+      "grupo_ids": [
+        "utilitarios-diesel",
+        "passeio-suv"
+      ],
+      "cadastro_encontrado": true,
+      "registros_midia_encontrados": 2,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "pendente_midia_ou_homologacao"
+    },
+    {
+      "chave_proposta": "mitsubishi",
+      "nome": "Mitsubishi",
+      "grupo_ids": [
+        "utilitarios-diesel",
+        "passeio-suv"
+      ],
+      "cadastro_encontrado": true,
+      "registros_midia_encontrados": 1,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "pendente_midia_ou_homologacao"
+    },
+    {
+      "chave_proposta": "toyota",
+      "nome": "Toyota",
+      "grupo_ids": [
+        "utilitarios-diesel",
+        "passeio-suv"
+      ],
+      "cadastro_encontrado": true,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "pendente_midia_ou_homologacao"
+    },
+    {
+      "chave_proposta": "ford",
+      "nome": "Ford",
+      "grupo_ids": [
+        "utilitarios-diesel",
+        "passeio-suv",
+        "pesados"
+      ],
+      "cadastro_encontrado": true,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "pendente_midia_ou_homologacao"
+    },
+    {
+      "chave_proposta": "chevrolet",
+      "nome": "Chevrolet",
+      "grupo_ids": [
+        "utilitarios-diesel",
+        "passeio-suv"
+      ],
+      "cadastro_encontrado": true,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "pendente_midia_ou_homologacao"
+    },
+    {
+      "chave_proposta": "nissan",
+      "nome": "Nissan",
+      "grupo_ids": [
+        "utilitarios-diesel",
+        "passeio-suv"
+      ],
+      "cadastro_encontrado": true,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "pendente_midia_ou_homologacao"
+    },
+    {
+      "chave_proposta": "volkswagen",
+      "nome": "Volkswagen",
+      "grupo_ids": [
+        "utilitarios-diesel",
+        "passeio-suv",
+        "pesados"
+      ],
+      "cadastro_encontrado": true,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "pendente_midia_ou_homologacao"
+    },
+    {
+      "chave_proposta": "fiat",
+      "nome": "Fiat",
+      "grupo_ids": [
+        "utilitarios-diesel",
+        "passeio-suv"
+      ],
+      "cadastro_encontrado": true,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "pendente_midia_ou_homologacao"
+    },
+    {
+      "chave_proposta": "renault",
+      "nome": "Renault",
+      "grupo_ids": [
+        "utilitarios-diesel",
+        "passeio-suv"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "mercedes-benz",
+      "nome": "Mercedes-Benz",
+      "grupo_ids": [
+        "utilitarios-diesel",
+        "premium",
+        "pesados"
+      ],
+      "cadastro_encontrado": true,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "pendente_midia_ou_homologacao"
+    },
+    {
+      "chave_proposta": "iveco",
+      "nome": "Iveco",
+      "grupo_ids": [
+        "utilitarios-diesel",
+        "pesados"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "peugeot",
+      "nome": "Peugeot",
+      "grupo_ids": [
+        "utilitarios-diesel",
+        "passeio-suv"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "citroen",
+      "nome": "Citroën",
+      "grupo_ids": [
+        "utilitarios-diesel",
+        "passeio-suv"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "ram",
+      "nome": "RAM",
+      "grupo_ids": [
+        "utilitarios-diesel"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "foton",
+      "nome": "Foton",
+      "grupo_ids": [
+        "utilitarios-diesel",
+        "pesados"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "jac",
+      "nome": "JAC",
+      "grupo_ids": [
+        "utilitarios-diesel",
+        "eletrificados-novas-marcas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "honda",
+      "nome": "Honda",
+      "grupo_ids": [
+        "passeio-suv",
+        "motocicletas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "jeep",
+      "nome": "Jeep",
+      "grupo_ids": [
+        "passeio-suv"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "suzuki",
+      "nome": "Suzuki",
+      "grupo_ids": [
+        "passeio-suv",
+        "motocicletas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "byd",
+      "nome": "BYD",
+      "grupo_ids": [
+        "eletrificados-novas-marcas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "gwm",
+      "nome": "GWM",
+      "grupo_ids": [
+        "eletrificados-novas-marcas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "caoa-chery",
+      "nome": "CAOA Chery",
+      "grupo_ids": [
+        "eletrificados-novas-marcas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "geely",
+      "nome": "Geely",
+      "grupo_ids": [
+        "eletrificados-novas-marcas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "omoda",
+      "nome": "Omoda",
+      "grupo_ids": [
+        "eletrificados-novas-marcas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "jaecoo",
+      "nome": "Jaecoo",
+      "grupo_ids": [
+        "eletrificados-novas-marcas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "gac",
+      "nome": "GAC",
+      "grupo_ids": [
+        "eletrificados-novas-marcas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "leapmotor",
+      "nome": "Leapmotor",
+      "grupo_ids": [
+        "eletrificados-novas-marcas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "jetour",
+      "nome": "Jetour",
+      "grupo_ids": [
+        "eletrificados-novas-marcas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "changan",
+      "nome": "Changan",
+      "grupo_ids": [
+        "eletrificados-novas-marcas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "denza",
+      "nome": "Denza",
+      "grupo_ids": [
+        "eletrificados-novas-marcas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "zeekr",
+      "nome": "Zeekr",
+      "grupo_ids": [
+        "eletrificados-novas-marcas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "mg",
+      "nome": "MG",
+      "grupo_ids": [
+        "eletrificados-novas-marcas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "audi",
+      "nome": "Audi",
+      "grupo_ids": [
+        "premium"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "bmw",
+      "nome": "BMW",
+      "grupo_ids": [
+        "premium",
+        "motocicletas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "volvo",
+      "nome": "Volvo",
+      "grupo_ids": [
+        "premium",
+        "pesados"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "land-rover",
+      "nome": "Land Rover",
+      "grupo_ids": [
+        "premium"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "jaguar",
+      "nome": "Jaguar",
+      "grupo_ids": [
+        "premium"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "porsche",
+      "nome": "Porsche",
+      "grupo_ids": [
+        "premium"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "mini",
+      "nome": "MINI",
+      "grupo_ids": [
+        "premium"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "lexus",
+      "nome": "Lexus",
+      "grupo_ids": [
+        "premium"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "scania",
+      "nome": "Scania",
+      "grupo_ids": [
+        "pesados"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "daf",
+      "nome": "DAF",
+      "grupo_ids": [
+        "pesados"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "agrale",
+      "nome": "Agrale",
+      "grupo_ids": [
+        "pesados"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "yamaha",
+      "nome": "Yamaha",
+      "grupo_ids": [
+        "motocicletas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "kawasaki",
+      "nome": "Kawasaki",
+      "grupo_ids": [
+        "motocicletas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "royal-enfield",
+      "nome": "Royal Enfield",
+      "grupo_ids": [
+        "motocicletas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "triumph",
+      "nome": "Triumph",
+      "grupo_ids": [
+        "motocicletas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "shineray",
+      "nome": "Shineray",
+      "grupo_ids": [
+        "motocicletas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "dafra",
+      "nome": "Dafra",
+      "grupo_ids": [
+        "motocicletas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    },
+    {
+      "chave_proposta": "bajaj",
+      "nome": "Bajaj",
+      "grupo_ids": [
+        "motocicletas"
+      ],
+      "cadastro_encontrado": false,
+      "registros_midia_encontrados": 0,
+      "logo_publico_liberado": false,
+      "arquivo_original": null,
+      "fonte_arquivo": null,
+      "direito_uso": null,
+      "status": "candidato_revisar_taxonomia"
+    }
+  ]
+}
