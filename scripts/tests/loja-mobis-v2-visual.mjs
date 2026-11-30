@@ -62,6 +62,23 @@ try{
   assert.ok((await hero.locator(".gcv3-copy p").innerText()).length<150,"texto comercial curto");
   await page.getByText(/Itens em organização por aplicação aprovada/).waitFor({timeout:10000});
   assert.equal(await page.locator('.ms-pesquisa').count(),1,"somente uma busca textual V3");
+  // Mesmo componente e placa MA Display do painel: ações comerciais mantêm os rótulos.
+  for(const [sel,nome] of [
+    ['.ms-pesquisa button[type="submit"]','busca'],
+    ['.ms-menu .ms-departamentos','menu'],
+    ['.ms-encontrar button[type="submit"]','filtro'],
+    ['.ms-encontrar .ms-limpar-filtros','atualizar'],
+    ['.gcv3-navegacao button[aria-label="Destaque anterior"]','seta-esquerda'],
+    ['.gcv3-navegacao button[aria-label="Próximo destaque"]','seta-direita']
+  ]){
+    const controle=page.locator(sel),glifo=controle.locator('[data-ma-controle="'+nome+'"]');
+    assert.equal(await glifo.isVisible(),true,'glifo da loja '+nome+' '+width);
+    const caixa=await glifo.boundingBox(),alvo=await controle.boundingBox();
+    assert.ok(caixa&&Math.abs(caixa.width-36)<1&&Math.abs(caixa.height-36)<1,'placa MA 36px '+nome);
+    assert.ok(alvo&&alvo.height>=44,'alvo de toque '+nome);
+    assert.equal(await glifo.getAttribute('aria-hidden'),'true','sem duplicar nome acessível');
+  }
+
   assert.equal(await page.locator('.ms-encontrar form').count(),1,"somente um formulário de aplicação");
   assert.equal(await page.locator('.m2-search,.m2-filtros').count(),0,"formulários extras antigos ausentes");
   await page.locator('.ms-codigo-exato input[type="checkbox"]').check();
