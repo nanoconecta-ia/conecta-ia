@@ -170,7 +170,7 @@ export function EditorEstruturaLoja({loja}:{loja:Loja}){
    </nav>
    <p className="layout-editor-prontidao-aviso">Atenção: saldo + preço ou foto aprovada isoladamente não tornam um produto publicável. A liberação depende das travas reais do servidor, da situação do produto e dos direitos de imagem.</p>
   </section>}
-  {loja.slug==="mobis" ? <section className="layout-editor-modelos" aria-label="Três modelos de vitrine Mobis">
+  {loja.slug==="mobis" ? <section className="layout-editor-modelos" aria-label="Quatro modelos de vitrine Mobis">
    <div className="layout-editor-modelos-titulo">
     <h2>Escolha a apresentação da loja</h2>
     <p>São módulos reais, com o mesmo MA original, busca e catálogo. A escolha só chega à loja depois de salvar, aprovar e publicar.</p>

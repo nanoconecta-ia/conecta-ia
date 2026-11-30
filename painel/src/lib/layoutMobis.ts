@@ -7,11 +7,11 @@ export const PADRAO_LAYOUT = {
 } as const;
 
 /**
- * Três apresentações reais da MESMA loja. O seletor reutiliza a ordem de
+ * Quatro apresentações reais da MESMA loja. O seletor reutiliza a ordem de
  * blocos versionada/aprovada pelo lojista: não cria tabela, token nem mecanismo
  * de publicação paralelo. Sem ponteiro publicado, a Mobis usa o modelo Técnico.
  *
- * A identificação de modelo por ordem é deliberadamente limitada aos três
+ * A identificação de modelo por ordem é deliberadamente limitada aos quatro
  * arranjos oficiais; ordens manuais continuam válidas e usam o estilo técnico.
  */
 export const MODELOS_VISUAIS_MOBIS = [
@@ -21,6 +21,8 @@ export const MODELOS_VISUAIS_MOBIS = [
     blocos:["banner","montadoras","taxonomia","catalogo","empresa"] },
   { id:"impacto", numero:"03", nome:"Impacto", descricao:"Destaques amplos, ofertas autorizadas e vitrine comercial",
     blocos:["banner","catalogo","montadoras","taxonomia","empresa"] },
+  { id:"hmi", numero:"04", nome:"MA Display HMI", descricao:"Painel industrial, busca junto ao banner e navegação técnica",
+    blocos:["banner","taxonomia","catalogo","montadoras","empresa"] },
 ] as const satisfies readonly {id:string;numero:string;nome:string;descricao:string;blocos:readonly BlocoComercial[]}[];
 export type ModeloVisualMobis = (typeof MODELOS_VISUAIS_MOBIS)[number]["id"];
 export function modeloVisualDaOrdem(valor:unknown):ModeloVisualMobis {

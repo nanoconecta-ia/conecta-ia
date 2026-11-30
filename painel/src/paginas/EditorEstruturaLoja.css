@@ -104,3 +104,7 @@
 .layout-editor-prontidao .layout-editor-prontidao-aviso{margin-top:13px;font-size:.77rem;color:#475561}
 @media(max-width:900px){.layout-editor-prontidao-indicadores{grid-template-columns:repeat(3,minmax(0,1fr))}.layout-editor-prontidao-fluxo{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){.layout-editor-prontidao{padding:14px}.layout-editor-prontidao-topo{flex-direction:column}.layout-editor-prontidao-indicadores{grid-template-columns:repeat(2,minmax(0,1fr))}.layout-editor-prontidao-fluxo{grid-template-columns:1fr}}
+
+.layout-editor-modelo-hmi .layout-editor-modelo-mini{background:#1f2327;border-color:#87919a}
+.layout-editor-modelo-hmi .layout-editor-mini-banner{background:linear-gradient(110deg,#eaf2f6 0 65%,#303b45 65%);border-left-color:#e2181a}
+@media(min-width:1000px){.layout-editor-modelos-grade{grid-template-columns:repeat(4,minmax(0,1fr))}}
