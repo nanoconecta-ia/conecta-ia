@@ -95,61 +95,61 @@ Status **vinculado/candidato** não significa homologado; **a produzir** signifi
 | `componente.bico-injetor` | Bico injetor | Injetor eletrônico com leque | Vinculado/candidato |
 | `componente.bomba-combustivel` | Bomba de combustível | Bomba elétrica dentro do tanque | Vinculado/candidato |
 | `componente.corpo-borboleta` | Corpo de borboleta | TBI com válvula borboleta | Vinculado/candidato |
-| `veiculo.passeio` | Passeio | Automóvel de passeio | A produzir |
-| `veiculo.suv` | Utilitário / SUV | Utilitário esportivo | A produzir |
-| `veiculo.furgao` | Furgão | Furgão fechado (Van é classe distinta, não misturar — norma 28/11) | A produzir |
-| `veiculo.picape` | Picape | Picape | A produzir |
-| `veiculo.caminhao` | Caminhão leve | Caminhão / chassi-cabine | A produzir |
-| `veiculo.moto` | Moto | Motocicleta | A produzir |
-| `combustivel.diesel` | Diesel | Combustível diesel | A produzir |
-| `combustivel.gasolina` | Gasolina | Combustível gasolina | A produzir |
-| `combustivel.etanol` | Etanol | Combustível etanol | A produzir |
-| `combustivel.flex` | Flex | Bicombustível flex | A produzir |
-| `combustivel.eletrico` | Elétrico | Propulsão elétrica a bateria | A produzir |
-| `combustivel.hibrido` | Híbrido | Propulsão híbrida (subtipo exige documento) | A produzir |
-| `tipo.montadora` | Montadora | Fabricante do veículo | A produzir |
-| `tipo.modelo` | Modelo | Modelo de veículo | A produzir |
-| `tipo.geracao` | Geração | Geração / fase do modelo | A produzir |
-| `tipo.carroceria` | Carroceria | Carroceria / baú (não identifica motor) | A produzir |
-| `tipo.motor` | Motor | Código de motor | A produzir |
-| `tipo.tracao` | Tração | Configuração de tração (4x2 ≠ eixo motriz implícito) | A produzir |
-| `tipo.combustivel` | Combustível | Combustível declarado | A produzir |
-| `tipo.propulsao` | Propulsão | Propulsão (elétrica, híbrida, combustão) | A produzir |
-| `tipo.sistema` | Sistema | Sistema do veículo | A produzir |
-| `tipo.componente` | Componente | Componente técnico | A produzir |
-| `tipo.categoria` | Categoria | Categoria da taxonomia | A produzir |
-| `tipo.ano` | Ano | Ano / período de aplicação | A produzir |
-| `tipo.mercado` | Mercado | Mercado (BR e outros) | A produzir |
-| `tipo.oem` | OEM | Código original por aplicação | A produzir |
-| `tipo.sku` | SKU | Identidade física do ERP | A produzir |
-| `tipo.aplicacao` | Aplicação | Aplicação homologada peça × veículo | A produzir |
-| `tipo.epc` | EPC | Catálogo eletrônico por figura | A produzir |
-| `modulo.inicio` | Início | Painel inicial | A produzir |
-| `modulo.nano` | Nano.IA | Estúdio e agente | A produzir |
-| `modulo.robo` | Assistente | Agente operacional | A produzir |
-| `modulo.olho` | Observação | Visão do agente | A produzir |
-| `modulo.catalogo` | Catálogo | Catálogo inteligente | A produzir |
-| `modulo.matriz` | Matriz | Matriz e taxonomia | A produzir |
-| `modulo.taxonomia` | Taxonomia | Árvore de categorias | A produzir |
-| `modulo.revisao` | Revisão | Fila de revisão humana | A produzir |
-| `modulo.historico` | Histórico | Registro auditável | A produzir |
-| `modulo.ajustes` | Ajustes | Preferências | A produzir |
-| `modulo.grafico` | Indicadores | Dashboards medidos | A produzir |
-| `modulo.imagens` | Imagens | Mídia e SEO | A produzir |
-| `modulo.web` | Web | Pesquisa autorizada | A produzir |
-| `modulo.contexto` | Espelho do ERP | Espelho somente leitura | A produzir |
-| `raiz.erp` | Identidade ERP | Cadastro físico de origem (Bling) | A produzir |
-| `raiz.lifecycle` | Nano Lifecycle | Eventos, versões e tarefas | A produzir |
-| `raiz.engineering` | Nano Engineering | Relações técnicas com evidência | A produzir |
-| `raiz.taxonomy` | Nano Taxonomy | Nós, arestas e versões | A produzir |
-| `raiz.visual` | Nano Visual Studio | Mídia, licença e vínculo | A produzir |
-| `raiz.commercial` | Nano Commercial | Consulta, cotação e minuta | A produzir |
-| `raiz.supplier` | Nano Supplier | Ofertas de fornecedor autorizadas | A produzir |
-| `raiz.radar` | Nano Radar | Observação de mudanças | A produzir |
-| `raiz.seo` | Nano SEO | Página de aplicação indexável | A produzir |
-| `raiz.vitrine` | Vitrine Mobis | Projeção pública SKU × aplicação | A produzir |
-| `raiz.analytics` | Nano Analytics | Métrica com fonte e janela | A produzir |
-| `raiz.auditor` | Nano Auditor | Verificação independente de gates | A produzir |
+| `veiculo.passeio` | Passeio | Automóvel de passeio | Vinculado/candidato |
+| `veiculo.suv` | Utilitário / SUV | Utilitário esportivo | Vinculado/candidato |
+| `veiculo.furgao` | Furgão | Furgão fechado (Van é classe distinta, não misturar — norma 28/11) | Vinculado/candidato |
+| `veiculo.picape` | Picape | Picape | Vinculado/candidato |
+| `veiculo.caminhao` | Caminhão leve | Caminhão / chassi-cabine | Vinculado/candidato |
+| `veiculo.moto` | Moto | Motocicleta | Vinculado/candidato |
+| `combustivel.diesel` | Diesel | Combustível diesel | Vinculado/candidato |
+| `combustivel.gasolina` | Gasolina | Combustível gasolina | Vinculado/candidato |
+| `combustivel.etanol` | Etanol | Combustível etanol | Vinculado/candidato |
+| `combustivel.flex` | Flex | Bicombustível flex | Vinculado/candidato |
+| `combustivel.eletrico` | Elétrico | Propulsão elétrica a bateria | Vinculado/candidato |
+| `combustivel.hibrido` | Híbrido | Propulsão híbrida (subtipo exige documento) | Vinculado/candidato |
+| `tipo.montadora` | Montadora | Fabricante do veículo | Vinculado/candidato |
+| `tipo.modelo` | Modelo | Modelo de veículo | Vinculado/candidato |
+| `tipo.geracao` | Geração | Geração / fase do modelo | Vinculado/candidato |
+| `tipo.carroceria` | Carroceria | Carroceria / baú (não identifica motor) | Vinculado/candidato |
+| `tipo.motor` | Motor | Código de motor | Vinculado/candidato |
+| `tipo.tracao` | Tração | Configuração de tração (4x2 ≠ eixo motriz implícito) | Vinculado/candidato |
+| `tipo.combustivel` | Combustível | Combustível declarado | Vinculado/candidato |
+| `tipo.propulsao` | Propulsão | Propulsão (elétrica, híbrida, combustão) | Vinculado/candidato |
+| `tipo.sistema` | Sistema | Sistema do veículo | Vinculado/candidato |
+| `tipo.componente` | Componente | Componente técnico | Vinculado/candidato |
+| `tipo.categoria` | Categoria | Categoria da taxonomia | Vinculado/candidato |
+| `tipo.ano` | Ano | Ano / período de aplicação | Vinculado/candidato |
+| `tipo.mercado` | Mercado | Mercado (BR e outros) | Vinculado/candidato |
+| `tipo.oem` | OEM | Código original por aplicação | Vinculado/candidato |
+| `tipo.sku` | SKU | Identidade física do ERP | Vinculado/candidato |
+| `tipo.aplicacao` | Aplicação | Aplicação homologada peça × veículo | Vinculado/candidato |
+| `tipo.epc` | EPC | Catálogo eletrônico por figura | Vinculado/candidato |
+| `modulo.inicio` | Início | Painel inicial | Vinculado/candidato |
+| `modulo.nano` | Nano.IA | Estúdio e agente | Vinculado/candidato |
+| `modulo.robo` | Assistente | Agente operacional | Vinculado/candidato |
+| `modulo.olho` | Observação | Visão do agente | Vinculado/candidato |
+| `modulo.catalogo` | Catálogo | Catálogo inteligente | Vinculado/candidato |
+| `modulo.matriz` | Matriz | Matriz e taxonomia | Vinculado/candidato |
+| `modulo.taxonomia` | Taxonomia | Árvore de categorias | Vinculado/candidato |
+| `modulo.revisao` | Revisão | Fila de revisão humana | Vinculado/candidato |
+| `modulo.historico` | Histórico | Registro auditável | Vinculado/candidato |
+| `modulo.ajustes` | Ajustes | Preferências | Vinculado/candidato |
+| `modulo.grafico` | Indicadores | Dashboards medidos | Vinculado/candidato |
+| `modulo.imagens` | Imagens | Mídia e SEO | Vinculado/candidato |
+| `modulo.web` | Web | Pesquisa autorizada | Vinculado/candidato |
+| `modulo.contexto` | Espelho do ERP | Espelho somente leitura | Vinculado/candidato |
+| `raiz.erp` | Identidade ERP | Cadastro físico de origem (Bling) | Vinculado/candidato |
+| `raiz.lifecycle` | Nano Lifecycle | Eventos, versões e tarefas | Vinculado/candidato |
+| `raiz.engineering` | Nano Engineering | Relações técnicas com evidência | Vinculado/candidato |
+| `raiz.taxonomy` | Nano Taxonomy | Nós, arestas e versões | Vinculado/candidato |
+| `raiz.visual` | Nano Visual Studio | Mídia, licença e vínculo | Vinculado/candidato |
+| `raiz.commercial` | Nano Commercial | Consulta, cotação e minuta | Vinculado/candidato |
+| `raiz.supplier` | Nano Supplier | Ofertas de fornecedor autorizadas | Vinculado/candidato |
+| `raiz.radar` | Nano Radar | Observação de mudanças | Vinculado/candidato |
+| `raiz.seo` | Nano SEO | Página de aplicação indexável | Vinculado/candidato |
+| `raiz.vitrine` | Vitrine Mobis | Projeção pública SKU × aplicação | Vinculado/candidato |
+| `raiz.analytics` | Nano Analytics | Métrica com fonte e janela | Vinculado/candidato |
+| `raiz.auditor` | Nano Auditor | Verificação independente de gates | Vinculado/candidato |
 
 ## Lote 01 — quatro imagens novas preparadas
 
@@ -174,3 +174,7 @@ Os 22 binários WebP foram conferidos contra o manifesto SHA-256 e vinculados ne
 ## Lote 04 — transmissão, freios e arrefecimento
 
 19 novos WebP de 256 × 256, 231782 bytes, com manifesto SHA-256 e teste de integridade ampliado. Cobertura cumulativa proposta: 72/127 (56,7%): 15 sistemas e 57 componentes técnicos vinculados; 55 demais IDs pendentes. Imagens ilustrativas, candidatas, sem comprovação OEM ou aplicação. PR incremental dependente do lote 03; não implica publicação.
+
+## Lote final — 55 variantes
+
+127/127 IDs canônicos vinculados nesta branch (15 sistemas, 57 componentes, 6 veículos, 6 combustíveis/propulsão, 17 tipos, 14 módulos, 12 raízes). 55 WebP 256×256, 348.486 bytes; hashes SHA-256 conferidos localmente e Git blob SHA-1 conferidos no upload. 12 renders ilustrativos de veículos/combustíveis; 43 relevos metálicos determinísticos da geometria canônica, sem alegação fotográfica. A variante vetorial original permanece intacta. 114 WebP novos cumulativos e 13 ativos originais/reutilizados. Nenhum novo ID, nem alteração de ERP, preço, logo ou tipografia. Todos candidatos a homologação visual/técnica e direitos de uso público; cobertura de vínculos não implica publicação ou exposição de todos os IDs na vitrine. PR incremental sobre lote 04; não fazer merge fora de ordem.
