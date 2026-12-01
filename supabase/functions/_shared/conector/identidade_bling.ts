@@ -13,17 +13,25 @@ export async function auditarIdentidadeBling(bling: PortaBling | undefined, dado
   if (!bling) return falha("Leitura do Bling indisponível.");
   if (!sku || sku.length > 80) return falha("SKU inválido.");
   try {
-    const r = await bling.ler("bling.produtos.consultar", { sku });
-    const lista = (r.corpo as any)?.data;
-    if (r.status !== 200 || !Array.isArray(lista) || lista.length >= 100) return falha("Consulta por SKU inconclusiva ou truncada; conferir paginação.");
     const candidatos = new Map<string, Resumo>();
-    const porSku = lista.map(resumo).filter((p: Resumo) => p.codigo === sku) as Resumo[];
+    const porSku: Resumo[] = [];
+    const ids = new Set<string>();
+    for(const [criterio,situacao] of [[2,"A"],[3,"I"],[4,"E"]] as const){
+      const r=await bling.ler("bling.produtos.consultar",{sku,criterio});
+      const lista=(r.corpo as any)?.data;
+      if(r.status!==200||!Array.isArray(lista)||lista.length>=100)return falha("Consulta por SKU inconclusiva ou truncada; conferir paginação.");
+      for(const row of lista){
+        const p=resumo(row);
+        if(p.codigo!==sku||p.situacao!==situacao||!idValido(p.id)||ids.has(p.id))return falha("Listagem de situação inconsistente.");
+        ids.add(p.id);porSku.push(p);
+      }
+    }
     if (!porSku.length) return falha("Nenhum código exato encontrado; não autoriza recadastro.");
     if (porSku.length > 20 || porSku.some(p => !idValido(p.id))) return falha("Conjunto de candidatos inválido ou acima do limite de auditoria.");
     for (const p of porSku) {
       const lido = await bling.ler("bling.produtos.confirmar", { id: p.id });
       const atual = resumo((lido.corpo as any)?.data);
-      if (lido.status !== 200 || atual.id !== p.id || atual.codigo !== sku || !["A", "I", "E"].includes(atual.situacao)) return falha("Identidade ou situação alterada/inconclusiva na leitura por ID.");
+      if (lido.status !== 200 || atual.id !== p.id || atual.codigo !== sku || atual.situacao !== p.situacao) return falha("Identidade ou situação alterada/inconclusiva na leitura por ID.");
       candidatos.set(atual.id, atual);
     }
     const gtins = [...new Set([...candidatos.values()].map(p => p.gtin).filter(Boolean))];
@@ -56,7 +64,7 @@ export async function auditarIdentidadeBling(bling: PortaBling | undefined, dado
     if (gtins.length > 1) bloqueios.push("GTINs diferentes no histórico.");
     if (!gtins.length) bloqueios.push("Nenhum GTIN disponível para cruzamento.");
     if (registros.length > 1) bloqueios.push("Revisar identidade física, estoque e histórico documental antes de qualquer conciliação.");
-    return { modo: "auditoria", sku, candidatos: registros, espelho_bling_id: espelhoId, gtins_invalidos: invalidos, bloqueios, escrita_liberada: false, escopo: "SKU exato (todos os estados retornados pela API) e GTIN de candidatos (somente ativos); não verifica notas, OEM, fornecedor ou identidade física.", aviso: "Nenhum mestre escolhido, nenhum registro alterado. A aprovação e a conciliação documental são etapas distintas." };
+    return { modo: "auditoria", sku, candidatos: registros, espelho_bling_id: espelhoId, gtins_invalidos: invalidos, bloqueios, escrita_liberada: false, escopo: "SKU exato (consultas separadas de ativos, inativos e excluídos) e GTIN de candidatos (somente ativos); não verifica notas, OEM, fornecedor ou identidade física.", aviso: "Nenhum mestre escolhido, nenhum registro alterado. A aprovação e a conciliação documental são etapas distintas." };
   } catch {
     return falha("Falha de leitura durante a auditoria; nenhuma decisão liberada.");
   }
