@@ -13,6 +13,7 @@ export type PrincipalEventos = {loja:string;usuario:string;credencial:string};
 export interface AssinaturaEventos {
  id:string;principal:PrincipalEventos;url:string;secret:string;expira_em:number;criada_em:number;
  anterior?:{secret:string;ate:number};
+ revisao?:string;
 }
 export interface EventoEnriquecimento {
  eventId:string;name:typeof EVENTO_ENRIQUECIMENTO;timestamp:string;data:{tarefa_id:string};cursor:null;
