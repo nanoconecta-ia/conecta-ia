@@ -9,7 +9,7 @@ function portas(registros:any[]=[ativo,antigo],local:any=espelho,porGtin:any[]=[
   const filtros:any[]=[];
   const q={select(){return q},eq(k:string,v:any){filtros.push([k,v]);return q},async maybeSingle(){return {data:local,error:null}}};
   return {filtros,dados:{from(t:string){assert.equal(t,"produtos");return q}},bling:{simulado:false,async ler(f:string,p:any){
-    if(f==="bling.produtos.consultar")return {status:200,corpo:{data:registros}};
+    if(f==="bling.produtos.consultar")return {status:200,corpo:{data:registros.filter(x=>x.situacao===({2:"A",3:"I",4:"E"} as Record<number,string>)[p.criterio])}};
     if(f==="bling.produtos.confirmar")return {status:200,corpo:{data:registros.find(x=>String(x.id)===p.id)}};
     if(f==="bling.produtos.consultar_ativos")return {status:200,corpo:{data:porGtin}};
     throw Error("Não permitido: "+f);
