@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {criarPsql} from "./psql_cliente.testutil.ts";
 const banco=process.env.CONECTOR_TEST_DB;
-const skip=!banco||!/^t_[a-z0-9_]+$/.test(banco)?"requer banco local t_*":false;
+const local= !process.env.PGHOST || ["localhost","127.0.0.1","::1"].includes(process.env.PGHOST);
+const skip=!local||!banco||!/^(t_[a-z0-9_]+|ci_tudo)$/.test(banco)?"requer banco local descartável t_* ou ci_tudo":false;
 test("SQL candidato: outbox atômica, isolamento, revogação e grants", {skip},()=>{
  const db=criarPsql(banco!);
  const sql=readFileSync(new URL("../../../../docs/conector-ia/MCP_EVENTS_ENRIQUECIMENTO_SQL_CANDIDATO.sql",import.meta.url),"utf8").replace(/^begin;$/m,"").replace(/^commit;$/m,"");
