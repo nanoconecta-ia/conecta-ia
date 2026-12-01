@@ -7,9 +7,9 @@ const rows:Record<string,Record<string,unknown>[]> = {
  enriquecimento_tarefas:[{id:"t1",loja_id:"A",produto_id:"p1",tipo:"motor",status:"na_fila"},{id:"t2",loja_id:"A",produto_id:"p1",tipo:"outro",status:"na_fila"},{id:"t3",loja_id:"B",produto_id:"p2",tipo:"motor",status:"na_fila"}],
  produto_automacao:[{loja_id:"A",produto_id:"p1",pausado:true}]
 };
-function db(falha?:string){
+function db(falha?:string, fixtures=rows){
  return {from(t:string){
-   let data=[...(rows[t]??[])];
+   let data=[...(fixtures[t]??[])];
    let cols:string[]=[];
    const q={
     select(s:string){cols=s.split(",").map(v=>v.trim());return q;},
@@ -32,4 +32,24 @@ test("pesquisa agrupa produto, respeita pausa e não inclui outra loja",async()=
 test("falha de leitura não vira fila vazia",async()=>{
  await assert.rejects(dadosSupabase(db("produto_enriquecimento"),"A").itensPendentes(),/indisponível/);
  await assert.rejects(dadosSupabase(db("produto_automacao"),"A").itensPendentes(10,"pesquisa"),/indisponíveis/);
+});
+
+test("consulta exata por ID informa autorização e trava independentemente do limite da lista",async()=>{
+ const fixtures={...rows,enriquecimento_tarefas:[...rows.enriquecimento_tarefas,
+  {id:"mcp",loja_id:"A",produto_id:"p1",tipo:"mcp:cadastro:motor",status:"na_fila"}],
+  produto_automacao:[],produto_travas:[] as Record<string,unknown>[]};
+ const dados=dadosSupabase(db(undefined,fixtures),"A");
+ const [r]=await dados.itensPendentes(1,"pesquisa","mcp") as any[];
+ assert.deepEqual(r.tarefas.map((t:{id:string})=>t.id),["mcp"]);
+ assert.equal(r.produto.bling_id,"1");
+ assert.equal(r.autorizada_mcp,true);
+ assert.equal(r.elegivel,true);
+ assert.deepEqual(await dados.itensPendentes(1,"pesquisa","t3"),[]);
+ assert.equal((await dados.itensPendentes(1,"pesquisa","t1") as any[])[0].autorizada_mcp,false);
+ assert.equal((await dados.itensPendentes(1,"pesquisa","t1") as any[])[0].elegivel,false);
+ fixtures.produto_travas.push({loja_id:"A",produto_id:"p1",estado:"bloqueado"});
+ const [bloqueada]=await dados.itensPendentes(1,"pesquisa","mcp") as any[];
+ assert.equal(bloqueada.travado,true);
+ assert.equal(bloqueada.elegivel,false);
+ await assert.rejects(dadosSupabase(db("produto_travas",fixtures),"A").itensPendentes(1,"pesquisa","mcp"),/indisponíveis/);
 });

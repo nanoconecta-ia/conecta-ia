@@ -17,6 +17,13 @@ export interface ResultadoDespacho { ok: boolean; decisao: Decisao; resultado?: 
 
 /** URLs temporárias do ChatGPT são credenciais efêmeras. Nunca registrar download_url/file_id em auditoria. */
 export function entradaParaAuditoria(id: string, entrada: unknown): unknown {
+  if (entrada && typeof entrada === "object" && !Array.isArray(entrada)) {
+    const e = entrada as Record<string, unknown>;
+    if (id === "bling.produtos.consultar" && "nfe" in e) return { sku: e.sku, conferencia_nfe: true };
+    if (id === "conecta.enriquecimento.propor" && "reserva_nfe" in e) {
+      return { sku: e.sku, campo: e.campo, conferencia_nfe: true };
+    }
+  }
   if (id !== "conecta.midia.anexar_produto" && id !== "conecta.banner.anexar") return entrada;
   const e = entrada && typeof entrada === "object" && !Array.isArray(entrada) ? entrada as Record<string, unknown> : {};
   return {

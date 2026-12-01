@@ -8,6 +8,7 @@ import { BASES, REGIMES, TIPOS_ANO, TIPOS_FONTE } from "../ia/escrita.ts";
 const obj = (properties: Record<string, JsonSchema>, required: string[] = []): JsonSchema => ({ type: "object", properties, required, additionalProperties: false });
 const txt = (descricao?: string, maxLength = 200): JsonSchema => ({ type: "string", maxLength, description: descricao });
 const uuid: JsonSchema = { type: "string", pattern: "^[0-9a-fA-F-]{36}$" };
+const idTarefa: JsonSchema = { type: "string", pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" };
 const sku: JsonSchema = { type: "string", minLength: 1, maxLength: 80, description: "SKU/código do produto no Bling" };
 const livre: JsonSchema = { type: "object" };
 const lista = (items: JsonSchema, maxItems = 50): JsonSchema => ({ type: "array", items, maxItems });
@@ -35,6 +36,13 @@ const execucao = (id: string, descricao: string, entrada: JsonSchema, risco: Ris
   def({ id, grupo: "bling", descricao, entrada, saida: livre, permissao: "executar", risco, simulacao: true, exigeAprovacao: true, idempotencia: "chave",
     verificacao, recuperacao, estado, escreveExterno: true });
 
+const referenciaNfe = obj({
+  nota_id: { type: "string", pattern: "^[1-9][0-9]{0,19}$", description: "ID interno da NF-e de entrada no Bling" },
+  codigo_item: { type: "string", minLength: 1, maxLength: 120, description: "Código exato do item na nota" },
+}, ["nota_id", "codigo_item"]);
+const reservaComNfe = obj({
+  tarefa_id: uuid, tentativa: { type: "integer", minimum: 1, maximum: 3 }, nfe: referenciaNfe,
+}, ["tarefa_id", "tentativa", "nfe"]);
 const PRODUTO_ALVO = obj({ sku, produto_id: uuid });
 const itemProposta = obj({
   produto_id: uuid, sku, operacao: txt("id da ferramenta que será executada após aprovação", 80), alvo: txt("identificador no ERP/site", 100),
@@ -53,8 +61,8 @@ export const FERRAMENTAS_CONECTOR: readonly DefinicaoFerramenta[] = [
   leitura("engenharia.oem.buscar", "engenharia", "Busca direta por código OEM: DNA da peça (classe, fabricante, fonte), aplicações por VERSÃO do veículo, modelo do motor, referências cruzadas diretas e SKUs da loja. Só dado aprovado, salvo pedido.",
     obj({ codigo: txt("código OEM como aparece (hífen, espaço e caixa são ignorados)", 40), incluir_a_confirmar: { type: "boolean" } }, ["codigo"]), livre,
     "Leitura do catálogo técnico global; nada é deduzido quando não há registro.", { estado: "ativa" }),
-  leitura("conecta.enriquecimento.pendentes", "conecta", "Consulta da fila: modo campos retorna propostas pendentes com SKU e ID; modo pesquisa retorna até 50 produtos com tarefas persistentes na fila, identidade e elegibilidade preliminar. Não executa nem reivindica tarefas.", obj({ limite: { type: "integer", minimum: 1, maximum: 50 }, modo: { type: "string", enum: ["campos", "pesquisa"] } }), lista(livre, 50), "Leitura da fila por loja, sem execução.", { estado: "ativa" }),
-  proposta("conecta.enriquecimento.reivindicar", "conecta", "Consome uma solicitação de enriquecimento criada pelo clique do lojista. Chame ao iniciar trabalho pela fila MCP. Retorna ID da tarefa, tentativa, prazo e identidade do produto. Pesquise e proponha com ferramentas existentes; nunca aprove ou publique.", obj({}), livre, "LOW", { estado:"ativa", exposicao:{chat:false,mcp:true}, verificacao:"Reserva persistente por credencial autenticada; não altera ERP.", recuperacao:"Repetir consulta da reserva vigente; prazo vencido permite nova tentativa." }),
+  leitura("conecta.enriquecimento.pendentes", "conecta", "Consulta da fila: modo campos retorna propostas pendentes com SKU e ID; modo pesquisa retorna até 50 produtos com tarefas persistentes na fila, identidade e elegibilidade preliminar. Em pesquisa, informe tarefa_id para consultar apenas esse ID, a autorização MCP, pausa e trava. Consulta sem reserva.", obj({ limite: { type: "integer", minimum: 1, maximum: 50 }, modo: { type: "string", enum: ["campos", "pesquisa"] }, tarefa_id: idTarefa }), lista(livre, 50), "Leitura da fila por loja, sem execução.", { estado: "ativa" }),
+  proposta("conecta.enriquecimento.reivindicar", "conecta", "Reserva a solicitação de enriquecimento criada pelo clique do lojista. Envie o tarefa_id do evento ou da tarefa escolhida na fila. Retorna apenas a reserva daquele ID e a identidade do produto no espelho.", obj({ tarefa_id: idTarefa }, ["tarefa_id"]), livre, "LOW", { estado:"ativa", exposicao:{chat:false,mcp:true}, verificacao:"Reserva persistente por credencial autenticada; não altera ERP.", recuperacao:"Repetir consulta da reserva vigente; prazo vencido permite nova tentativa." }),
   proposta("conecta.enriquecimento.concluir", "conecta", "Encerra a reserva de pesquisa do próprio plugin. Resultado propostas exige propostas novas com fonte persistidas; bloqueado encerra sem declarar enriquecimento. Não significa cadastro homologado.", obj({ tarefa_id:uuid,tentativa:{type:"integer",minimum:1,maximum:3},resultado:{type:"string",enum:["propostas","bloqueado"]} },["tarefa_id","tentativa","resultado"]), livre,"LOW",{estado:"ativa",exposicao:{chat:false,mcp:true},verificacao:"Confirma reserva e propostas persistidas no produto; nada aprovado.",recuperacao:"Consultar estado da fila antes de repetir."}),
   leitura("conecta.travas.consultar", "conecta", "Estado operacional (trava) de produtos: bloqueado, liberado, pendente, em execução, sincronizado, divergente.", obj({ produto_id: uuid, sku }), livre,
     "Leitura de produto_travas.", { estado: "ativa" }),
@@ -64,8 +72,8 @@ export const FERRAMENTAS_CONECTOR: readonly DefinicaoFerramenta[] = [
   proposta("conecta.proposta.criar", "conecta", "Cria uma PROPOSTA versionada (antes/depois, fontes, validações) para o lojista aprovar. Não altera nada: só a aprovação humana libera execução.",
     obj({ titulo: txt("título curto", 160), resumo: txt(undefined, 1000), lote: { type: "boolean" }, itens: { ...lista(itemProposta, 200), minItems: 1 } }, ["titulo", "itens"]),
     obj({ proposta_id: uuid, versao: { type: "integer" }, hash: txt(), risco: txt() }), "MEDIUM", { estado: "ativa", simulacao: true }),
-  proposta("conecta.enriquecimento.propor", "conecta", "Propõe um valor de enriquecimento para um campo do produto (entra como a_confirmar, com fonte).",
-    obj({ sku, campo: txt(undefined, 40), valor: txt(undefined, 4000), fonte: txt("URL ou documento", 500), confianca: { type: "number", minimum: 0, maximum: 1 } }, ["sku", "campo", "valor", "fonte"]), livre, "LOW", { estado: "ativa" }),
+  proposta("conecta.enriquecimento.propor", "conecta", "Propõe um campo com fonte para revisão. Para um SKU conciliado por NF-e, informe a reserva e a mesma referência fiscal em reserva_nfe.",
+    obj({ sku, campo: txt(undefined, 40), valor: txt(undefined, 4000), fonte: txt("URL ou documento", 500), confianca: { type: "number", minimum: 0, maximum: 1 }, reserva_nfe: reservaComNfe }, ["sku", "campo", "valor", "fonte"]), livre, "LOW", { estado: "ativa" }),
   proposta("conecta.codigo.propor", "engenharia", "Propõe um código de referência (OEM/fabricante/cruzado) com fonte.",
     obj({ sku, tipo: txt(undefined, 30), valor: txt(undefined, 80), fonte: txt(undefined, 500), confianca: { type: "number", minimum: 0, maximum: 1 } }, ["sku", "tipo", "valor", "fonte"]), livre, "LOW", { estado: "ativa" }),
   proposta("conecta.aplicacao.propor", "engenharia", "Propõe a aplicação de UMA versão de veículo (marca, modelo, motor, anos com tipo_ano) com base e fonte (tipo, URL ou documento, data). Só o motor ou só o modelo é recusado; só uma pessoa aprova.",
@@ -105,7 +113,7 @@ export const FERRAMENTAS_CONECTOR: readonly DefinicaoFerramenta[] = [
 
   // ------------------------------------------------------------------ Bling (leitura pelo backend com o token da loja; nunca o MCP cru)
   leitura("bling.status.consultar", "bling", "Situação da conexão com o Bling e da última sincronização.", obj({}), livre, "Leitura de bling_conexoes.", { estado: "ativa" }),
-  leitura("bling.produtos.consultar", "bling", "Consulta um produto no Bling pelo SKU exato, incluindo excluídos e inativos. Com auditar_identidade=true, lista candidatos por ID e conflitos ativos por GTIN, sem decidir mestre nem autorizar escrita (sem custo nem fornecedor).", obj({ sku, auditar_identidade: { type: "boolean", description: "Auditar duplicidades e divergência do espelho; somente leitura" } }, ["sku"]), livre,
+  leitura("bling.produtos.consultar", "bling", "Consulta um produto no Bling pelo SKU exato, incluindo excluídos e inativos. Com auditar_identidade=true, lista candidatos por ID e conflitos ativos por GTIN, sem decidir mestre nem autorizar escrita. Com nfe, verifica o vínculo fiscal do SKU ativo para proposta pendente, preservando o histórico.", obj({ sku, auditar_identidade: { type: "boolean", description: "Auditar duplicidades e divergência do espelho; somente leitura" }, nfe: referenciaNfe }, ["sku"]), livre,
     "Resposta do Bling filtrada por lista de campos permitidos.", { estado: "ativa" }),
   leitura("bling.categorias.consultar", "bling", "Lista as categorias de produto do Bling.", obj({ busca: txt(undefined, 80) }), lista(livre, 100), "Resposta do Bling.", { estado: "ativa" }),
   leitura("bling.estoque.consultar", "bling", "Saldo de estoque de um produto no Bling.", obj({ sku }, ["sku"]), livre, "Resposta do Bling.", { estado: "planejada" }),

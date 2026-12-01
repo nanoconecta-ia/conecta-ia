@@ -2,7 +2,7 @@
   "versao": 1,
   "entrada": "supabase/functions/assistente/index.ts",
   "externo": "npm:@supabase/supabase-js@2.117.3",
-  "artefato_sha256": "01eec8f46d2eb1a9c0cdf01a04790ed580a20aa377c2a752a969d6f0c63679a7",
+  "artefato_sha256": "c152f2671c578f50f22f75394ff72aec9da8971a92e2ce07e00fbe8cfde5ab3d",
   "fontes": [
     {
       "path": "supabase/functions/_shared/intencoes.ts",
@@ -66,7 +66,7 @@
     },
     {
       "path": "supabase/functions/_shared/ia/escrita.ts",
-      "sha256": "3e00edd2787c86b748c02d70c928040b70cca8085b5e31724f42b469c26bc595"
+      "sha256": "7cd99b6a27e5ec099db9c6c0cce324c7248b2dc3c0c3a8118383c5d7f0a5e450"
     },
     {
       "path": "supabase/functions/_shared/ia/google.ts",
@@ -78,11 +78,11 @@
     },
     {
       "path": "supabase/functions/_shared/conector/identidade_bling.ts",
-      "sha256": "f24c7a19854a3bf809de84e96aaa66d2294de46cbc46fe2cda588c6dbfc4c40c"
+      "sha256": "6b12e74a728316808c563607ff7b63ade1a89fdf7bace708698e95d4c7445fba"
     },
     {
       "path": "supabase/functions/_shared/agente/fila_plugin_mcp.ts",
-      "sha256": "c8f08799768f312a7dc18d0e03aaad354dc5d5a69b4d476a04fc3aaee179f7ac"
+      "sha256": "8db2a7cbb7ef5e8db390df9dc616cd76f256f2f6f8562c760b656f251ee4dc8c"
     },
     {
       "path": "supabase/functions/_shared/conector/atividade.ts",
@@ -114,7 +114,7 @@
     },
     {
       "path": "supabase/functions/_shared/conector/registro.ts",
-      "sha256": "51ea8323399ec6ed06795b3c9be5d5b3ce396b5e4e5bc41ddd43d81160bac07d"
+      "sha256": "f4cf76ba9ff56a088a33282cea3e93a7f9f94b86cea6d99e8addfdfbd563b3d6"
     },
     {
       "path": "supabase/functions/_shared/conector/bling_campos.ts",
@@ -174,7 +174,7 @@
     },
     {
       "path": "supabase/functions/_shared/conector/handlers.ts",
-      "sha256": "ef83095217e6b604ed66305e6659d01db4c3d609e0247a0a2a50ae7a4e7bca3e"
+      "sha256": "0a33c9ddae19ab0a014c2daa38f086868df0a6c3553adef201040e696096ff54"
     },
     {
       "path": "supabase/functions/_shared/conector/tipos.ts",
@@ -190,7 +190,7 @@
     },
     {
       "path": "supabase/functions/_shared/conector/despacho.ts",
-      "sha256": "0e61186c7b047d20e86cc7cdeb5bc50b224879d648a6a09a0b1824f901bbaa79"
+      "sha256": "0c7c941c053c258eea8938a42432e37002fb24d1d3f12ae323dd11961c8a7a8b"
     },
     {
       "path": "supabase/functions/_shared/conector/aliases.ts",
@@ -210,7 +210,7 @@
     },
     {
       "path": "supabase/functions/_shared/conector/dados.ts",
-      "sha256": "a65d660ebf572f5ad00930a6c6ee47f3174e9b32ba225d66530b051231bdc23c"
+      "sha256": "6772a3264d4c825d822b65c8d0956a3fc78008cc721193134913057442e64c01"
     },
     {
       "path": "supabase/functions/_shared/bling_token.ts",
@@ -226,7 +226,7 @@
     },
     {
       "path": "supabase/functions/_shared/conector/porta_bling.ts",
-      "sha256": "efc0acdec0ea1431f7da4deda2000444d99b30ca08f00ff7b94a43b93ef08449"
+      "sha256": "7231d729927e16b04be985f888e48f278bc510c4bbf778fe5bf7c25e0c403456"
     },
     {
       "path": "supabase/functions/_shared/bling_armazem.ts",

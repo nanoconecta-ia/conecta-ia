@@ -8,13 +8,16 @@ import type { Armazem, Config } from "../bling_token.ts";
 export interface RespostaBling { status: number; corpo?: unknown }
 export class TimeoutBling extends Error { constructor(m = "timeout") { super(m); } }
 
+type FerramentaLeitura = "bling.produtos.confirmar" | "bling.categorias.consultar" | "bling.produtos.consultar" | "bling.produtos.consultar_ativos" | "bling.nfe.conferir" | "bling.produtos.fornecedores.conferir";
+type EntradaLeitura = { id?: string; sku?: string; gtin?: string; busca?: string; criterio?: 2 | 3 | 4; pagina?: number };
+
 export interface PortaBling {
   /** true = mock; o executor de ENSAIO só aceita portas simuladas. */
   readonly simulado: boolean;
   /** false = esta porta NÃO escreve (leitura só, ou escrita real desligada). undefined = mock. O executor recusa ANTES de marcar "enviada". */
   readonly escritaLigada?: boolean;
   chamar(ferramenta: string, args: { id?: string; corpo: unknown }, idempotencyKey: string): Promise<RespostaBling>;
-  ler(ferramenta: "bling.produtos.confirmar" | "bling.categorias.consultar" | "bling.produtos.consultar" | "bling.produtos.consultar_ativos", args: { id?: string; sku?: string; gtin?: string; busca?: string; criterio?: 2 | 3 | 4 }): Promise<RespostaBling>;
+  ler(ferramenta: FerramentaLeitura, args: EntradaLeitura): Promise<RespostaBling>;
 }
 
 /** Leitura real (GET) com o token da loja, pelo cliente único `blingFetch`. Qualquer escrita é recusada. */
@@ -24,9 +27,13 @@ export class BlingLeituraReal implements PortaBling {
   private arm: Armazem; private lojaId: string; private cfg: Config;
   constructor(arm: Armazem, lojaId: string, cfg: Config) { this.arm = arm; this.lojaId = lojaId; this.cfg = cfg; }
   chamar(): Promise<RespostaBling> { throw new Error("escrita_real_desligada: esta porta só lê"); }
-  async ler(ferramenta: string, args: { id?: string; sku?: string; gtin?: string; busca?: string; criterio?: 2 | 3 | 4 }): Promise<RespostaBling> {
+  async ler(ferramenta: FerramentaLeitura, args: EntradaLeitura): Promise<RespostaBling> {
     let caminho: string;
     if (ferramenta === "bling.produtos.confirmar" && args.id && /^\d+$/.test(args.id)) caminho = `/produtos/${args.id}`;
+    else if (ferramenta === "bling.nfe.conferir" && args.id && /^[1-9][0-9]{0,19}$/.test(args.id)) caminho = `/nfe/${args.id}`;
+    else if (ferramenta === "bling.produtos.fornecedores.conferir" && args.id && /^[1-9][0-9]{0,19}$/.test(args.id) && Number.isInteger(args.pagina) && args.pagina! >= 1 && args.pagina! <= 5) {
+      caminho = `/produtos/fornecedores?idFornecedor=${args.id}&limite=100&pagina=${args.pagina}`;
+    }
     // Incluir ativos, inativos e excluídos: a busca administrativa NÃO pode confundir um excluído com produto inexistente.
     else if (ferramenta === "bling.produtos.consultar" && args.sku && (args.criterio === undefined || [2,3,4].includes(args.criterio))) caminho = `/produtos?codigos[]=${encodeURIComponent(args.sku)}&criterio=${args.criterio ?? 5}&limite=100&pagina=1`;
     else if (ferramenta === "bling.categorias.consultar") caminho = `/categorias/produtos?pagina=1&limite=100`;
@@ -62,7 +69,7 @@ export class BlingEscritaReal implements PortaBling {
     this.arm = arm; this.lojaId = lojaId; this.cfg = cfg; this.escritaLigada = ligada;
     this.leitor = new BlingLeituraReal(arm, lojaId, cfg);
   }
-  ler(ferramenta: "bling.produtos.confirmar" | "bling.categorias.consultar" | "bling.produtos.consultar" | "bling.produtos.consultar_ativos", args: { id?: string; sku?: string; gtin?: string; busca?: string; criterio?: 2 | 3 | 4 }): Promise<RespostaBling> {
+  ler(ferramenta: FerramentaLeitura, args: EntradaLeitura): Promise<RespostaBling> {
     return this.leitor.ler(ferramenta, args);
   }
   async chamar(ferramenta: string, args: { id?: string; corpo: unknown }, _idempotencyKey: string): Promise<RespostaBling> {

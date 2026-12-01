@@ -1,6 +1,7 @@
 // Porta de leitura do Nano.ia sobre o banco. TODA consulta é escopada pela loja AQUI (não depende do chamador lembrar).
 // Implementação com cliente estilo supabase-js (service_role no servidor). Os testes rodam esta mesma implementação sobre
 // um cliente que fala SQL com um Postgres local, para provar nomes de colunas e filtros contra o esquema real.
+import { ehTipoMcp } from "../agente/fila_plugin_mcp.ts";
 import type { Entrada, Ponte } from "./categoria_bling.ts";
 import { montarDiagnostico, type LinhaProvedor, type LinhaTurno } from "../diagnostico/estado.ts";
 export interface ClienteDados { from(tabela: string): any }
@@ -18,8 +19,8 @@ export interface PortaDados {
   resumo(): Promise<{ produtos: number; publicados: number; aguardando_aprovacao: number; ativos: number; inativos: number; excluidos: number; ausentes: number; ultima_sincronizacao: string | null }>;
   listarProdutos(o: { apenasNaoPublicados?: boolean; busca?: string; limite?: number }): Promise<unknown[]>;
   verProduto(sku: string): Promise<Record<string, unknown> | { erro: string }>;
-  produtoPorSku(sku: string): Promise<{ id: string; bling_id: string; sku: string; nome: string | null; publicado: boolean } | null>;
-  itensPendentes(limite?: number, modo?: "campos" | "pesquisa"): Promise<unknown[]>;
+  produtoPorSku(sku: string, somenteAtivo?: boolean): Promise<{ id: string; bling_id: string; sku: string; nome: string | null; publicado: boolean } | null>;
+  itensPendentes(limite?: number, modo?: "campos" | "pesquisa", tarefaId?: string): Promise<unknown[]>;
   buscarTaxonomia(texto: string): Promise<unknown[]>;
   statusBling(): Promise<unknown>;
   travas(o: { produtoId?: string; sku?: string }): Promise<unknown>;
@@ -67,41 +68,57 @@ export function dadosSupabase(c: ClienteDados, lojaId: string): PortaDados {
       const aprovados = (await c.from("produto_enriquecimento").select("id", { count: "exact", head: true }).eq("produto_id", id).eq("status", "aprovado")).count ?? 0;
       return { ...resto, itens_aprovados: aprovados, faltando_para_publicar: falta };
     },
-    async produtoPorSku(sku) {
-      const { data } = await c.from("produtos").select("id, bling_id, sku, nome, publicado").eq("loja_id", lojaId).eq("sku", sku).maybeSingle();
-      return data ?? null;
+    async produtoPorSku(sku, somenteAtivo = false) {
+      let consulta = c.from("produtos").select("id, bling_id, sku, nome, publicado").eq("loja_id", lojaId).eq("sku", sku);
+      if (somenteAtivo) consulta = consulta.eq("situacao", "A");
+      const { data, error } = await consulta.maybeSingle();
+      return error ? null : data ?? null;
     },
-    async itensPendentes(limite, modo = "campos") {
+    async itensPendentes(limite, modo = "campos", tarefaId) {
       if (modo === "pesquisa") {
-        // Leitura da fila persistente já existente, não cria nem reivindica tarefas.
-        // A paginação é limitada e falha explicitamente; nunca transforma falha em fila vazia.
+        // A leitura por ID é isolada por loja e não depende da posição da tarefa em uma página.
         type Tarefa = { id:string; produto_id:string; tipo:string; status:string; criado_em:string };
         const grupos = new Map<string,Tarefa[]>();
-        const max = lim(limite,10,50);
-        for (let offset=0; offset<10000 && grupos.size<max; offset+=200) {
-          const r=await c.from("enriquecimento_tarefas").select("id, produto_id, tipo, status, criado_em")
-            .eq("loja_id",lojaId).eq("status","na_fila").order("criado_em").order("id").range(offset,offset+199);
+        const tarefas = () => c.from("enriquecimento_tarefas").select("id, produto_id, tipo, status, criado_em").eq("loja_id",lojaId);
+        if(tarefaId){
+          const r=await tarefas().eq("id",tarefaId).limit(1);
           if(r.error||!Array.isArray(r.data))throw new Error("Fila de pesquisa indisponível.");
-          for(const t of r.data as Tarefa[]){
-            if(grupos.has(t.produto_id))grupos.get(t.produto_id)!.push(t);
-            else if(grupos.size<max)grupos.set(t.produto_id,[t]);
+          const t=r.data[0] as Tarefa|undefined;
+          if(t)grupos.set(t.produto_id,[t]);
+        }else{
+          const max = lim(limite,10,50);
+          for(let offset=0;offset<10000&&grupos.size<max;offset+=200){
+            const r=await tarefas().eq("status","na_fila").order("criado_em").order("id").range(offset,offset+199);
+            if(r.error||!Array.isArray(r.data))throw new Error("Fila de pesquisa indisponível.");
+            for(const t of r.data as Tarefa[]){
+              if(grupos.has(t.produto_id))grupos.get(t.produto_id)!.push(t);
+              else if(grupos.size<max)grupos.set(t.produto_id,[t]);
+            }
+            if(r.data.length<200)break;
+            if(offset===9800&&grupos.size<max)throw new Error("Cobertura da fila de pesquisa insuficiente.");
           }
-          if(r.data.length<200)break;
-          if(offset===9800&&grupos.size<max)throw new Error("Cobertura da fila de pesquisa insuficiente.");
         }
         if(!grupos.size)return [];
         const ids=[...grupos.keys()];
-        const [p,pausas]=await Promise.all([
+        const [p,pausas,travas]=await Promise.all([
           c.from("produtos").select("id, bling_id, sku, nome, situacao, taxonomia_no_id").eq("loja_id",lojaId).in("id",ids),
           c.from("produto_automacao").select("produto_id").eq("loja_id",lojaId).eq("pausado",true).in("produto_id",ids),
+          tarefaId?c.from("produto_travas").select("produto_id, estado").eq("loja_id",lojaId).in("produto_id",ids):{data:[],error:null},
         ]);
-        if(p.error||pausas.error||!Array.isArray(p.data)||!Array.isArray(pausas.data))throw new Error("Identidade ou pausas da fila indisponíveis.");
+        if(p.error||pausas.error||travas.error||!Array.isArray(p.data)||!Array.isArray(pausas.data)||!Array.isArray(travas.data))
+          throw new Error("Identidade, pausas ou travas da fila indisponíveis.");
         const porId=new Map<string,Record<string,unknown>>(p.data.map((v:{id:string})=>[v.id,v]));
         const bloqueados=new Set(pausas.data.map((v:{produto_id:string})=>v.produto_id));
         return ids.map(id=>{
           const produto=porId.get(id);
           if(!produto)throw new Error("Tarefa sem produto identificável nesta loja.");
-          return {produto, tarefas:grupos.get(id), elegivel:produto.situacao==="A"&&!!produto.sku&&!!produto.bling_id&&!bloqueados.has(id),
+          const [tarefa] = grupos.get(id)!;
+          const autorizada = ehTipoMcp(tarefa.tipo);
+          const travado = travas.data.some((v:{produto_id:string;estado:string})=>v.produto_id===id&&v.estado!=="liberado_propostas");
+          const elegivel = produto.situacao==="A"&&!!produto.sku&&!!produto.bling_id&&!bloqueados.has(id);
+          return {produto, tarefas:grupos.get(id),
+            elegivel:elegivel&&(!tarefaId||autorizada&&!travado&&tarefa.status==="na_fila"),
+            ...(tarefaId?{autorizada_mcp:autorizada,travado}:{}),
             pausado:bloqueados.has(id), aviso:"Consulta de tarefas; nenhuma reivindicação, aprovação ou execução realizada."};
         });
       }

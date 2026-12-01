@@ -36,7 +36,7 @@ async function idDoSku(admin: AdminRpc, lojaId: string, sku: string): Promise<st
   return data?.id ?? null;
 }
 
-export async function proporEnriquecimento(admin: AdminRpc, lojaId: string, e: Record<string, unknown>): Promise<unknown> {
+export async function proporEnriquecimento(admin: AdminRpc, lojaId: string, e: Record<string, unknown>, produtoVerificado?: string): Promise<unknown> {
   const sku = txt(e.sku, 80), campo = txt(e.campo, 40), fonte = txt(e.fonte, 400);
   if (!sku) return { erro: "Informe o SKU do produto." };
   if (!campoEnriquecimentoValido(campo)) return { erro: `Campo não reconhecido. Use um de: ${CAMPOS_ENRIQUECIMENTO.join(", ")} ou espec:<campo> para especificação técnica.` };
@@ -44,7 +44,7 @@ export async function proporEnriquecimento(admin: AdminRpc, lojaId: string, e: R
   if (e.valor == null || e.valor === "") return { erro: "Informe o valor proposto." };
   const problema = problemaNoValor(campo, e.valor);
   if (problema) return { erro: problema };
-  const produtoId = await idDoSku(admin, lojaId, sku);
+  const produtoId = produtoVerificado ?? await idDoSku(admin, lojaId, sku);
   if (!produtoId) return { erro: "Produto não encontrado nesta loja." };
   if (CAMPOS_TEXTO_SEO.has(campo)) {
     // Texto que vai ao site só pode citar aplicações e códigos já APROVADOS deste produto; "original/genuína/homologada" nunca, sem prova.

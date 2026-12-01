@@ -1,5 +1,5 @@
 import { auditarIdentidadeBling } from "./identidade_bling.ts";
-import { donoMcp, reivindicarPluginMcp, concluirPluginMcp } from "../agente/fila_plugin_mcp.ts";
+import { donoMcp, reivindicarPluginMcp, concluirPluginMcp, conferirAlvoDaReservaMcp } from "../agente/fila_plugin_mcp.ts";
 // Handlers das ferramentas ATIVAS do registro. Cada um recebe a entrada já validada pelo esquema e o contexto da loja.
 // Nenhum handler escreve no Bling: as ferramentas "preparar_*" só montam PROPOSTA; quem escreve é o executor, depois da aprovação.
 import { registrarResumo } from "./atividade.ts";
@@ -206,11 +206,14 @@ export const HANDLERS: Record<string, Handler> = {
     return { ...r.interpretacao, perguntas: r.perguntas, avisos: [...r.avisos, ...(glossarioIndisponivel ? ["Glossário de motores indisponível: nenhum motor é presumido."] : [])], motor: r.motor, ano_e_motor: false };
   },
   "engenharia.loja.condicoes": (e, c) => rpc(c, "condicoes_comerciais", { p_loja: c.lojaId, p_cep: e.cep ?? null }),
-  "conecta.enriquecimento.pendentes": (e, c) => c.dados.itensPendentes(e.limite, e.modo),
-  "conecta.enriquecimento.reivindicar": async (_e, c) => {
+  "conecta.enriquecimento.pendentes": async (e, c) => {
+    if (e.tarefa_id && e.modo === "campos") return { erro: "Use modo pesquisa para consultar uma tarefa pelo ID." };
+    return c.dados.itensPendentes(e.limite, e.modo ?? (e.tarefa_id ? "pesquisa" : undefined), e.tarefa_id);
+  },
+  "conecta.enriquecimento.reivindicar": async (e, c) => {
     const dono = donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null});
     if(!dono)return {erro:"Reserva exige credencial de plugin MCP autenticada."};
-    return reivindicarPluginMcp(c.admin,c.lojaId,dono);
+    return reivindicarPluginMcp(c.admin,c.lojaId,dono,e.tarefa_id);
   },
   "conecta.enriquecimento.concluir": async (e, c) => {
     const dono = donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null});
@@ -224,7 +227,21 @@ export const HANDLERS: Record<string, Handler> = {
     return c.dados.prontoPublicacao({ sku: e.sku });
   },
   "conecta.proposta.criar": (e, c) => criarPropostaVersionada(c, e),
-  "conecta.enriquecimento.propor": (e, c) => proporEnriquecimento(c.admin, c.lojaId, e),
+  "conecta.enriquecimento.propor": async (e, c) => {
+    const reserva = e.reserva_nfe;
+    if (!reserva) return proporEnriquecimento(c.admin, c.lojaId, e);
+    const dono = donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null});
+    if (!dono) return { erro: "A conferência fiscal exige uma reserva do plugin MCP." };
+    const prova = await auditarIdentidadeBling(c.bling, c.dados, e.sku, reserva.nfe);
+    if (!("enriquecimento_pendente_liberado" in prova) || !prova.enriquecimento_pendente_liberado) {
+      return { erro: "Identidade fiscal do SKU não confirmada.", motivo: "motivo" in prova ? prova.motivo : "leitura_inconclusiva" };
+    }
+    const alvo = { id: prova.produto_id, bling_id: prova.bling_id, sku: prova.sku };
+    if (!(await conferirAlvoDaReservaMcp(c.admin, c.lojaId, dono, reserva.tarefa_id, reserva.tentativa, alvo))) {
+      return { erro: "Reserva inválida, divergente ou bloqueada para o SKU comprovado." };
+    }
+    return proporEnriquecimento(c.admin, c.lojaId, e, alvo.id);
+  },
   "conecta.codigo.propor": (e, c) => proporCodigo(c.admin, c.lojaId, e),
   "conecta.aplicacao.propor": (e, c) => proporAplicacao(c.admin, c.lojaId, e),
   "conecta.imagem.propor": (e, c) => proporImagem(c.admin, c.lojaId, e, (u) => baixarImagemOriginal(u, { resolver: resolverDns })),
@@ -286,7 +303,7 @@ export const HANDLERS: Record<string, Handler> = {
   "engenharia.taxonomia.buscar": (e, c) => c.dados.buscarTaxonomia(e.texto),
   "bling.status.consultar": (_e, c) => c.dados.statusBling(),
   "bling.produtos.consultar": async (e, c) => {
-    if (e.auditar_identidade === true) return auditarIdentidadeBling(c.bling, c.dados, e.sku);
+    if (e.nfe || e.auditar_identidade === true) return auditarIdentidadeBling(c.bling, c.dados, e.sku, e.nfe);
     const r = await produtoNoBling(c, e.sku);
     return "erro" in r ? r : { fonte: "Bling (leitura em tempo real)", lido_em: new Date().toISOString(), produto: filtrarProdutoBling(r.produto) };
   },
