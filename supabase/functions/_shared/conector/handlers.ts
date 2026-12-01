@@ -1,4 +1,5 @@
 import { auditarIdentidadeBling } from "./identidade_bling.ts";
+import { donoMcp, reivindicarPluginMcp, concluirPluginMcp } from "../agente/fila_plugin_mcp.ts";
 // Handlers das ferramentas ATIVAS do registro. Cada um recebe a entrada já validada pelo esquema e o contexto da loja.
 // Nenhum handler escreve no Bling: as ferramentas "preparar_*" só montam PROPOSTA; quem escreve é o executor, depois da aprovação.
 import { registrarResumo } from "./atividade.ts";
@@ -206,6 +207,16 @@ export const HANDLERS: Record<string, Handler> = {
   },
   "engenharia.loja.condicoes": (e, c) => rpc(c, "condicoes_comerciais", { p_loja: c.lojaId, p_cep: e.cep ?? null }),
   "conecta.enriquecimento.pendentes": (e, c) => c.dados.itensPendentes(e.limite, e.modo),
+  "conecta.enriquecimento.reivindicar": async (_e, c) => {
+    const dono = donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null});
+    if(!dono)return {erro:"Reserva exige credencial de plugin MCP autenticada."};
+    return reivindicarPluginMcp(c.admin,c.lojaId,dono);
+  },
+  "conecta.enriquecimento.concluir": async (e, c) => {
+    const dono = donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null});
+    if(!dono)return {erro:"Conclusão exige credencial de plugin MCP autenticada."};
+    return concluirPluginMcp(c.admin,c.lojaId,dono,e);
+  },
   "conecta.travas.consultar": (e, c) => c.dados.travas({ produtoId: e.produto_id, sku: e.sku }),
   "conecta.proposta.estado": (e, c) => c.dados.propostaEstado(e.proposta_id),
   "conecta.publicacao.preparar": async (e, c) => {
