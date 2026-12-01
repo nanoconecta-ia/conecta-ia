@@ -2,6 +2,7 @@
 // (hash sha256 no banco, escopos, expiração, revogação). O cliente externo nunca recebe service_role nem token do Bling.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { type PortasGateway } from "../_shared/conector/gateway.ts";
+import { portaEventosRuntime } from "../_shared/conector/mcp_events_runtime.ts";
 import { tratarMcpComLocal, type PortasLocais } from "../_shared/exec_local/gateway_local.ts";
 import { executar } from "../_shared/exec_local/executor.ts";
 import { criarRunnerDb } from "../_shared/exec_local/runner_db.ts";
@@ -36,6 +37,7 @@ Deno.serve(async (req) => {
       return { chave_id: s.sessao_id, loja_id: s.loja_id, escopos, criada_por: s.usuario_id, nome: s.nome, via: "oauth" as const };
     },
     urlRecurso,
+    eventos: await portaEventosRuntime(admin, (n) => Deno.env.get(n)),
     registrar: (linha) => console.log(linha),
     async limite(chaveId) {
       const { data } = await admin.rpc("limite_chamada", { p_chave: `mcp:${chaveId}`, p_max: 120, p_janela_s: 60 });
