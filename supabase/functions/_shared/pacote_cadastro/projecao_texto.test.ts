@@ -52,3 +52,17 @@ test("intercâmbio direto mantém a marca física e separa busca técnica de SEO
   assert.equal(r.escrita_liberada,false);
   assert.throws(()=>projetarTextoCadastro("123",fatos,[{marca:"A",codigo:"X",relacao:"equivalencia_validada",evidencia_ids:["a","a"]}]));
 });
+
+test("aplicações com período fechado entram nas duas descrições; texto principal sem HTML", () => {
+  const app = {montadora:"Kia",modelo:"Sorento",versao:"Versão teste",motor:"D4CB",mercado:"BR",ano_inicial:2002,ano_final:2010,evidencia_ids:["a","b"]};
+  const r=projetarTextoCadastro("123",fatos,[],[app]);
+  assert.match(r.campos_bling.descricao_curta,/Kia Sorento.*2002 a 2010/);
+  assert.match(r.campos_bling.descricao_complementar,/Kia Sorento.*2002 a 2010/);
+  assert.match(r.texto_canal_sem_html,/Kia Sorento.*2002 a 2010/);
+  assert.ok(!r.campos_bling.descricao_curta.includes("<p>"));
+  assert.ok(!r.pendencias.includes("aplicacao"));
+  assert.throws(()=>projetarTextoCadastro("123",fatos,[],[{...app,ano_final:null} as any]));
+  assert.throws(()=>projetarTextoCadastro("123",fatos,[],[{...app,ano_final:2000}]));
+  assert.throws(()=>projetarTextoCadastro("123",fatos,[],[{...app,evidencia_ids:["a","a"]}]));
+  assert.throws(()=>projetarTextoCadastro("123",[...fatos,{tipo:"aplicacao",texto:"Sorento 2002 em diante",evidencia_id:"ev"}]));
+});
