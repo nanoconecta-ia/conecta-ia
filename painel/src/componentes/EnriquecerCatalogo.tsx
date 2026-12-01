@@ -19,7 +19,7 @@ export function EnriquecerCatalogo({
 }: { loja: Loja; idsSelecionados: readonly string[] }) {
   const [aberto, setAberto] = useState(false);
   const [escopo, setEscopo] = useState<EscopoCatalogo>("selecionados");
-  const [limite, setLimite] = useState(25);
+  const [limite, setLimite] = useState(10);
   const [previa, setPrevia] = useState<Relatorio | null>(null);
   const [mensagem, setMensagem] = useState("");
   const [erro, setErro] = useState("");
@@ -76,9 +76,10 @@ export function EnriquecerCatalogo({
           Todos os ativos da loja (não só os 100 carregados)</label>
         <label>Máximo por confirmação
           <select value={limite} onChange={e=>setLimite(Number(e.target.value))}>
-            <option value={10}>10 tarefas</option>
-            <option value={25}>25 tarefas</option>
-            <option value={50}>50 tarefas</option>
+            <option value={1}>1 produto</option>
+            <option value={10}>10 produtos</option>
+            <option value={25}>25 produtos</option>
+            <option value={50}>50 produtos</option>
           </select>
         </label>
       </div>
