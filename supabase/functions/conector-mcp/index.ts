@@ -2,7 +2,7 @@
 // (hash sha256 no banco, escopos, expiração, revogação). O cliente externo nunca recebe service_role nem token do Bling.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { type PortasGateway } from "../_shared/conector/gateway.ts";
-import { portaEventosRuntime } from "../_shared/conector/mcp_events_runtime.ts";
+import { portaEventosRuntime, despachoEventosRuntime } from "../_shared/conector/mcp_events_runtime.ts";
 import { tratarMcpComLocal, type PortasLocais } from "../_shared/exec_local/gateway_local.ts";
 import { executar } from "../_shared/exec_local/executor.ts";
 import { criarRunnerDb } from "../_shared/exec_local/runner_db.ts";
@@ -23,6 +23,9 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify(metadataRecursoMcp(urlRecurso, urlBase + "/conecta-gateway")), { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=300", "access-control-allow-origin": "*" } });
   }
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  if (new URL(req.url).pathname.endsWith("/conector-mcp/internal/events/dispatch")) {
+    return despachoEventosRuntime(req, admin, n=>Deno.env.get(n));
+  }
   const portas: PortasGateway = {
     async validarChave(hash) {
       const { data } = await admin.rpc("mcp_chave_validar", { p_hash: hash });
