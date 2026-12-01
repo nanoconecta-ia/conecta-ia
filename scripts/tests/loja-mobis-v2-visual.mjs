@@ -369,7 +369,7 @@ try{
    if(url.hostname==="fotos-teste.invalid")return route.fulfill({status:200,contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==","base64")});
    if(url.hostname.endsWith("supabase.co")&&url.pathname.endsWith("/functions/v1/loja-publica")){
     const req=JSON.parse(route.request().postData()||"{}");
-    const body=req.aplicacao_slug?{...payload,pagina_aplicacao:{slug:req.aplicacao_slug,titulo:"Aplicação sintética",descricao:"Teste",modelo:"HR",status:"aprovado",indexavel:true,sku_pai:sku,fotos,preco:null,estoque:null,whatsapp:null}}:{...payload,produtos:[produto],ficha:{veiculos:[],fotos:[...fotos,fotos[0]]}};
+    const body=req.aplicacao_slug?{...payload,pagina_aplicacao:{slug:req.aplicacao_slug,titulo:"Consulta de peça · HR",descricao:"Consulta técnica sintética",modelo:"HR",status:"aprovado",consultavel:true,indexavel:false,codigo_oem:"OEM-NAO-INDEXAVEL",sku_pai:sku,fotos,preco:null,estoque:null,whatsapp:null}}:{...payload,produtos:[produto],ficha:{veiculos:[],fotos:[...fotos,fotos[0]]}};
     return route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify(body)});
    }
    return route.abort();
@@ -377,6 +377,10 @@ try{
   for(const hash of ["#/p/mobis/"+sku,"#/a/teste-galeria"]){
    await page.goto(base+"/"+hash);
    const galeria=page.locator(".ma-galeria");await galeria.waitFor();
+   if(hash.startsWith("#/a/")){
+    assert.equal(await page.locator('meta[name="robots"]').getAttribute("content"),"noindex,nofollow");
+    assert.equal(await page.getByText("OEM-NAO-INDEXAVEL",{exact:true}).count(),0,"consulta não confirma OEM sem prova estruturada");
+   }
    assert.equal(await galeria.locator(".ma-galeria-miniaturas button").count(),2,"sem duplicar fotografia principal");
    assert.equal(await galeria.locator(".ma-galeria-principal img").getAttribute("src"),fotos[0]);
    await galeria.getByRole("button",{name:"Selecionar foto 2",exact:true}).click();
