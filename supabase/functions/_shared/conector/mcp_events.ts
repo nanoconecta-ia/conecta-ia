@@ -30,7 +30,9 @@ export interface PortaEventos {
  agora():number;
 }
 export class ErroEventos extends Error {
- constructor(public codigo:number,public motivo:string){super("MCP Events: "+motivo);}
+ readonly codigo:number;
+ readonly motivo:string;
+ constructor(codigo:number,motivo:string){super("MCP Events: "+motivo);this.codigo=codigo;this.motivo=motivo;}
 }
 const recusar=(c:number,m:string):never=>{throw new ErroEventos(c,m);};
 export function principalEventos(chave:ChaveMcp):PrincipalEventos|null {
