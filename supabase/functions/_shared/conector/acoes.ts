@@ -1,3 +1,4 @@
+import { sincronizarEspelhoCadastro } from "./sync_cadastro_confirmado.ts";
 import { preflightCadastro } from "./preflight_cadastro.ts";
 // Ações HUMANAS do painel (aprovar, revisar, travar, simular, reconciliar, chaves MCP, conversas, anexos). Puras sobre `rpc`.
 // A Edge Function só autentica o usuário (JWT), confere que ele é membro da loja e chama estas funções com o userId VERIFICADO.
@@ -85,6 +86,15 @@ export async function acaoAprovacoes(c: Record<string, any>, h: Humano, d: DepsA
         }
         const rel = await simularProposta({ rpc: d.rpc, bling: mock, lojaId: h.lojaId, propostaId: c.proposta_id, userId: h.userId });
         return ok({ relatorio: rel, semeado_de: semeadoDe, aviso: "Ensaio: nada foi enviado ao Bling e nenhum estado mudou." });
+      }
+      case "sincronizar_espelho_cadastro": {
+        // Sessão humana autenticada, operação efetivamente confirmada no banco e GET real do ERP.
+        // Não aceita campos nem ID de produto enviados pelo cliente.
+        if (!uuid(c.operacao_id)) return erro(400, "Informe operacao_id.");
+        const alvo = await itemDaOperacao(d, h.lojaId, c.operacao_id);
+        if (!alvo) return erro(404, "Operação não encontrada nesta loja.");
+        const relatorio = await sincronizarEspelhoCadastro(d.blingLeitura, d.dados, h.lojaId, alvo.item, alvo.operacao);
+        return relatorio.sincronizado ? ok({ relatorio }) : { status: 409, corpo: { ok: false, relatorio } };
       }
       case "preflight_cadastro": {
         // Somente sessão humana autenticada. O RPC valida a aprovação vigente e retorna os itens reais.
