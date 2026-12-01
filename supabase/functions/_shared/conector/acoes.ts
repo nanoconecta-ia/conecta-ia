@@ -109,7 +109,9 @@ export async function acaoAprovacoes(c: Record<string, any>, h: Humano, d: DepsA
         // Rota explícita do grid/painel humano: sem alterar a rota genérica ou o MCP.
         if(h.lojaId.toLowerCase()!==MOBIS_LOJA_ID||d.cadastroMobisReal!==true)
           return erro(403, "Escrita cadastral controlada não habilitada para esta sessão.", "cadastro_real_desligado");
-        if(!uuid(c.proposta_id)) return erro(400,"Informe proposta_id.");
+        if(!uuid(c.proposta_id)||!Number.isInteger(c.versao)||!(/^[0-9a-f]{64}$/).test(String(c.hash))) return erro(400,"Informe proposta_id, versao e hash da revisão exibida.");
+        const {data:versao,error:erroVersao}=await d.dados.from("agente_propostas").select("versao,hash,estado").eq("loja_id",h.lojaId).eq("id",c.proposta_id).maybeSingle();
+        if(erroVersao||!versao||versao.versao!==c.versao||versao.hash!==c.hash||versao.estado!=="aprovada")return erro(409,"Proposta aprovada mudou; recarregue a versão.");
         if(!d.blingEscrita||d.blingEscrita.escritaLigada!==true||d.blingEscrita.simulado)
           return erro(409,"Porta de escrita real desligada; nada foi enviado.");
         const itens=await rpcOu(d,"agente_proposta_validar",{p_loja:h.lojaId,p_proposta:c.proposta_id}) as ItemExecucao[];
