@@ -10,6 +10,7 @@ import { cabecalhoIpConfigurado, guardarPublico, portaViaRpc, segredoDoLimite } 
 import { aplicacaoCombinaMobis, textoSimples, montarBanners, montarVitrine, normalizarHost, veiculosDaFicha, opcoesVeiculo, produtosDoTipo, produtosDoVeiculo, SLUG_RE, TIPOS_VEICULO, tiposDoVeiculo, type Aplicacao } from "../_shared/loja/publica.ts";
 
 import { montarCascata } from "../_shared/loja/cascata.ts";
+import { chaveMarcaPeca, marcasPecasDoCatalogo } from "../_shared/loja/marcasPecas.ts";
 import { idMontadoraValido, montadorasDoCatalogo, aplicacoesDaMontadora, type AplicacaoMontadora } from "../_shared/loja/montadoras.ts";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -115,7 +116,7 @@ Deno.serve(async (req) => {
   const ano = Number.isInteger(c?.ano) && c.ano >= 1950 && c.ano <= 2100 ? (c.ano as number) : undefined;
 
   // Publicados (id + categoria) e as aplicações APROVADAS deles: alimentam as opções de busca e os filtros.
-  const consultaPublicados = sb.from("produtos").select("id, sku, taxonomia_no_id")
+  const consultaPublicados = sb.from("produtos").select("id, sku, taxonomia_no_id, marca")
     .eq("loja_id", loja.id).eq("publicado", true).eq("situacao", "A");
   const { data: pub } = await consultaPublicados.limit(5000);
   const idsPublicados = (pub ?? []).map((p: { id: string }) => p.id);
@@ -134,7 +135,13 @@ Deno.serve(async (req) => {
   const idsMontadoras = loja.slug === "mobis" ? [...new Set(apls.map(a=>a.montadora_id).filter(idMontadoraValido))] : [];
   const {data: nomesMontadoras} = idsMontadoras.length ? await sb.from("montadoras").select("id,nome").in("id",idsMontadoras) : {data:[]};
   const montadoras_catalogo = montadorasDoCatalogo(apls, nomesMontadoras ?? []);
-  const aplsFiltradas = aplicacoesDaMontadora(apls, montadora, montadoras_catalogo);
+  const marcaPeca = loja.slug === "mobis" && c?.marca_peca != null ? c.marca_peca : "";
+  if(typeof marcaPeca!=="string"||marcaPeca.length>120||marcaPeca!==chaveMarcaPeca(marcaPeca))return json({erro:"Marca de peça inválida."},400);
+  const {data: marcasRegistradas} = loja.slug==="mobis" && idsPublicados.length ? await sb.from("marcas").select("id,nome,tipo,status").eq("loja_id",loja.id).eq("tipo","peca").eq("status","aprovado").limit(1000) : {data:[]};
+  const {data: midiasMarcas} = marcasRegistradas?.length ? await sb.from("marca_identidade_publica").select("marca_id,logo_png_url,logo_direitos,status").eq("loja_id",loja.id).eq("status","aprovado").limit(1000) : {data:[]};
+  const marcas_pecas_catalogo = loja.slug==="mobis" ? marcasPecasDoCatalogo(pub??[],marcasRegistradas??[],midiasMarcas??[]) : [];
+  const idsMarca = marcaPeca ? new Set((pub??[]).filter(p=>chaveMarcaPeca(p.marca)===marcaPeca).map(p=>p.id)) : null;
+  const aplsFiltradas = aplicacoesDaMontadora(apls, montadora, montadoras_catalogo).filter(a=>!idsMarca||idsMarca.has(a.produto_id));
   const nosIds = [...new Set((pub ?? []).map((p: { taxonomia_no_id: string | null }) => p.taxonomia_no_id).filter(Boolean))] as string[];
   const { data: nos } = nosIds.length ? await sb.from("taxonomia_nos").select("id, nome, slug").in("id", nosIds) : { data: [] as { id: string; nome: string; slug: string }[] };
   const categorias = (nos ?? []).map((n: { id: string; nome: string; slug: string }) => ({ nome: n.nome, slug: n.slug, total: (pub ?? []).filter((p: { taxonomia_no_id: string | null }) => p.taxonomia_no_id === n.id).length }));
@@ -204,6 +211,7 @@ Deno.serve(async (req) => {
     const ids = [...produtosDoTipo(apls, tipo)];
     consulta = consulta.in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
   }
+  if (idsMarca) consulta=consulta.in("id", idsMarca.size?[...idsMarca]:["00000000-0000-0000-0000-000000000000"]);
   if (categoria) {
     const no = (nos ?? []).find((n: { slug: string }) => n.slug === categoria);
     consulta = consulta.eq("taxonomia_no_id", no?.id ?? "00000000-0000-0000-0000-000000000000");
@@ -362,5 +370,5 @@ Deno.serve(async (req) => {
         paleta=Object.fromEntries(campos.map(c=>[c,publicavel[c]]));
     }
   }
-  return json({ loja: { nome: loja.nome, slug: loja.slug, ...faseCliente, whatsapp: /^55\d{10,11}$/.test(String(loja.whatsapp ?? "").replace(/\D/g, "")) ? String(loja.whatsapp).replace(/\D/g, "") : null }, tema, layout, paleta, logos_montadoras, montadoras_catalogo, politicas: politicasAprovadas ?? null, produtos, paginas_aplicacao: paginasPorSku, banners, total: count ?? produtos.length, pagina, por_pagina: POR_PAGINA, veiculos: opcoesVeiculo(aplsFiltradas), tipos: tiposDoVeiculo(apls), ficha, categorias, categorias_cascata, filtros: filtros ?? null });
+  return json({ loja: { nome: loja.nome, slug: loja.slug, ...faseCliente, whatsapp: /^55\d{10,11}$/.test(String(loja.whatsapp ?? "").replace(/\D/g, "")) ? String(loja.whatsapp).replace(/\D/g, "") : null }, tema, layout, paleta, logos_montadoras, montadoras_catalogo, marcas_pecas_catalogo, politicas: politicasAprovadas ?? null, produtos, paginas_aplicacao: paginasPorSku, banners, total: count ?? produtos.length, pagina, por_pagina: POR_PAGINA, veiculos: opcoesVeiculo(aplsFiltradas), tipos: tiposDoVeiculo(apls), ficha, categorias, categorias_cascata, filtros: filtros ?? null });
 });

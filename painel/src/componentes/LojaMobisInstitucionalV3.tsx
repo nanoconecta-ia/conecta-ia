@@ -32,6 +32,14 @@ export const SETORES_MOBIS_V3:readonly Setor[]=[
   {nome:"Carroceria",chave:"carroceria",icone:carroceriaIcon,termos:/carroceria|lataria|retrovisor|parachoque/i,maId:"sistema.carroceria"},
   {nome:"Acessórios",chave:"acessorios",icone:acessoriosIcon,termos:/acess[oó]ri|ferramenta/i,maId:"sistema.acessorios"},
 ];
+// Somente a lateral comercial: cabeçote permanece componente de Motor.
+export const SETORES_CASCATA_MOBIS:readonly Setor[]=[
+  {...SETORES_MOBIS_V3[0],termos:/motor|bloco|pist[aã]o|virabrequim|cabe[cç]ote|comando|v[aá]lvul/i},
+  SETORES_MOBIS_V3[4],SETORES_MOBIS_V3[2],SETORES_MOBIS_V3[3],
+  {nome:"Arrefecimento",chave:"arrefecimento",icone:realistaMA("sistema.arrefecimento")!.arquivo,termos:/arrefecimento|radiador|bomba d. [aá]gua|termostat/i,maId:"sistema.arrefecimento"},
+  {nome:"Químicos e lubrificação",chave:"lubrificantes",icone:realistaMA("sistema.lubrificantes")!.arquivo,termos:/lubrific|[oó]leo|qu[ií]mic|aditivo|graxa/i,maId:"sistema.lubrificantes"},
+  SETORES_MOBIS_V3[5],SETORES_MOBIS_V3[6],
+];
 const normalizar=(t:string)=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const setorComCategoria=(s:Setor,categorias:readonly Categoria[])=>categorias.find(c=>
   c.total>0&&(s.termos.test(c.nome)||s.termos.test(c.slug)||
@@ -56,10 +64,10 @@ export function BuscaMobisV3({busca,onBusca,onEnviar,exata,onExata}:Pick<Comum,"
       </form>;
 }
 
-export function DepartamentosMobisV3({categorias,selecionarDepartamento,departamentoAtivo}:Pick<Comum,"categorias"|"selecionarDepartamento"|"departamentoAtivo">){
+export function DepartamentosMobisV3({categorias,selecionarDepartamento,departamentoAtivo,cascata=false}:Pick<Comum,"categorias"|"selecionarDepartamento"|"departamentoAtivo">&{cascata?:boolean}){
   return <div id="ms-departamentos" className="ms-departamentos-faixa" aria-label="Departamentos de peças">
       <div className="ms-container ms-departamentos-lista">
-        {SETORES_MOBIS_V3.map(s=>{
+        {(cascata?SETORES_CASCATA_MOBIS:SETORES_MOBIS_V3).map(s=>{
           const categoria=setorComCategoria(s,categorias);
           const temRealista=s.maId&&realistaMA(s.maId);
           return <button key={s.chave} type="button" className={departamentoAtivo===s.chave?"ms-departamento-ativo":undefined}
