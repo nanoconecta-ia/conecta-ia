@@ -3,126 +3,121 @@ import { supabase } from "../supabase.ts";
 import type { Loja } from "../lib/dados.ts";
 import { GaleriaProduto } from "../componentes/GaleriaProduto.tsx";
 import { MidiasPendentesMcp } from "../componentes/MidiasPendentesMcp.tsx";
+import { EnriquecerCatalogo } from "../componentes/EnriquecerCatalogo.tsx";
+import { IconeMA } from "../componentes/IconeMA.tsx";
+import { iconeMAParaPeca } from "../lib/maIcones.ts";
+import { iconeDaCategoria } from "../lib/icones.ts";
+import { qualidadeFila, type BaseQualidadeFila } from "../lib/qualidadeFila.ts";
+import { pedirAoNanoNaConversa } from "../lib/contextoPagina.ts";
 
-type Item = { id: string; campo: string; valor: unknown; fonte: string | null; confianca: number | null; produtos: { sku: string | null; nome: string | null } | null };
-type Imagem = { id: string; produto_id: string; url: string; origem: string | null; produtos: { sku: string | null; nome: string | null } | null };
-type AplicacaoPendente = {
-  id: string; produto_id: string; modelo: string; motorizacao: string | null;
-  ano_inicial: number | null; ano_final: number | null; fonte: string | null;
-  confianca: number | null; produtos: { sku: string | null; nome: string | null } | null;
-};
-
-const texto = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
-
-/** Fila de aprovação: tudo que o agente propôs fica "a confirmar" até você decidir. */
-export function Fila({ loja }: { loja: Loja }) {
-  const [itens, setItens] = useState<Item[] | null>(null);
-  const [imagens, setImagens] = useState<Imagem[] | null>(null);
-  const [aplicacoes, setAplicacoes] = useState<AplicacaoPendente[] | null>(null);
-  const [erroAplicacoes, setErroAplicacoes] = useState("");
-  const [erro, setErro] = useState("");
-  const [ocupado, setOcupado] = useState("");
-  const [podeDecidir, setPodeDecidir] = useState<boolean | null>(null);
-  const [produtoEmRevisao, setProdutoEmRevisao] = useState<string | null>(null);
-  const carregar = () => {
-    supabase.from("produto_enriquecimento").select("id, campo, valor, fonte, confianca, produtos(sku, nome)")
-      .eq("loja_id", loja.id).eq("status", "a_confirmar").order("criado_em", { ascending: false }).limit(200)
-      .then(({ data }) => setItens((data ?? []) as unknown as Item[]));
-    supabase.from("produto_aplicacoes")
-      .select("id, produto_id, modelo, motorizacao, ano_inicial, ano_final, fonte, confianca, produtos(sku, nome)")
-      .eq("loja_id", loja.id).eq("status", "a_confirmar")
-      .order("criado_em", { ascending: false }).limit(200)
-      .then(({ data, error }) => {
-        setErroAplicacoes(error ? "Não foi possível carregar as aplicações em revisão." : "");
-        setAplicacoes(error ? null : (data ?? []) as unknown as AplicacaoPendente[]);
-      });
-    supabase.from("produto_imagens").select("id, produto_id, url, origem, produtos(sku, nome)")
-      .eq("loja_id", loja.id).eq("aprovada", false).is("removida_em", null).order("criado_em", { ascending: false }).limit(100)
-      .then(({ data }) => setImagens((data ?? []) as unknown as Imagem[]));
-  };
-  useEffect(() => { void carregar(); }, [loja.id]);
-  // Só o lojista decide; o editor vê a fila mas os botões ficam desligados (o servidor também recusa).
-  useEffect(() => { supabase.rpc("pode_administrar_loja", { p_loja_id: loja.id }).then(({ data }) => setPodeDecidir(data === true)); }, [loja.id]);
-  const negado = (error: unknown) => (error as { context?: { status?: number } } | null)?.context?.status === 403;
-
-  async function decidir(id: string, decisao: "aprovar" | "rejeitar") {
-    setOcupado(id); setErro("");
-    const { error } = await supabase.functions.invoke("assistente", { body: { loja_id: loja.id, acao: "decidir", id, decisao } });
-    setOcupado("");
-    if (error) setErro(negado(error) ? "Só o responsável (lojista) da loja pode aprovar ou rejeitar." : "Não foi possível registrar a decisão."); else void carregar();
-  }
-  const grupos = new Map<string, { id: string; sku: string | null; nome: string | null; total: number }>();
-  for (const imagem of imagens ?? []) {
-    const atual = grupos.get(imagem.produto_id);
-    if (atual) atual.total += 1;
-    else grupos.set(imagem.produto_id, {
-      id: imagem.produto_id,
-      sku: imagem.produtos?.sku ?? null,
-      nome: imagem.produtos?.nome ?? null,
-      total: 1,
-    });
-  }
-  const gruposOrdenados = [...grupos.values()];
-  const selecionado = grupos.get(produtoEmRevisao ?? "");
-  return (
-    <div className="cartao">
-      <h1>Fila de aprovação</h1>
-      <p className="suave">Cada dado mostra de onde veio e com que confiança. Nada vai para o site nem para o Bling sem a sua decisão.</p>
-      {podeDecidir === false && <p className="suave">Você pode acompanhar a fila, mas só o responsável (lojista) da loja aprova ou rejeita.</p>}
-      {erro && <p className="msg-erro">{erro}</p>}
-      {itens === null ? <p className="suave">Carregando…</p> : itens.length === 0 ? <p className="suave">Nada aguardando aprovação.</p> : (
-        <div className="rolagem"><table>
-          <thead><tr><th>Produto</th><th>Campo</th><th>Valor proposto</th><th>Fonte</th><th>Conf.</th><th /></tr></thead>
-          <tbody>{itens.map((i) => (
-            <tr key={i.id}>
-              <td><span className="mono">{i.produtos?.sku ?? "sem SKU"}</span><br /><span className="suave">{i.produtos?.nome}</span></td>
-              <td>{i.campo}</td><td>{texto(i.valor)}</td>
-              <td className="suave mono">{i.fonte ?? "—"}</td><td>{i.confianca != null ? `${Math.round(i.confianca * 100)}%` : "—"}</td>
-              <td className="linha">
-                <button disabled={ocupado === i.id || !i.fonte || podeDecidir !== true} onClick={() => void decidir(i.id, "aprovar")}>Aprovar</button>
-                <button className="perigo" disabled={ocupado === i.id || podeDecidir !== true} onClick={() => void decidir(i.id, "rejeitar")}>Rejeitar</button>
-              </td>
-            </tr>))}</tbody>
-        </table></div>
-      )}
-
-      <h2>Aplicações veiculares aguardando homologação</h2>
-      <p className="suave">Cada veículo e versão pertence ao mesmo SKU físico, mas exige confirmação técnica própria. Esta seção é somente para conferência: aprovação depende de evidências e de uma ação autorizada no porteiro. Nenhum botão aqui altera o cadastro ou publica compatibilidade.</p>
-      {erroAplicacoes && <p className="msg-erro">{erroAplicacoes}</p>}
-      {aplicacoes === null ? <p className="suave">{erroAplicacoes ? "Consulte a integração antes de decidir." : "Carregando aplicações…"}</p>
-        : aplicacoes.length === 0 ? <p className="suave">Nenhuma aplicação veicular aguardando homologação.</p>
-        : <div className="rolagem"><table>
-            <thead><tr><th>SKU / Produto</th><th>Veículo</th><th>Motorização</th><th>Anos da proposta</th><th>Fonte da candidatura</th><th>Situação</th></tr></thead>
-            <tbody>{aplicacoes.map((a) => <tr key={a.id}>
-              <td><span className="mono">{a.produtos?.sku ?? "sem SKU"}</span><br/><span className="suave">{a.produtos?.nome ?? "Produto não identificado"}</span></td>
-              <td>{a.modelo}</td><td>{a.motorizacao ?? "Não informada"}</td>
-              <td>{a.ano_inicial ?? "?"} – {a.ano_final ?? "não comprovado"}<br/><small className="suave">Período de aplicação a conferir, não é fim de fabricação</small></td>
-              <td className="suave">{a.fonte ?? "Fonte ausente — bloqueada"}{a.confianca != null ? <small> · confiança declarada {Math.round(a.confianca * 100)}%</small> : null}</td>
-              <td><strong>A confirmar</strong><br/><small className="suave">Sem publicação ou homologação automática</small></td>
-            </tr>)}</tbody>
-          </table></div>}
-
-      <h2>Imagens propostas · escolha até 8 por produto</h2>
-      <p className="suave">Escolha a peça para abrir sua grade visual, comparar as fotos e decidir uma de cada vez. Pesquisa e preparação não aprovam direitos nem publicam imagens. As candidatas continuam relacionadas ao mesmo ID Bling.</p>
-      {imagens === null ? <p className="suave">Carregando…</p> : gruposOrdenados.length === 0
-        ? <p className="suave">Nenhuma imagem aguardando decisão.</p>
-        : <div className="gs-fila-produtos" role="group" aria-label="Produtos com fotos pendentes">
-            {gruposOrdenados.map(g => (
-              <button type="button" key={g.id} className={`sec gs-fila-escolher ${produtoEmRevisao === g.id ? "gs-fila-ativo" : ""}`}
-                aria-pressed={produtoEmRevisao === g.id}
-                onClick={() => setProdutoEmRevisao(g.id)}>
-                <strong>{g.sku ?? "sem SKU"} · {g.nome ?? "Produto sem nome"}</strong>
-                <span>{g.total} foto(s) a conferir · selecionar galeria</span>
-              </button>
-            ))}
-          </div>}
-      {selecionado && (
-        <div className="gs-fila-revisao">
-          <h3>Revisão das fotos de {selecionado.sku ?? "produto sem SKU"}</h3>
-          <GaleriaProduto loja={loja} produtoId={selecionado.id} sku={selecionado.sku} aoDecidir={carregar}/>
-        </div>
-      )}
-      <MidiasPendentesMcp loja={loja} />
-    </div>
-  );
+type Item = {id:string;produto_id:string;campo:string;valor:unknown;fonte:string|null;confianca:number|null;status:string};
+type Codigo = {id:string;produto_id:string;tipo:string;valor:string;status:string;fonte:string|null};
+type Aplicacao = {id:string;produto_id:string;modelo:string;motorizacao:string|null;ano_inicial:number|null;ano_final:number|null;status:string;fonte:string|null;codigo_oem:string|null};
+type Imagem = {id:string;produto_id:string;aprovada:boolean;tipo:string;origem:string|null};
+type No = {id:string;nome:string;slug:string;pai_id:string|null};
+type Produto = BaseQualidadeFila & {id:string;bling_id:string|null;taxonomia_no_id:string|null;categoria_bling_id:string|null;publicado:boolean;estoque:number|null;sincronizado_em:string|null};
+type Dados = {produtos:Produto[];itens:Item[];codigos:Codigo[];aplicacoes:Aplicacao[];imagens:Imagem[];nos:No[]};
+const texto=(v:unknown)=>v==null||v===""?"Pendente":typeof v==="string"?v:JSON.stringify(v);
+const txt=(v:unknown)=>texto(v).replace(/<[^>]*>/g," ").replace(/&nbsp;/gi," ");
+const cores={vermelho:"#B91C1C",amarelo:"#A16207",verde:"#15803D"} as const;
+const rotulos={vermelho:"Baixa / bloqueada",amarelo:"Incompleta",verde:"Completa nos critérios medidos"} as const;
+const COLS="id,bling_id,sku,nome,marca,gtin,descricao_curta,descricao_complementar,peso_kg,largura_cm,altura_cm,profundidade_cm,situacao,taxonomia_no_id,categoria_bling_id,publicado,estoque,sincronizado_em";
+async function paginas<T>(buscar:(inicio:number,fim:number)=>PromiseLike<{data:unknown;error:unknown}>):Promise<T[]>{
+ const linhas:T[]=[];
+ for(let i=0;i<20000;i+=200){
+  const r=await buscar(i,i+199);
+  if(r.error||!Array.isArray(r.data))throw new Error("Consulta incompleta");
+  linhas.push(...r.data as T[]);
+  if(r.data.length<200)return linhas;
+ }
+ throw new Error("Limite de leitura atingido; contagem indisponível.");
+}
+async function lerFila(lojaId:string):Promise<Dados>{
+ const [pend,codPend,appPend,imgPend,nos]=await Promise.all([
+  paginas<Item>((a,b)=>supabase.from("produto_enriquecimento").select("id,produto_id,campo,valor,fonte,confianca,status").eq("loja_id",lojaId).eq("status","a_confirmar").order("id").range(a,b)),
+  paginas<Codigo>((a,b)=>supabase.from("produto_codigos").select("id,produto_id,tipo,valor,status,fonte").eq("loja_id",lojaId).eq("status","a_confirmar").order("id").range(a,b)),
+  paginas<Aplicacao>((a,b)=>supabase.from("produto_aplicacoes").select("id,produto_id,modelo,motorizacao,ano_inicial,ano_final,status,fonte,codigo_oem").eq("loja_id",lojaId).eq("status","a_confirmar").order("id").range(a,b)),
+  paginas<Imagem>((a,b)=>supabase.from("produto_imagens").select("id,produto_id,aprovada,tipo,origem").eq("loja_id",lojaId).eq("aprovada",false).is("removida_em",null).order("id").range(a,b)),
+  paginas<No>((a,b)=>supabase.from("taxonomia_nos").select("id,nome,slug,pai_id").order("id").range(a,b))
+ ]);
+ const ids=[...new Set([...pend,...codPend,...appPend,...imgPend].map(i=>i.produto_id))];
+ const dados:Dados={produtos:[],itens:[],codigos:[],aplicacoes:[],imagens:[],nos};
+ for(let i=0;i<ids.length;i+=50){
+  const lote=ids.slice(i,i+50);
+  const [p,e,c,a,m]=await Promise.all([
+   paginas<Produto>((x,y)=>supabase.from("produtos").select(COLS).eq("loja_id",lojaId).in("id",lote).order("id").range(x,y)),
+   paginas<Item>((x,y)=>supabase.from("produto_enriquecimento").select("id,produto_id,campo,valor,fonte,confianca,status").eq("loja_id",lojaId).in("produto_id",lote).order("id").range(x,y)),
+   paginas<Codigo>((x,y)=>supabase.from("produto_codigos").select("id,produto_id,tipo,valor,status,fonte").eq("loja_id",lojaId).in("produto_id",lote).order("id").range(x,y)),
+   paginas<Aplicacao>((x,y)=>supabase.from("produto_aplicacoes").select("id,produto_id,modelo,motorizacao,ano_inicial,ano_final,status,fonte,codigo_oem").eq("loja_id",lojaId).in("produto_id",lote).order("id").range(x,y)),
+   paginas<Imagem>((x,y)=>supabase.from("produto_imagens").select("id,produto_id,aprovada,tipo,origem").eq("loja_id",lojaId).in("produto_id",lote).is("removida_em",null).order("id").range(x,y))
+  ]);
+  dados.produtos.push(...p);dados.itens.push(...e);dados.codigos.push(...c);dados.aplicacoes.push(...a);dados.imagens.push(...m);
+ }
+ if(dados.produtos.length!==ids.length)throw new Error("Há propostas sem produto identificável.");
+ return dados;
+}
+function caminho(p:Produto,nos:No[]){
+ const mapa=new Map(nos.map(n=>[n.id,n])),visitados=new Set<string>(),lista:No[]=[];
+ let id=p.taxonomia_no_id;
+ while(id&&!visitados.has(id)){visitados.add(id);const no=mapa.get(id);if(!no)break;lista.unshift(no);id=no.pai_id;}
+ return lista;
+}
+function resumo(p:Produto,d:Dados){
+ const itens=d.itens.filter(i=>i.produto_id===p.id),codigos=d.codigos.filter(i=>i.produto_id===p.id),aplicacoes=d.aplicacoes.filter(i=>i.produto_id===p.id),imagens=d.imagens.filter(i=>i.produto_id===p.id);
+ const nos=caminho(p,d.nos),tax=nos[nos.length-1];
+ const qualidade=qualidadeFila(p,tax?.nome??null,{oem:codigos.some(c=>c.tipo==="oem"&&c.status==="aprovado"&&!!c.fonte),aplicacao:aplicacoes.some(a=>a.status==="aprovado"&&!!a.fonte&&!!a.codigo_oem&&a.ano_inicial!=null&&a.ano_final!=null&&a.ano_final>=a.ano_inicial),imagem:imagens.some(i=>i.aprovada)});
+ const total=itens.filter(i=>i.status==="a_confirmar").length+codigos.filter(i=>i.status==="a_confirmar").length+aplicacoes.filter(i=>i.status==="a_confirmar").length+imagens.filter(i=>!i.aprovada).length;
+ return {p,itens,codigos,aplicacoes,imagens,nos,tax,qualidade,total};
+}
+export function Fila({loja}:{loja:Loja}){
+ const [dados,setDados]=useState<Dados|null>(null),[erro,setErro]=useState(""),[ciclo,setCiclo]=useState(0),[aberto,setAberto]=useState<string|null>(null),[ocupado,setOcupado]=useState(""),[pode,setPode]=useState(false),[selecionados,setSelecionados]=useState<string[]>([]),[lote,setLote]=useState(10),[busca,setBusca]=useState("");
+ const recarregar=()=>setCiclo(c=>c+1);
+ useEffect(()=>{let vivo=true;setDados(null);setErro("");setPode(false);
+  void lerFila(loja.id).then(d=>{if(vivo)setDados(d)}).catch(()=>{if(vivo)setErro("Não foi possível conferir a fila completa. Nenhuma contagem ou nota presumida.")});
+  void supabase.rpc("pode_administrar_loja",{p_loja_id:loja.id}).then(({data})=>{if(vivo)setPode(data===true)});
+  return()=>{vivo=false};
+ },[loja.id,ciclo]);
+ useEffect(()=>{setAberto(null);setSelecionados([]);setBusca("");},[loja.id]);
+ const grupos=(dados?.produtos??[]).map(p=>resumo(p,dados!)).filter(g=>g.total>0).sort((a,b)=>a.qualidade.nota-b.qualidade.nota||(a.p.sku??"").localeCompare(b.p.sku??""));
+ const visiveis=grupos.filter(g=>[g.p.sku,g.p.nome].some(v=>(v??"").toLowerCase().includes(busca.toLowerCase())));
+ const ficha=grupos.find(g=>g.p.id===aberto);
+ const idsValidos=selecionados.filter(id=>grupos.some(g=>g.p.id===id&&g.p.situacao==="A"));
+ async function decidir(id:string,decisao:"aprovar"|"rejeitar"){
+  setOcupado(id);setErro("");
+  try{const r=await supabase.functions.invoke("assistente",{body:{loja_id:loja.id,acao:"decidir",id,decisao}});
+   if(r.error||r.data?.erro)setErro("Não foi possível registrar a decisão.");else recarregar();
+  }catch{setErro("Falha ao registrar a decisão.");}finally{setOcupado("");}
+ }
+ function pedirLote(){
+  const alvos=grupos.filter(g=>idsValidos.includes(g.p.id)).slice(0,lote);
+  if(!alvos.length)return;
+  pedirAoNanoNaConversa("Enriqueça os produtos físicos selecionados, individualmente, segundo a Ordem Mestra 16B. Confira identidade e fontes, não invente dados, mantenha taxonomia e ícones existentes, apresente ficha completa e envie propostas à fila. Não aprove, publique ou grave no ERP. IDs e SKUs: "+alvos.map(g=>g.p.id+" / "+(g.p.sku??"sem SKU")).join("; "));
+ }
+ return <section className="cartao" aria-label="Fila de aprovação por produto">
+  <header className="ap-heading"><div><span className="ap-eyebrow">MA DISPLAY · PORTEIRO</span><h1>Fila de aprovação</h1><p>Revise o cadastro de ponta a ponta por produto físico. Confiança da proposta não é qualidade do cadastro.</p></div><button className="sec" onClick={recarregar}>Atualizar</button></header>
+  {erro&&<p role="alert" className="msg-erro">{erro}</p>}
+  <div className="ap-metricas">{[["Produtos na fila",grupos.length],["Campos, códigos, aplicações e fotos",grupos.reduce((n,g)=>n+g.total,0)],["Baixa qualidade / bloqueados",grupos.filter(g=>g.qualidade.nivel==="vermelho").length],["Incompletos",grupos.filter(g=>g.qualidade.nivel==="amarelo").length],["Completos nos critérios",grupos.filter(g=>g.qualidade.nivel==="verde").length]].map(([r,n])=><article key={r}><span>{r}</span><strong>{dados?n:"—"}</strong></article>)}</div>
+  <p className="suave">Índice de completude: dez critérios observáveis, pesos iguais. Vermelho abaixo de 60% ou não ativo, amarelo de 60 a 99%, verde 100%. Não equivale a homologação; publicação depende do porteiro. Propostas pendentes não aumentam a nota.</p>
+  <div className="linha"><label>Buscar SKU ou produto <input value={busca} onChange={e=>setBusca(e.target.value)}/></label><label>Produtos por lote <select value={lote} onChange={e=>setLote(Number(e.target.value))}>{[1,10,25,50].map(n=><option key={n}>{n}</option>)}</select></label><button className="sec" disabled={!dados||!pode} onClick={()=>setSelecionados(visiveis.filter(g=>g.p.situacao==="A").slice(0,lote).map(g=>g.p.id))}>Selecionar até {lote} ativos</button><button disabled={!pode||!idsValidos.length} onClick={pedirLote}>Preparar pedido ao Nano ({Math.min(lote,idsValidos.length)})</button></div>
+  <p className="suave">O pedido abre a conversa preenchida para envio pelo lojista. O processamento autônomo contínuo ainda não está habilitado; não confundir fila de pesquisa com fichas prontas.</p>
+  <EnriquecerCatalogo loja={loja} idsSelecionados={idsValidos.slice(0,lote)}/>
+  {dados===null?<p>{erro?"Fila indisponível.":"Carregando…"}</p>:<div className="rolagem"><table><thead><tr><th>Selecionar</th><th>Produto / SKU</th><th>Taxonomia</th><th>Completude</th><th>Pendências</th><th>Situação</th></tr></thead><tbody>
+   {visiveis.map(g=><tr key={g.p.id} style={{borderLeft:"4px solid "+cores[g.qualidade.nivel]}}><td><input type="checkbox" aria-label={"Selecionar "+(g.p.sku??g.p.nome)} checked={idsValidos.includes(g.p.id)} disabled={!pode||g.p.situacao!=="A"} onChange={e=>setSelecionados(s=>e.target.checked?[...new Set([...s,g.p.id])]:s.filter(id=>id!==g.p.id))}/></td><td><button className="sec" onClick={()=>setAberto(g.p.id)}><strong>{g.p.sku??"sem SKU"}</strong><br/>{g.p.nome??"Sem nome"}</button></td><td><IconeMA id={g.tax?iconeMAParaPeca(iconeDaCategoria(g.tax.slug,g.tax.nome)):null} tamanho={30}/>{g.nos.map(n=>n.nome).join(" › ")||"Sem classificação"}</td><td><strong style={{color:cores[g.qualidade.nivel]}}>{g.qualidade.nota}% · {rotulos[g.qualidade.nivel]}</strong></td><td>{g.total}</td><td>{g.p.situacao} · {g.p.publicado?"Publicado":"Não publicado"}</td></tr>)}
+  </tbody></table>{!visiveis.length&&<p>Nenhum produto neste recorte.</p>}</div>}
+  {ficha&&<div className="catalogo-ficha-fundo" role="presentation"><section className="catalogo-ficha" role="dialog" aria-modal="false" aria-label="Ficha completa de aprovação">
+   <div className="catalogo-ficha-topo"><span>FICHA ADMINISTRATIVA · ERP E PROPOSTAS</span><button className="sec" onClick={()=>setAberto(null)}>Fechar</button></div>
+   <h2>{ficha.p.nome}</h2><p>SKU: {ficha.p.sku??"Pendente"} · ID Bling: {ficha.p.bling_id??"Pendente"}</p>
+   <p style={{color:cores[ficha.qualidade.nivel]}}><strong>{ficha.qualidade.nota}% · {rotulos[ficha.qualidade.nivel]}</strong></p>
+   <ul>{ficha.qualidade.criterios.map(([n,ok])=><li key={n}>{ok?"✓":"○"} {n}</li>)}</ul>
+   <h3>Dados atuais no espelho</h3><dl className="catalogo-ficha-campos">{[["Marca",ficha.p.marca],["GTIN/EAN",ficha.p.gtin],["Categoria Bling",ficha.p.categoria_bling_id],["Taxonomia",ficha.nos.map(n=>n.nome).join(" › ")],["Peso (kg)",ficha.p.peso_kg],["Largura (cm)",ficha.p.largura_cm],["Altura (cm)",ficha.p.altura_cm],["Profundidade (cm)",ficha.p.profundidade_cm],["Saldo espelhado",ficha.p.estoque],["Última sincronização",ficha.p.sincronizado_em]].map(([n,v])=><div key={n}><dt>{n}</dt><dd>{texto(v)}</dd></div>)}</dl>
+   <h4>Descrição curta</h4><p>{txt(ficha.p.descricao_curta)}</p><h4>Descrição complementar</h4><p>{txt(ficha.p.descricao_complementar)}</p>
+   <h3>Propostas de campos — antes e depois</h3><div className="rolagem"><table><thead><tr><th>Campo</th><th>Atual</th><th>Proposto</th><th>Fonte / confiança</th><th>Decisão</th></tr></thead><tbody>{ficha.itens.filter(i=>i.status==="a_confirmar").map(i=><tr key={i.id}><td>{i.campo}</td><td>{txt((ficha.p as Record<string,unknown>)[({marca_peca:"marca",descricao_longa:"descricao_complementar",categoria_sugerida:"categoria_bling_id"} as Record<string,string>)[i.campo]??i.campo])}</td><td>{txt(i.valor)}</td><td>{i.fonte??"Sem fonte"} · {i.confianca==null?"—":Math.round(i.confianca*100)+"%"}</td><td><button disabled={!pode||!!ocupado||!i.fonte} onClick={()=>void decidir(i.id,"aprovar")}>Aprovar</button><button className="perigo" disabled={!pode||!!ocupado} onClick={()=>void decidir(i.id,"rejeitar")}>Rejeitar</button></td></tr>)}</tbody></table></div>
+   <h3>Códigos e intercâmbios</h3>{ficha.codigos.length?ficha.codigos.map(c=><p key={c.id}><strong>{c.tipo}: {c.valor}</strong> · {c.status} · {c.fonte??"Sem fonte"}</p>):<p>Nenhum código registrado.</p>}
+   <h3>Aplicações veiculares</h3>{ficha.aplicacoes.length?ficha.aplicacoes.map(a=><p key={a.id}><strong>{a.modelo} · {a.motorizacao??"Motor pendente"}</strong> · {a.ano_inicial??"?"}–{a.ano_final??"não comprovado"} · {a.status} · OEM {a.codigo_oem??"pendente"} · {a.fonte??"Sem fonte"}</p>):<p>Nenhuma aplicação registrada.</p>}
+   <p className="suave">Códigos e aplicações são exibidos com o estado real; a homologação técnica permanece no fluxo autorizado.</p>
+   <GaleriaProduto key={ficha.p.id} loja={loja} produtoId={ficha.p.id} sku={ficha.p.sku??null} aoDecidir={recarregar}/>
+   <a href={"#/studio?produto="+encodeURIComponent(ficha.p.id)}>Abrir Studio do produto</a>
+  </section></div>}
+  <MidiasPendentesMcp loja={loja}/>
+ </section>;
 }
