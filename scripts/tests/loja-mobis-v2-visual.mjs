@@ -53,7 +53,51 @@ try{
   assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.mobis-v2')).backgroundColor),'rgb(234, 242, 246)',"fundo gelo oficial V3");
   assert.equal(await page.locator('.ms-cabecalho').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(31, 35, 39)',"masthead grafite oficial #1F2327 da V3");
   const caixa=await hero.boundingBox();
-  assert.ok(caixa&&caixa.width>=width-1,"banner ocupa a largura da tela em "+width+"px");
+  assert.ok(caixa&&caixa.width>0&&caixa.width<=width,"banner contido no console HMI em "+width+"px");
+  assert.equal(await page.locator('[data-mobis-modelo="tecnico"][data-ma-comercial="cascata"] .ma-comercial-grade').count(),1,"Técnico usa cascata lateral");
+  const lateral=await page.locator(".ma-comercial-lateral").boundingBox(),centro=await page.locator(".ma-comercial-centro").boundingBox();
+  assert.ok(lateral&&centro);
+  if(width>1000)assert.ok(lateral.x+lateral.width<=centro.x+1,"desktop lateral esquerda");
+  else assert.ok(lateral.y+lateral.height<=centro.y+1,"mobile empilhado");
+  assert.equal(await page.locator(".ma-comercial-lateral .ms-encontrar form").count(),1,"filtros na lateral");
+  const atalhos=page.locator(".ma-comercial-atalhos-mobile");
+  assert.equal(await atalhos.isVisible(),width<=1000,"atalhos apenas em tela empilhada");
+  if(width<=1000){await atalhos.getByRole("button",{name:"Ver produtos",exact:true}).click();await page.locator("#m2-catalogo").waitFor({state:"visible"});await page.locator("#ms-buscar").scrollIntoViewIfNeeded();}
+
+  const listaLateral=page.locator(".ma-comercial-lateral .ms-departamentos-lista");
+  assert.equal(await listaLateral.evaluate(el=>getComputedStyle(el).display),"grid","cascata não pode herdar faixa flex horizontal");
+  const medidasLateral=await listaLateral.locator("button").evaluateAll(els=>els.map(el=>{
+    const label=el.querySelector(":scope > span:nth-child(2)");
+    return {x:el.offsetLeft,y:el.offsetTop,w:el.clientWidth,nome:label?.textContent,label:label?.getBoundingClientRect().width??0,semCorte:!!label&&label.scrollWidth<=label.clientWidth+1};
+  }));
+  assert.equal(medidasLateral.length,7);
+  const placasLaterais=await listaLateral.locator("button").evaluateAll(els=>els.map(el=>{
+    const placa=el.querySelector(":scope > :first-child .ma-icone")??el.firstElementChild;
+    const label=el.querySelector(":scope > span:nth-child(2)");
+    if(!placa||!label)return {ok:false,nome:label?.textContent};
+    const b=el.getBoundingClientRect(),p=placa.getBoundingClientRect(),l=label.getBoundingClientRect();
+    return {nome:label.textContent,ok:p.left>=b.left-1&&p.top>=b.top-1&&p.right<=l.left+1&&p.bottom<=b.bottom-3&&p.width<=41&&p.height<=41&&p.width>=30&&p.height>=30,placa:[p.width,p.height],distancia:l.left-p.right,folgaInferior:b.bottom-p.bottom};
+  }));
+  assert.ok(placasLaterais.every(p=>p.ok),"placas contidas sem sobreposição em "+width+"px: "+JSON.stringify(placasLaterais));
+  assert.ok(medidasLateral.every(m=>m.w>=110&&m.label>=65&&m.semCorte),"rótulos de departamentos sem compressão em "+width+"px: "+JSON.stringify(medidasLateral));
+  if(width>1000){
+    assert.ok(medidasLateral.every((m,i)=>i===0||m.y>medidasLateral[i-1].y),"departamentos em linhas verticais no desktop");
+  }else{
+    // Em mobile/tablet a grade comercial usa duas colunas para reduzir rolagem.
+    // Verificar geometria real, sequência em pares e ausência de sobreposição.
+    const caixas=await listaLateral.locator("button").evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom};}));
+    for(let i=0;i<caixas.length;i++){
+      const atual=caixas[i];
+      if(i%2===1){
+        const esquerda=caixas[i-1];
+        assert.ok(Math.abs(atual.y-esquerda.y)<=1&&atual.x>=esquerda.right-1,"duas colunas sem sobreposição em "+width+"px");
+      }else if(i>0){
+        const anterior=caixas.slice(i-2,i);
+        assert.ok(atual.y>=Math.max(...anterior.map(b=>b.bottom))-1&&Math.abs(atual.x-caixas[0].x)<=1,"próxima linha sem sobreposição em "+width+"px");
+      }
+    }
+  }
+
   assert.equal(await hero.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,"banner sem estouro lateral em "+width+"px");
 
   assert.equal(await page.locator('.ms-departamentos-lista button').count(),7,"sete departamentos com ícones oficiais V3");
@@ -62,6 +106,14 @@ try{
   assert.ok((await hero.locator(".gcv3-copy p").innerText()).length<150,"texto comercial curto");
   await page.getByText(/Itens em organização por aplicação aprovada/).waitFor({timeout:10000});
   assert.equal(await page.locator('.ms-pesquisa').count(),1,"somente uma busca textual V3");
+  // Hierarquia tipográfica: display nos títulos, texto normal nas ações e campos.
+  for(const sel of [".ma-hmi-busca-texto h2",".ma-hmi-categorias h2",".gcv3-titulo-link"]){
+    assert.equal(await page.locator(sel).first().evaluate(el=>getComputedStyle(el).fontStyle),"italic","título display "+sel);
+  }
+  for(const sel of [".ms-pesquisa input[type=search]",".ms-pesquisa button[type=submit]",".ms-menu .ms-departamentos"]){
+    assert.equal(await page.locator(sel).first().evaluate(el=>getComputedStyle(el).fontStyle),"normal","controle legível "+sel);
+  }
+
   // Mesmo componente e placa MA Display do painel: ações comerciais mantêm os rótulos.
   for(const [sel,nome] of [
     ['.ms-pesquisa button[type="submit"]','busca'],
@@ -168,6 +220,87 @@ try{
   await context.close();
   console.log("MOBIS NOVO LAYOUT "+width+"px OK: rota pública, filtros, não publicado, responsivo");
  }
+
+ // Modelo 04: versão publicada sintética, sem alterar o ponteiro real da loja.
+ for(const width of [390,1280]){
+  const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:"block"});
+  const page=await context.newPage(),errors=[],requests=[];
+  page.on("pageerror",err=>errors.push(err.message));
+  const fixture={...payload,layout:{blocos:["banner","taxonomia","catalogo","montadoras","empresa"],intervalo_segundos:6},logos_montadoras:{Hyundai:"https://logos-teste.invalid/hyundai.png",Kia:"https://logos-teste.invalid/kia.png"}};
+  await page.route("**/*",async route=>{
+   const req=route.request(),url=new URL(req.url());
+   if(url.hostname==="127.0.0.1")return route.continue();
+   // Pixel sintético apenas para verificar vínculo e carregamento; não é marca real.
+   if(url.hostname==="logos-teste.invalid")return route.fulfill({status:200,contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==","base64")});
+   if(url.hostname.endsWith("supabase.co")&&url.pathname.endsWith("/functions/v1/loja-publica")){
+    requests.push(JSON.parse(req.postData()||"{}"));
+    return route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify(fixture)});
+   }
+   return route.abort();
+  });
+  await page.goto(base+"/#/loja/mobis");
+  const hmi=page.locator('[data-mobis-modelo="hmi"]');
+  await hmi.waitFor();
+  assert.equal(await hmi.locator(".ms-logo img").count(),1);
+  assert.match(await hmi.locator(".ms-logo img").getAttribute("src"),/mobis-mstyle-v3-sem-slogan/);
+  assert.equal(await hmi.locator(".ma-hmi-console").count(),1);
+  assert.equal(await hmi.locator(".ma-hmi-console .ms-pesquisa").count(),1);
+  assert.equal(await hmi.locator(".ms-pesquisa").count(),1);
+  assert.equal(await hmi.locator(".ms-encontrar form").count(),1);
+  assert.equal(await hmi.locator(".ma-hmi-categorias .ms-departamentos-lista button").count(),7);
+  assert.equal(await hmi.locator(".ms-departamentos-lista").count(),1);
+  const marca=hmi.locator(".gcv3 .ma-logo-montadora");
+  await hmi.locator(".gcv3-paginacao .gcv3-ponto").nth(0).click();
+  assert.equal(await marca.getAttribute("data-montadora-nome"),"Hyundai");
+  assert.equal(await marca.locator("img").getAttribute("src"),fixture.logos_montadoras.Hyundai);
+  await hmi.locator(".gcv3-paginacao .gcv3-ponto").nth(1).click();
+  assert.equal(await marca.getAttribute("data-montadora-nome"),"Kia");
+  assert.equal(await marca.locator("img").getAttribute("src"),fixture.logos_montadoras.Kia);
+  await hmi.locator(".gcv3-paginacao .gcv3-ponto").nth(2).click();
+  assert.equal(await marca.getAttribute("data-montadora-nome"),"Mitsubishi");
+  assert.equal(await marca.locator("img").count(),0,"sem logo aprovado, não inventar imagem");
+  assert.equal(await marca.innerText(),"Mitsubishi");
+  assert.equal(await hmi.locator(".m2-modulo-veiculos .ma-logo-montadora img").count(),2);
+  const grupos=hmi.locator(".ma-grupos-montadoras");
+  assert.equal(await grupos.locator("[data-ma-grupo]").count(),7);
+  assert.equal(await grupos.locator('[data-ma-grupo="utilitarios-diesel"]').getAttribute("aria-pressed"),"true");
+  assert.equal(await grupos.locator("#ma-grupos-marcas .ma-logo-montadora").count(),17);
+  assert.equal(await grupos.locator("#ma-grupos-marcas .ma-logo-montadora img").count(),2);
+  const placas=grupos.locator("#ma-grupos-marcas .ma-logo-montadora");
+  assert.equal(await placas.filter({has:page.locator("img")}).count(),2);
+  assert.equal(await grupos.locator('[data-midia-estado="nome-textual"]').count(),15);
+  assert.equal(await grupos.locator('[data-midia-estado="aprovada"]').count(),2);
+  const medida=await placas.first().boundingBox();
+  assert.ok(medida&&Math.abs(medida.width-medida.height)<=2,"placa 3D quadrada");
+  assert.equal(await placas.first().locator("img").evaluate(el=>getComputedStyle(el).objectFit),"contain");
+  assert.equal(await placas.first().locator("img").evaluate(el=>getComputedStyle(el).filter),"none");
+
+  await grupos.locator('[data-ma-grupo="eletrificados-novas-marcas"]').click();
+  assert.equal(await grupos.locator('[data-ma-grupo="eletrificados-novas-marcas"]').getAttribute("aria-pressed"),"true");
+  assert.equal(await grupos.locator("#ma-grupos-marcas .ma-logo-montadora").count(),14);
+  assert.equal(await grupos.locator("#ma-grupos-marcas .ma-logo-montadora img").count(),0,"sem logotipo aprovado não inventar imagem");
+  assert.equal(await grupos.locator("#ma-grupos-marcas").getByText("BYD",{exact:true}).count(),1);
+  await grupos.locator('[data-ma-grupo="utilitarios-diesel"]').click();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"grupos nacionais sem overflow");
+
+  await hmi.locator(".gcv3-paginacao .gcv3-ponto").nth(0).click();
+
+  const hero=await hmi.locator(".ma-hmi-console > [data-bloco='banner']").boundingBox();
+  const busca=await hmi.locator(".ma-hmi-buscas").boundingBox();
+  assert.ok(hero&&busca);
+  if(width===1280)assert.ok(busca.x>=hero.x+hero.width-1,"desktop lado a lado");
+  else assert.ok(busca.y>=hero.y+hero.height-1,"mobile empilhado");
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"HMI sem overflow "+width);
+  await page.screenshot({path:root+"evidencias-chat/loja-mobis-hmi-"+width+"-SIMULADO.png",fullPage:width===390});
+  await hmi.locator(".ms-codigo-exato input[type=checkbox]").check();
+  await hmi.locator("#ms-buscar").fill("CI000120");
+  const response=page.waitForResponse(r=>r.url().endsWith("/loja-publica")&&(r.request().postData()||"").includes('"referencia_exata":true')&&(r.request().postData()||"").includes('"q":"CI000120"'));
+  await hmi.locator(".ms-pesquisa button[type=submit]").click();await response;
+  assert.ok(requests.some(r=>r.q==="CI000120"&&r.referencia_exata===true));
+  assert.equal(await hmi.getByRole("heading",{name:"Indexar e enriquecer"}).count(),0);
+  assert.deepEqual(errors,[]);
+  await context.close();
+ }
  // O bug do PR #318 ocorre na raiz do domínio, sem hash. Servimos o mesmo
  // frontend local sob hosts simulados; nenhum DNS ou serviço real é alterado.
  for(const host of ["mobisautopecas.com.br","www.mobisautopecas.com.br"]){
@@ -176,7 +309,7 @@ try{
    const page=await context.newPage(),errors=[],requests=[];
    page.on("pageerror",err=>errors.push(err.message));
    const fixture={...payload,veiculos:[{modelo:"HR",motor:"D4CB",de:2013,ate:2022},{modelo:"Bongo",motor:"D4BH",de:2006,ate:2011}],
-    categorias:[{nome:"Motor",slug:"motor",total:1}],total:1,
+    categorias:[{nome:"Motor",slug:"motor",total:1}],categorias_cascata:[{nome:"Sistema de motor",slug:"sistema-motor",total:0,filhos:[{nome:"Motor",slug:"motor",total:1,filhos:[]}]}],total:1,
     produtos:[{sku:"TESTE-SINTETICO",nome:"Peça sintética para teste",preco:null,marca:null,descricao:null,imagem:null,whatsapp:"https://wa.me/5562991654515?text=TESTE-SINTETICO",em_estoque:null,atualizado_em:null}]};
    await page.route("**/*",async route=>{
     const req=route.request(),url=new URL(req.url());
@@ -195,6 +328,14 @@ try{
    assert.equal(await page.locator('[data-mobis-layout="aprovado-v2"]').count(),1);
     assert.equal(await page.locator('[data-mobis-site="v3"]').count(),1,"layout completo V3 carregado");
    assert.equal(await page.locator(".v-hero").count(),0);
+   const cascata=page.locator(".ma-comercial-subcategorias");
+   await cascata.getByText("Sistema de motor",{exact:true}).click();
+   const filho=cascata.getByRole("button",{name:"Motor (1)",exact:true});
+   assert.equal(await filho.isVisible(),true,"subcategoria real expansível");
+   const respostaCategoria=page.waitForResponse(r=>r.url().endsWith("/loja-publica")&&(r.request().postData()||"").includes('"categoria":"motor"'));
+   await filho.click();await respostaCategoria;
+   await page.getByLabel("Sistema / categoria",{exact:true}).waitFor();
+   assert.equal(await page.getByLabel("Sistema / categoria",{exact:true}).inputValue(),"motor");
    await page.getByLabel("Montadora",{exact:true}).selectOption("Hyundai");
    await page.getByLabel("Veículo / modelo",{exact:true}).selectOption("HR");
    await page.getByLabel("Motor / versão",{exact:true}).selectOption("D4CB");
@@ -213,5 +354,38 @@ try{
    await context.close();
    console.log("DOMÍNIO SIMULADO "+host+" "+width+"px OK: layout, catálogo, cascata e consulta");
   }
+ }
+
+ // Galeria compartilhada: apenas fotos sintéticas liberadas no fixture de cada rota.
+ for(const width of [390,1280]){
+  const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:"block"});
+  const page=await context.newPage();
+  const fotos=["https://fotos-teste.invalid/peca-frente.png","https://fotos-teste.invalid/peca-lado.png"];
+  const sku="TESTE-GALERIA";
+  const produto={sku,nome:"Peça sintética de galeria",marca:null,descricao:null,preco:null,imagem:fotos[0],whatsapp:null};
+  await page.route("**/*",async route=>{
+   const url=new URL(route.request().url());
+   if(url.hostname==="127.0.0.1")return route.continue();
+   if(url.hostname==="fotos-teste.invalid")return route.fulfill({status:200,contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==","base64")});
+   if(url.hostname.endsWith("supabase.co")&&url.pathname.endsWith("/functions/v1/loja-publica")){
+    const req=JSON.parse(route.request().postData()||"{}");
+    const body=req.aplicacao_slug?{...payload,pagina_aplicacao:{slug:req.aplicacao_slug,titulo:"Aplicação sintética",descricao:"Teste",modelo:"HR",status:"aprovado",indexavel:true,sku_pai:sku,fotos,preco:null,estoque:null,whatsapp:null}}:{...payload,produtos:[produto],ficha:{veiculos:[],fotos:[...fotos,fotos[0]]}};
+    return route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify(body)});
+   }
+   return route.abort();
+  });
+  for(const hash of ["#/p/mobis/"+sku,"#/a/teste-galeria"]){
+   await page.goto(base+"/"+hash);
+   const galeria=page.locator(".ma-galeria");await galeria.waitFor();
+   assert.equal(await galeria.locator(".ma-galeria-miniaturas button").count(),2,"sem duplicar fotografia principal");
+   assert.equal(await galeria.locator(".ma-galeria-principal img").getAttribute("src"),fotos[0]);
+   await galeria.getByRole("button",{name:"Selecionar foto 2",exact:true}).click();
+   assert.equal(await galeria.locator(".ma-galeria-principal img").getAttribute("src"),fotos[1]);
+   assert.equal(await galeria.getByRole("button",{name:"Selecionar foto 2",exact:true}).getAttribute("aria-pressed"),"true");
+   await galeria.getByRole("button",{name:"Foto anterior",exact:true}).click();
+   assert.equal(await galeria.locator(".ma-galeria-principal img").getAttribute("src"),fotos[0]);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"ficha sem overflow "+width);
+  }
+  await context.close();
  }
 } finally {await browser?.close();server.kill("SIGTERM");}

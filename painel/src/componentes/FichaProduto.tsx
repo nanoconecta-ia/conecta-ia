@@ -1,3 +1,4 @@
+import { GaleriaFotosMobis } from "./GaleriaFotosMobis.tsx";
 import type { CampoTecnicoMobis } from "../lib/fichaPilotoMobis.ts";
 import { IconePeca, IconeVeiculo } from "./IconePeca.tsx";
 import { TIPOS_VEICULO, iconeDaCategoria } from "../lib/icones.ts";
@@ -9,7 +10,7 @@ const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", curren
 type ReferenciaAprovada = { tipo: string; valor: string };
 type ProdutoComReferencias = Produto & { referencias_aprovadas?: ReferenciaAprovada[] };
 
-export function FichaProduto({ produto, veiculos, mostrarDetalhes = false, tecnicaPiloto = null }: { produto: ProdutoComReferencias; veiculos: FichaVeiculo[]; mostrarDetalhes?: boolean; tecnicaPiloto?: CampoTecnicoMobis[] | null }) {
+export function FichaProduto({ produto, veiculos, mostrarDetalhes = false, tecnicaPiloto = null, fotosMobis }: { produto: ProdutoComReferencias; veiculos: FichaVeiculo[]; mostrarDetalhes?: boolean; tecnicaPiloto?: CampoTecnicoMobis[] | null; fotosMobis?: string[] }) {
   const f = montarFicha(produto, veiculos);
   const referenciasOem = (produto.referencias_aprovadas ?? []).filter((r) => r.tipo === "oem" && typeof r.valor === "string" && r.valor.trim());
   return (
@@ -19,7 +20,7 @@ export function FichaProduto({ produto, veiculos, mostrarDetalhes = false, tecni
         <span className="ficha-codigo"><small>CÓDIGO</small><b className="mono">{f.codigo}</b></span>
       </header>
       <div className="ficha-corpo">
-        <div className="ficha-foto">{produto.imagem ? <img src={produto.imagem} alt={"Foto real aprovada da peça física "+f.codigo} /> : <span>Foto real da peça em preparação</span>}</div>
+        <div className="ficha-foto">{fotosMobis!==undefined?<GaleriaFotosMobis key={produto.sku} sku={produto.sku} fotos={fotosMobis}/>:produto.imagem ? <img src={produto.imagem} alt={"Foto real aprovada da peça física "+f.codigo} /> : <span>Foto real da peça em preparação</span>}</div>
         <div className="ficha-texto">
           <h1>{f.titulo}</h1>
           {f.veiculos && <p className="ficha-veiculo">{f.veiculos}</p>}
@@ -30,7 +31,7 @@ export function FichaProduto({ produto, veiculos, mostrarDetalhes = false, tecni
           {produto.preco != null && <p className="v-preco">{brl(produto.preco)}</p>}
         </div>
       </div>
-      {mostrarDetalhes && <><section className="ficha-tecnica" aria-label="Ficha técnica">
+      {mostrarDetalhes && <>{fotosMobis!==undefined&&<section className="ficha-tecnica" aria-label="Descrição do produto"><h2>Descrição do produto</h2><p>{produto.descricao?.trim()||"Descrição detalhada em preparação."}</p></section>}<section className="ficha-tecnica" aria-label="Ficha técnica">
         <h2>Ficha técnica</h2>
         {tecnicaPiloto ? <dl className="ficha-mobis-especificacoes">{tecnicaPiloto.map(c => <div key={c.rotulo} className="ficha-mobis-linha">
           <span className="ficha-mobis-tecnico-icone"><IconePeca nome={c.icone} tamanho={30}/></span>
@@ -47,6 +48,7 @@ export function FichaProduto({ produto, veiculos, mostrarDetalhes = false, tecni
         {referenciasOem.length ? <ul>{referenciasOem.map((r, i) => <li key={`${r.valor}-${i}`}>{r.valor}</li>)}</ul> : <p>Referências em validação.</p>}
         <p>Confirme o código e o chassi antes de comprar ou montar.</p>
       </section>
+      {fotosMobis!==undefined&&<section className="ficha-tecnica" aria-label="Outras referências aprovadas"><h2>Outras referências aprovadas</h2>{(produto.referencias_aprovadas??[]).some(r=>r.tipo!=="oem"&&r.valor?.trim())?<dl className="ficha-tecnica-grade">{(produto.referencias_aprovadas??[]).filter(r=>r.tipo!=="oem"&&r.valor?.trim()).map((r,i)=><div key={i}><dt>{r.tipo}</dt><dd className="mono">{r.valor}</dd></div>)}</dl>:<p>Referências adicionais em validação.</p>}</section>}
       </>}
       {produto.whatsapp && <a className="ficha-wa" href={produto.whatsapp} target="_blank" rel="noopener noreferrer">Consultar com vendedor no WhatsApp</a>}
     </article>

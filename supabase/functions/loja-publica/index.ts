@@ -9,6 +9,8 @@ import { podeConsultarAplicacao, projetarAplicacaoLegada } from "../_shared/seo/
 import { cabecalhoIpConfigurado, guardarPublico, portaViaRpc, segredoDoLimite } from "../_shared/limite/publico.ts";
 import { aplicacaoCombinaMobis, textoSimples, montarBanners, montarVitrine, normalizarHost, veiculosDaFicha, opcoesVeiculo, produtosDoTipo, produtosDoVeiculo, SLUG_RE, TIPOS_VEICULO, tiposDoVeiculo, type Aplicacao } from "../_shared/loja/publica.ts";
 
+import { montarCascata } from "../_shared/loja/cascata.ts";
+
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const POR_PAGINA = 24;
@@ -129,6 +131,11 @@ Deno.serve(async (req) => {
   const { data: nos } = nosIds.length ? await sb.from("taxonomia_nos").select("id, nome, slug").in("id", nosIds) : { data: [] as { id: string; nome: string; slug: string }[] };
   const categorias = (nos ?? []).map((n: { id: string; nome: string; slug: string }) => ({ nome: n.nome, slug: n.slug, total: (pub ?? []).filter((p: { taxonomia_no_id: string | null }) => p.taxonomia_no_id === n.id).length }));
 
+  // A árvore comercial contém somente ancestrais homologados dos produtos já públicos.
+  const {data: nosCascata} = loja.slug === "mobis" && nosIds.length ? await sb.from("taxonomia_nos")
+    .select("id,pai_id,nome,slug,status").eq("perfil_ramo","autopecas").eq("status","aprovado").limit(1000) : {data:[]};
+  const categorias_cascata = loja.slug === "mobis" ? montarCascata(nosCascata ?? [], pub ?? []) : undefined;
+
   // filtros calculados do dado aprovado (categorias com ícone, montadoras, fabricantes); falha aqui não derruba a vitrine
   const { data: filtros } = await sb.rpc("filtros_da_vitrine", { p_loja: loja.id });
 
@@ -197,12 +204,21 @@ Deno.serve(async (req) => {
 
   // Ficha do produto (página do produto): pedido com { sku } devolve as aplicações aprovadas daquele produto publicado
   const skuFicha = typeof c?.sku === "string" && c.sku.length <= 80 && !/[\u0000-\u001F\u007F]/.test(c.sku) ? c.sku : "";
-  let ficha: { veiculos: ReturnType<typeof veiculosDaFicha> } | null = null;
+  let ficha: { veiculos: ReturnType<typeof veiculosDaFicha>; fotos?:string[] } | null = null;
   if (skuFicha) {
     let consultaFicha = sb.from("produtos").select("id").eq("loja_id", loja.id).eq("sku", skuFicha);
     consultaFicha = consultaFicha.eq("publicado", true).eq("situacao", "A");
     const { data: alvo } = await consultaFicha.maybeSingle();
-    if (alvo) ficha = { veiculos: veiculosDaFicha(apls, alvo.id as string) };
+    if (alvo) {
+      ficha = { veiculos: veiculosDaFicha(apls, alvo.id as string) };
+      if (loja.slug === "mobis") {
+        // Mesmo portão de fotos da página filha, somente o SKU público exato.
+        const { data: fotos } = await sb.from("imagens_publicaveis").select("url,principal,ordem")
+          .eq("loja_id", loja.id).eq("produto_id", alvo.id)
+          .order("principal", { ascending: false }).order("ordem").limit(8);
+        ficha.fotos = (fotos ?? []).map((i: {url:string}) => i.url);
+      }
+    }
   }
 
   // imagem principal aprovada de cada produto da página
@@ -244,7 +260,7 @@ Deno.serve(async (req) => {
       referencias_aprovadas: codigosAprovadosPorSku.get(produto.sku) ?? [],
     }));
 
-  const paginasPorSku: Record<string, { slug: string; titulo: string; modelo: string; status: string; motorizacao: string|null; ano_inicial: number|null; ano_final:number|null }[]> = {};
+  const paginasPorSku: Record<string, { slug: string; titulo: string; modelo: string; status: string; indexavel: boolean; motorizacao: string|null; ano_inicial: number|null; ano_final:number|null }[]> = {};
   if (loja.slug === "mobis" && idsPublicados.length) {
     let aq = sb.from("produto_aplicacoes")
       .select("produto_id,pagina_slug,pagina_titulo,modelo,status,pagina_indexavel,motorizacao,ano_inicial,ano_final")
@@ -257,6 +273,8 @@ Deno.serve(async (req) => {
       if (!sku || !a.pagina_slug || !a.pagina_titulo) continue;
       (paginasPorSku[sku] ??= []).push({
         slug: a.pagina_slug, titulo: a.pagina_titulo, modelo: a.modelo, status: a.status,
+        // Igual à ficha individual: flag legada não comprova autoridade SEO.
+        indexavel: false,
         motorizacao:a.motorizacao,ano_inicial:a.ano_inicial,ano_final:a.ano_final,
       });
     }
@@ -336,5 +354,5 @@ Deno.serve(async (req) => {
         paleta=Object.fromEntries(campos.map(c=>[c,publicavel[c]]));
     }
   }
-  return json({ loja: { nome: loja.nome, slug: loja.slug, ...faseCliente, whatsapp: /^55\d{10,11}$/.test(String(loja.whatsapp ?? "").replace(/\D/g, "")) ? String(loja.whatsapp).replace(/\D/g, "") : null }, tema, layout, paleta, logos_montadoras, politicas: politicasAprovadas ?? null, produtos, paginas_aplicacao: paginasPorSku, banners, total: count ?? produtos.length, pagina, por_pagina: POR_PAGINA, veiculos: opcoesVeiculo(apls), tipos: tiposDoVeiculo(apls), ficha, categorias, filtros: filtros ?? null });
+  return json({ loja: { nome: loja.nome, slug: loja.slug, ...faseCliente, whatsapp: /^55\d{10,11}$/.test(String(loja.whatsapp ?? "").replace(/\D/g, "")) ? String(loja.whatsapp).replace(/\D/g, "") : null }, tema, layout, paleta, logos_montadoras, politicas: politicasAprovadas ?? null, produtos, paginas_aplicacao: paginasPorSku, banners, total: count ?? produtos.length, pagina, por_pagina: POR_PAGINA, veiculos: opcoesVeiculo(apls), tipos: tiposDoVeiculo(apls), ficha, categorias, categorias_cascata, filtros: filtros ?? null });
 });

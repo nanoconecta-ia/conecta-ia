@@ -22,9 +22,9 @@ test("arrastar respeita ordem e limites; intervalo de giro fica entre 4 e 15s",(
   assert.equal(intervaloPublico(60),6);
 });
 
-test("três modelos reais, um SKU físico e nenhum bloco artificial",()=>{
-  assert.equal(MODELOS_VISUAIS_MOBIS.length,3);
-  assert.deepEqual(MODELOS_VISUAIS_MOBIS.map(m=>m.id),["oficial","tecnico","impacto"]);
+test("quatro modelos reais, um SKU físico e nenhum bloco artificial",()=>{
+  assert.equal(MODELOS_VISUAIS_MOBIS.length,4);
+  assert.deepEqual(MODELOS_VISUAIS_MOBIS.map(m=>m.id),["oficial","tecnico","impacto","hmi"]);
   for(const m of MODELOS_VISUAIS_MOBIS){
     assert.deepEqual([...m.blocos].sort(),[...BLOCOS_COMERCIAIS].sort());
     assert.equal(modeloVisualDaOrdem([...m.blocos]),m.id);
