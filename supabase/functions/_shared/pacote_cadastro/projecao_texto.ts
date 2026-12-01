@@ -52,7 +52,8 @@ export function projetarTextoCadastro(blingId: string, fatos: readonly FatoPubli
   if (nome.length > 120) throw new Error("Título excede 120 caracteres; revisar sem perder a identidade.");
   const resumo = nome + (valores("composicao").length ? ". " + valores("composicao").join("; ") + "." : ".");
   // Descrição principal autossuficiente, texto simples (marketplaces podem recusar HTML).
-  const textoCurto = [resumo, ...valores("restricao"), ...(linhasAplicacao.length ? ["Aplicações: ", ...linhasAplicacao] : [])].join("\n");
+  const refsPrincipais = (["fabricante","oem","ean"] as TipoFato[]).flatMap(tipo=>valores(tipo).map(v=>rotulos[tipo]+": "+v));
+  const textoCurto = [resumo, ...refsPrincipais, ...valores("restricao"), ...(linhasAplicacao.length ? ["Aplicações: ", ...linhasAplicacao] : [])].join("\n");
   if (textoCurto.length > 2000) throw new Error("Descrição principal excede o limite do piloto; revisão por canal obrigatória, sem truncar aplicações.");
   const linhas = (Object.keys(rotulos) as TipoFato[]).flatMap(tipo => valores(tipo).map(v => rotulos[tipo] + ": " + v));
   for (const a of linhasAplicacao) linhas.push("Aplicação homologada: " + a);
@@ -61,7 +62,7 @@ export function projetarTextoCadastro(blingId: string, fatos: readonly FatoPubli
   const descricao = linhas.map(l => "<p>" + esc(l) + "</p>").join("\n");
   if (descricao.length > 12000) throw new Error("Descrição técnica excede o limite do pacote.");
   const campos_bling: TextoERP = { nome, descricao_curta: textoCurto, descricao_complementar: descricao };
-  const palavras_chave = [...new Set(["produto","marca","oem","fabricante","ean","aplicacao"].flatMap(t => valores(t as TipoFato)))];
+  const palavras_chave = [...new Set([...["produto","marca","oem","fabricante","ean"].flatMap(t => valores(t as TipoFato)), ...linhasAplicacao])];
   return {
     bling_id: blingId, campos_bling,
     seo_conecta: { titulo: nome, descricao: resumo.length <= 160 ? resumo : nome, palavras_chave },
