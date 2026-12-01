@@ -2,6 +2,7 @@
 // JWT de administrador obrigatório. Apenas ENFILEIRA propostas — não executa IA,
 // não escreve no Bling, não aprova OEM, imagem, aplicação, tributo ou publicação.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { enfileirarPluginMcp } from "../_shared/agente/fila_plugin_mcp.ts";
 import { diagnosticoCadastro, planejarFila, type ProdutoMin, type ReceitaMin } from "../_shared/agente/fila.ts";
 import { filtrarLoteCatalogo, validarSelecaoCatalogo, type EscopoCatalogo, type ProdutoParaFila } from "../_shared/agente/catalogo_lotes.ts";
 
@@ -32,7 +33,7 @@ Deno.serve(async (req) => {
   const escopo: EscopoCatalogo | null = corpo?.escopo === "selecionados" || corpo?.escopo === "todos_ativos" ? corpo.escopo : null;
   const ids = corpo?.produto_ids ?? [];
   if (!lojaId || !/^[0-9a-f]{8}-[0-9a-f-]{27,36}$/i.test(lojaId)) return json({ erro: "Loja inválida." }, 400);
-  if (acao !== "relatorio" && acao !== "enfileirar") return json({ erro: "Ação não suportada." }, 400);
+  if (acao !== "relatorio" && acao !== "enfileirar" && acao !== "enfileirar_mcp") return json({ erro: "Ação não suportada." }, 400);
   const erroSelecao = validarSelecaoCatalogo(escopo, ids);
   if (erroSelecao) return json({ erro: erroSelecao }, 400);
   const limite = Math.min(Math.max(Number(corpo?.limite) || 25, 1), 50);
@@ -40,6 +41,12 @@ Deno.serve(async (req) => {
   if (erroPermissao || pode !== true) return json({ erro: "Somente administrador autorizado pode iniciar enriquecimento." }, 403);
 
   const sb = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  if (acao === "enfileirar_mcp") {
+    if (escopo !== "selecionados" || corpo?.confirmar !== true || ids.length > 50 || ![1,10,25,50].includes(corpo?.limite) || ids.length > corpo.limite)
+      return json({erro:"Confirme a seleção explícita de até 1, 10, 25 ou 50 produtos para o plugin MCP."},400);
+    try { return json(await enfileirarPluginMcp(sb,lojaId,ids)); }
+    catch { return json({erro:"Enfileiramento MCP não confirmado. Confira as tarefas existentes antes de repetir."},503); }
+  }
   const produtos: ProdutoParaFila[] = [];
   // Lê por páginas para não truncar em 1000 (limite padrão PostgREST).
   for (let offset = 0; offset < MAX_PRODUTOS; offset += TAMANHO_LEITURA) {
