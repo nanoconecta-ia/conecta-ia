@@ -2200,13 +2200,36 @@ async function auditarIdentidadeBling(bling, dados, sku) {
     if (!bling) return falha("Leitura do Bling indisponível.");
     if (!sku || sku.length > 80) return falha("SKU inválido.");
     try {
-        const r = await bling.ler("bling.produtos.consultar", {
-            sku
-        });
-        const lista = r.corpo?.data;
-        if (r.status !== 200 || !Array.isArray(lista) || lista.length >= 100) return falha("Consulta por SKU inconclusiva ou truncada; conferir paginação.");
         const candidatos = new Map();
-        const porSku = lista.map(resumo).filter((p)=>p.codigo === sku);
+        const porSku = [];
+        const ids = new Set();
+        for (const [criterio, situacao] of [
+            [
+                2,
+                "A"
+            ],
+            [
+                3,
+                "I"
+            ],
+            [
+                4,
+                "E"
+            ]
+        ]){
+            const r = await bling.ler("bling.produtos.consultar", {
+                sku,
+                criterio
+            });
+            const lista = r.corpo?.data;
+            if (r.status !== 200 || !Array.isArray(lista) || lista.length >= 100) return falha("Consulta por SKU inconclusiva ou truncada; conferir paginação.");
+            for (const row of lista){
+                const p = resumo(row);
+                if (p.codigo !== sku || p.situacao !== situacao || !idValido(p.id) || ids.has(p.id)) return falha("Listagem de situação inconsistente.");
+                ids.add(p.id);
+                porSku.push(p);
+            }
+        }
         if (!porSku.length) return falha("Nenhum código exato encontrado; não autoriza recadastro.");
         if (porSku.length > 20 || porSku.some((p)=>!idValido(p.id))) return falha("Conjunto de candidatos inválido ou acima do limite de auditoria.");
         for (const p of porSku){
@@ -2214,11 +2237,7 @@ async function auditarIdentidadeBling(bling, dados, sku) {
                 id: p.id
             });
             const atual = resumo(lido.corpo?.data);
-            if (lido.status !== 200 || atual.id !== p.id || atual.codigo !== sku || ![
-                "A",
-                "I",
-                "E"
-            ].includes(atual.situacao)) return falha("Identidade ou situação alterada/inconclusiva na leitura por ID.");
+            if (lido.status !== 200 || atual.id !== p.id || atual.codigo !== sku || atual.situacao !== p.situacao) return falha("Identidade ou situação alterada/inconclusiva na leitura por ID.");
             candidatos.set(atual.id, atual);
         }
         const gtins = [
@@ -2269,7 +2288,7 @@ async function auditarIdentidadeBling(bling, dados, sku) {
             gtins_invalidos: invalidos,
             bloqueios,
             escrita_liberada: false,
-            escopo: "SKU exato (todos os estados retornados pela API) e GTIN de candidatos (somente ativos); não verifica notas, OEM, fornecedor ou identidade física.",
+            escopo: "SKU exato (consultas separadas de ativos, inativos e excluídos) e GTIN de candidatos (somente ativos); não verifica notas, OEM, fornecedor ou identidade física.",
             aviso: "Nenhum mestre escolhido, nenhum registro alterado. A aprovação e a conciliação documental são etapas distintas."
         };
     } catch  {
@@ -8560,7 +8579,11 @@ class BlingLeituraReal {
     async ler(ferramenta, args) {
         let caminho;
         if (ferramenta === "bling.produtos.confirmar" && args.id && /^\d+$/.test(args.id)) caminho = `/produtos/${args.id}`;
-        else if (ferramenta === "bling.produtos.consultar" && args.sku) caminho = `/produtos?codigos[]=${encodeURIComponent(args.sku)}&criterio=5&limite=100&pagina=1`;
+        else if (ferramenta === "bling.produtos.consultar" && args.sku && (args.criterio === undefined || [
+            2,
+            3,
+            4
+        ].includes(args.criterio))) caminho = `/produtos?codigos[]=${encodeURIComponent(args.sku)}&criterio=${args.criterio ?? 5}&limite=100&pagina=1`;
         else if (ferramenta === "bling.categorias.consultar") caminho = `/categorias/produtos?pagina=1&limite=100`;
         else if (ferramenta === "bling.produtos.consultar_ativos" && args.sku) caminho = `/produtos?codigos[]=${encodeURIComponent(args.sku)}&criterio=2&limite=100`;
         else if (ferramenta === "bling.produtos.consultar_ativos" && args.gtin && /^\d{8,14}$/.test(args.gtin)) caminho = `/produtos?gtins[]=${args.gtin}&criterio=2&limite=100`;
