@@ -70,7 +70,7 @@ try{
     const label=el.querySelector(":scope > span:nth-child(2)");
     return {x:el.offsetLeft,y:el.offsetTop,w:el.clientWidth,nome:label?.textContent,label:label?.getBoundingClientRect().width??0,semCorte:!!label&&label.scrollWidth<=label.clientWidth+1};
   }));
-  assert.equal(medidasLateral.length,7);
+  assert.equal(medidasLateral.length,8,"oito departamentos na cascata lateral");
   const placasLaterais=await listaLateral.locator("button").evaluateAll(els=>els.map(el=>{
     const placa=el.querySelector(":scope > :first-child .ma-icone")??el.firstElementChild;
     const label=el.querySelector(":scope > span:nth-child(2)");
