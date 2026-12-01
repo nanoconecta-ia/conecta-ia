@@ -14,6 +14,6 @@ export function qualidadeFila(p: BaseQualidadeFila, taxonomia: string|null, dado
   ];
   const atendidos=criterios.filter(([,v])=>v).length;
   const nota=Math.round(100*atendidos/criterios.length);
-  const nivel=p.situacao!=="A"||nota<60?"vermelho":nota<100?"amarelo":"verde";
+  const nivel: "vermelho"|"amarelo"|"verde"=p.situacao!=="A"||nota<60?"vermelho":nota<100?"amarelo":"verde";
   return {nota,nivel,criterios,atendidos};
 }
