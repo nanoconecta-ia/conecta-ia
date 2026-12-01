@@ -1,3 +1,4 @@
+import { auditarIdentidadeBling } from "./identidade_bling.ts";
 // Handlers das ferramentas ATIVAS do registro. Cada um recebe a entrada já validada pelo esquema e o contexto da loja.
 // Nenhum handler escreve no Bling: as ferramentas "preparar_*" só montam PROPOSTA; quem escreve é o executor, depois da aprovação.
 import { registrarResumo } from "./atividade.ts";
@@ -274,6 +275,7 @@ export const HANDLERS: Record<string, Handler> = {
   "engenharia.taxonomia.buscar": (e, c) => c.dados.buscarTaxonomia(e.texto),
   "bling.status.consultar": (_e, c) => c.dados.statusBling(),
   "bling.produtos.consultar": async (e, c) => {
+    if (e.auditar_identidade === true) return auditarIdentidadeBling(c.bling, c.dados, e.sku);
     const r = await produtoNoBling(c, e.sku);
     return "erro" in r ? r : { fonte: "Bling (leitura em tempo real)", lido_em: new Date().toISOString(), produto: filtrarProdutoBling(r.produto) };
   },
