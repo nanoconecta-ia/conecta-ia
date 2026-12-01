@@ -12,7 +12,7 @@ import { montarCorpoProduto } from "./bling_campos.ts";
 import type { ClienteDados } from "./dados.ts";
 
 export interface Humano { userId: string; lojaId: string }
-export interface DepsAcoes { rpc: Rpc; dados: ClienteDados; /** leitura real do Bling (nunca escreve) */ blingLeitura?: PortaBling; /** escrita real do Bling (lista fechada; desligada sem BLING_ESCRITA_REAL=1) */ blingEscrita?: PortaBling }
+export interface DepsAcoes { rpc: Rpc; dados: ClienteDados; /** Configuração EXCLUSIVAMENTE do servidor, jamais do body do cliente. */ cadastroMobisReal?: boolean; /** leitura real do Bling (nunca escreve) */ blingLeitura?: PortaBling; /** escrita real do Bling (lista fechada; desligada sem BLING_ESCRITA_REAL=1) */ blingEscrita?: PortaBling }
 export interface Resposta { status: number; corpo: Record<string, unknown> }
 
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -104,6 +104,22 @@ export async function acaoAprovacoes(c: Record<string, any>, h: Humano, d: DepsA
         if (!Array.isArray(itens) || itens.length !== 1) return erro(409, "Piloto: exatamente um item aprovado por proposta.");
         const relatorio = await preflightCadastro(d.blingLeitura, d.dados, h.lojaId, itens[0]);
         return ok({ relatorio, aviso: "Somente leitura; não libera escrita no ERP." });
+      }
+      case "executar_cadastro_real": {
+        // Rota explícita do grid/painel humano: sem alterar a rota genérica ou o MCP.
+        if(h.lojaId.toLowerCase()!==MOBIS_LOJA_ID||d.cadastroMobisReal!==true)
+          return erro(403, "Escrita cadastral controlada não habilitada para esta sessão.", "cadastro_real_desligado");
+        if(!uuid(c.proposta_id)) return erro(400,"Informe proposta_id.");
+        if(!d.blingEscrita||d.blingEscrita.escritaLigada!==true||d.blingEscrita.simulado)
+          return erro(409,"Porta de escrita real desligada; nada foi enviado.");
+        const itens=await rpcOu(d,"agente_proposta_validar",{p_loja:h.lojaId,p_proposta:c.proposta_id}) as ItemExecucao[];
+        if(!Array.isArray(itens)||itens.length!==1) return erro(409,"Piloto: exatamente um item aprovado.");
+        const item=itens[0];
+        const excecao={habilitadaNoServidor:true as const,item,dados:d.dados};
+        if(blingEscritaNegadaPorPolitica(h.lojaId,item.operacao,excecao))return erro(403,"Campo ou operação fora do cadastro controlado.");
+        const rel=await executarProposta({rpc:d.rpc,bling:d.blingEscrita,lojaId:h.lojaId,propostaId:c.proposta_id,cadastroMobis:excecao});
+        if(rel.erro)return erro(409,rel.erro);
+        return ok({relatorio:rel, aviso:"Confirme separadamente a operação ERP e o espelho antes de publicar."});
       }
       case "executar": {
         // Executa o que foi APROVADO. Travas em camadas para escrever no Bling: segredo BLING_ESCRITA_REAL, ferramenta ativa no registro,
