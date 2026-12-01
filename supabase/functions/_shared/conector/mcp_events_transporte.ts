@@ -28,7 +28,7 @@ export function transporteEventos(hosts:ReadonlySet<string>){
    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),TEMPO);
    try {
     // DNS tem prazo também. Não faz fetch posterior por hostname (evita rebinding).
-    const ips=await Promise.race([lookup(u.hostname,{all:true}),new Promise<never>((_,reject)=>ctrl.signal.addEventListener("abort",()=>reject(Error("timeout")),{once:true}))]);
+    const ips=await Promise.race([lookup(u.hostname,{all:true,family:4}),new Promise<never>((_,reject)=>ctrl.signal.addEventListener("abort",()=>reject(Error("timeout")),{once:true}))]);
     if(!ips.length||ips.some(x=>x.family!==4||!ipv4Publico(x.address)))throw Error("DNS não público ou não suportado");
     const ip=ips[0].address;
     return await new Promise((resolve,reject)=>{
