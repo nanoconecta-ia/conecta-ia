@@ -21,10 +21,17 @@ export async function preflightCadastro(bling: PortaBling | undefined, dados: Cl
   try {
     const {data:espelho,error}=await dados.from("produtos").select("id,loja_id,bling_id,sku,situacao").eq("loja_id",lojaId).eq("id",item.produto_id).maybeSingle();
     if(error||!espelho||espelho.loja_id!==lojaId||String(espelho.id)!==item.produto_id||String(espelho.bling_id)!==item.alvo||espelho.situacao!=="A"||typeof espelho.sku!=="string"||!espelho.sku) return falha("Espelho não corresponde ao ID ativo na mesma loja.");
-    const consulta=await bling.ler("bling.produtos.consultar",{sku:espelho.sku});
-    const lista=(consulta.corpo as any)?.data;
-    if(consulta.status!==200||!Array.isArray(lista)||lista.length>=100) return falha("Busca de históricos incompleta.");
-    const exatos=lista.filter((p:any)=>p?.codigo===espelho.sku);
+    // criterio=5 não é prova de inclusão dos excluídos na API real.
+    const exatos:any[]=[];
+    for(const [criterio,situacao] of [[2,"A"],[3,"I"],[4,"E"]] as const){
+      const consulta=await bling.ler("bling.produtos.consultar",{sku:espelho.sku,criterio});
+      const lista=(consulta.corpo as any)?.data;
+      if(consulta.status!==200||!Array.isArray(lista)||lista.length>=100) return falha("Busca de históricos incompleta.");
+      for(const p of lista){
+        if(p?.codigo!==espelho.sku||p.situacao!==situacao) return falha("Listagem por estado inconsistente.");
+        exatos.push(p);
+      }
+    }
     if(!exatos.length||exatos.length>20) return falha("Conjunto de históricos inconclusivo.");
     const ids=new Set<string>(),gtins=new Set<string>();
     let ativos=0,alvoLido=false;
@@ -34,7 +41,7 @@ export async function preflightCadastro(bling: PortaBling | undefined, dados: Cl
       ids.add(id);
       const r=await bling.ler("bling.produtos.confirmar",{id});
       const x=(r.corpo as any)?.data;
-      if(r.status!==200||!x||String(x.id)!==id||x.codigo!==espelho.sku||!["A","I","E"].includes(x.situacao)) return falha("Detalhe de histórico inconclusivo.");
+      if(r.status!==200||!x||String(x.id)!==id||x.codigo!==espelho.sku||x.situacao!==p.situacao) return falha("Detalhe de histórico inconclusivo.");
       if(x.situacao==="A") ativos++;
       if(id===item.alvo){
         alvoLido=true;
