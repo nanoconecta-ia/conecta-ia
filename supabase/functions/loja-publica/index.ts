@@ -260,7 +260,7 @@ Deno.serve(async (req) => {
       referencias_aprovadas: codigosAprovadosPorSku.get(produto.sku) ?? [],
     }));
 
-  const paginasPorSku: Record<string, { slug: string; titulo: string; modelo: string; status: string; motorizacao: string|null; ano_inicial: number|null; ano_final:number|null }[]> = {};
+  const paginasPorSku: Record<string, { slug: string; titulo: string; modelo: string; status: string; indexavel: boolean; motorizacao: string|null; ano_inicial: number|null; ano_final:number|null }[]> = {};
   if (loja.slug === "mobis" && idsPublicados.length) {
     let aq = sb.from("produto_aplicacoes")
       .select("produto_id,pagina_slug,pagina_titulo,modelo,status,pagina_indexavel,motorizacao,ano_inicial,ano_final")
@@ -273,6 +273,8 @@ Deno.serve(async (req) => {
       if (!sku || !a.pagina_slug || !a.pagina_titulo) continue;
       (paginasPorSku[sku] ??= []).push({
         slug: a.pagina_slug, titulo: a.pagina_titulo, modelo: a.modelo, status: a.status,
+        // Igual à ficha individual: flag legada não comprova autoridade SEO.
+        indexavel: false,
         motorizacao:a.motorizacao,ano_inicial:a.ano_inicial,ano_final:a.ano_final,
       });
     }

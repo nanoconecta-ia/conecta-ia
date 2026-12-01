@@ -76,7 +76,7 @@ async function abrir(flags, width = 1280, erro = false, cenarioFlash = false, fa
       paginas_aplicacao:cenarioFlash ? {CI003000:[
         {slug:"hyundai-hr-motor-d4cb",titulo:"Motor parcial 2.5 D4CB para Hyundai HR",modelo:"Hyundai HR",status:"aprovado",indexavel:true},
         {slug:"kia-bongo-motor-d4cb",titulo:"Motor parcial 2.5 D4CB para Kia Bongo",modelo:"Kia Bongo K2500",status:"aprovado",indexavel:true},
-        {slug:"pendente-nao-publicado",titulo:"Aplicação em estudo",modelo:"Outro",status:"a_confirmar"}]} : {},
+        {slug:"pendente-nao-publicado",titulo:"Aplicação em estudo",modelo:"Outro",status:"a_confirmar"}]} : flags.previaSimulada ? {CI003696:[{slug:"legada-sem-prova",titulo:"Aplicação legada",modelo:"Hyundai HR",status:"aprovado",indexavel:false}]} : {},
       veiculos:[{modelo:"Hyundai HR",motor:"2.5 16V",de:2013,ate:2022},{modelo:"Kia Bongo K2500",motor:"2.5 16V",de:2013,ate:2022}],
       categorias:flags.categoriaSimulada ? [{nome:"Motor",slug:"motor",total:1}] : [], total:flags.previaSimulada?1:0, pagina:1, por_pagina:24
     })});
@@ -345,7 +345,8 @@ try {
     assert.equal(await page.locator(".m2-foto-produto .ico-peca").count(),0,"não substituir fotografia por ícone de sistema");
     assert.equal(await page.locator(".m2-foto-produto .m2-sem-foto-real").count(),1,"quadro sem fotografia real é identificado claramente");
     assert.equal(await page.locator(".m2-foto-produto").evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(255, 255, 255)","fundo branco puro no catálogo");
-    assert.equal(await page.locator(".m2-foto-link").getAttribute("href"),"#/p/mobis/CI003696","foto da peça abre ficha do SKU físico, não WhatsApp");
+    assert.equal(await page.locator(".m2-foto-link").getAttribute("href"),"#/p/mobis/CI003696","foto da peça abre ficha do SKU físico, não WhatsApp nem aplicação legada sem prova");
+    assert.equal(await page.locator('a[href*="legada-sem-prova"]').count(),0,"aprovação legada sem indexação não cria link para página filha");
 
     assert.equal(await page.locator(".gcv3-cta").getAttribute("href"),"#/loja/mobis/veiculo/HR",
       "produto de prévia nunca entra no banner automaticamente: só aparecem os veículos institucionais");

@@ -66,7 +66,7 @@ const brl=(n:number)=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"}
 const para=(id:string)=>document.getElementById(id)?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
 /** Links por veículo somente para aplicações tecnicamente aprovadas. */
 const aplicacoesPublicas = (paginas: PaginaAplicacao[] | undefined) =>
-  (paginas ?? []).filter(p => p.status === "aprovado");
+  (paginas ?? []).filter(p => p.status === "aprovado" && p.indexavel === true && /^[a-z0-9-]{4,110}$/.test(p.slug));
 
 export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veiculo"|"sistema"|"empresa";valor:string}}) {
   const [dados,setDados]=useState<Resposta|null>(null);
