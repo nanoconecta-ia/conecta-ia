@@ -775,7 +775,7 @@ async function idDoSku(admin, lojaId, sku) {
     const { data } = await admin.from("produtos").select("id").eq("loja_id", lojaId).eq("sku", sku).maybeSingle();
     return data?.id ?? null;
 }
-async function proporEnriquecimento(admin, lojaId, e) {
+async function proporEnriquecimento(admin, lojaId, e, produtoVerificado) {
     const sku = txt(e.sku, 80), campo = txt(e.campo, 40), fonte = txt(e.fonte, 400);
     if (!sku) return {
         erro: "Informe o SKU do produto."
@@ -793,7 +793,7 @@ async function proporEnriquecimento(admin, lojaId, e) {
     if (problema) return {
         erro: problema
     };
-    const produtoId = await idDoSku(admin, lojaId, sku);
+    const produtoId = produtoVerificado ?? await idDoSku(admin, lojaId, sku);
     if (!produtoId) return {
         erro: "Produto não encontrado nesta loja."
     };
