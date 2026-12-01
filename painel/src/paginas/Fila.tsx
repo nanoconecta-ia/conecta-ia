@@ -87,7 +87,7 @@ export function Fila({loja}:{loja:Loja}){
  const grupos=(dados?.produtos??[]).map(p=>resumo(p,dados!)).filter(g=>g.total>0||(g.tarefa&&g.tarefa.status!=="concluida")).sort((a,b)=>a.qualidade.nota-b.qualidade.nota||(a.p.sku??"").localeCompare(b.p.sku??""));
  const visiveis=grupos.filter(g=>(filtroQualidade==="todos"||g.qualidade.nivel===filtroQualidade)&&(filtroSituacao==="todos"||(filtroSituacao==="ativos"?g.p.situacao==="A":g.p.situacao!=="A"))&&[g.p.sku,g.p.nome,g.p.marca,g.nos.map(n=>n.nome).join(" "),...g.aplicacoes.map(a=>a.modelo)].some(v=>(v??"").toLowerCase().includes(busca.toLowerCase())));
  const ficha=grupos.find(g=>g.p.id===aberto);
- const idsValidos=selecionados.filter(id=>grupos.some(g=>g.p.id===id&&g.p.situacao==="A"&&!!g.p.sku&&!!g.p.bling_id));
+ const idsValidos=selecionados.filter(id=>visiveis.some(g=>g.p.id===id&&g.p.situacao==="A"&&!!g.p.sku&&!!g.p.bling_id));
  async function decidir(id:string,decisao:"aprovar"|"rejeitar"){
   setOcupado(id);setErro("");
   try{const r=await supabase.functions.invoke("assistente",{body:{loja_id:loja.id,acao:"decidir",id,decisao}});
@@ -95,7 +95,7 @@ export function Fila({loja}:{loja:Loja}){
   }catch{setErro("Falha ao registrar a decisão.");}finally{setOcupado("");}
  }
  async function compartilharMcp(id?:string){
-  const alvos=grupos.filter(g=>g.p.situacao==="A"&&!!g.p.sku&&(id?g.p.id===id:idsValidos.includes(g.p.id))).slice(0,id?1:lote);
+  const alvos=grupos.filter(g=>g.p.situacao==="A"&&!!g.p.sku&&!!g.p.bling_id&&(id?g.p.id===id:idsValidos.includes(g.p.id))).slice(0,id?1:lote);
   if(!pode||envio||!alvos.length)return;
   setEnvio(true);setAvisoMcp("");
   try{
@@ -135,7 +135,7 @@ export function Fila({loja}:{loja:Loja}){
    <h2>{ficha.p.nome}</h2><p>SKU: {ficha.p.sku??"Pendente"} · ID Bling: {ficha.p.bling_id??"Pendente"}</p>
    <div className="fila-ma-nota ficha-nota" style={{color:cores[ficha.qualidade.nivel]}}><strong>{ficha.qualidade.nota}% · {rotulos[ficha.qualidade.nivel]}</strong><progress max={100} value={ficha.qualidade.nota} aria-label="Completude da ficha"/><small>{ficha.qualidade.criterios.filter(([,ok])=>ok).length} de {ficha.qualidade.criterios.length} critérios atendidos</small></div>
    <ul className="fila-ma-checklist">{ficha.qualidade.criterios.map(([n,ok])=><li key={n} data-ok={ok}>{ok?"✓":"○"} {n}</li>)}</ul>
-   <button disabled={!pode||envio||ficha.p.situacao!=="A"||!ficha.p.sku} onClick={()=>void compartilharMcp(ficha.p.id)}>Enriquecer este produto via plugin MCP</button><h3>Dados atuais no espelho</h3><dl className="catalogo-ficha-campos">{[["Marca",ficha.p.marca],["GTIN/EAN",ficha.p.gtin],["Categoria Bling",ficha.p.categoria_bling_id],["Taxonomia",ficha.nos.map(n=>n.nome).join(" › ")],["Peso (kg)",ficha.p.peso_kg],["Largura (cm)",ficha.p.largura_cm],["Altura (cm)",ficha.p.altura_cm],["Profundidade (cm)",ficha.p.profundidade_cm],["Saldo espelhado",ficha.p.estoque],["Última sincronização",ficha.p.sincronizado_em]].map(([n,v])=><div key={n}><dt>{n}</dt><dd>{texto(v)}</dd></div>)}</dl>
+   <button disabled={!pode||envio||ficha.p.situacao!=="A"||!ficha.p.sku||!ficha.p.bling_id} onClick={()=>void compartilharMcp(ficha.p.id)}>Enriquecer este produto via plugin MCP</button><h3>Dados atuais no espelho</h3><dl className="catalogo-ficha-campos">{[["Marca",ficha.p.marca],["GTIN/EAN",ficha.p.gtin],["Categoria Bling",ficha.p.categoria_bling_id],["Taxonomia",ficha.nos.map(n=>n.nome).join(" › ")],["Peso (kg)",ficha.p.peso_kg],["Largura (cm)",ficha.p.largura_cm],["Altura (cm)",ficha.p.altura_cm],["Profundidade (cm)",ficha.p.profundidade_cm],["Saldo espelhado",ficha.p.estoque],["Última sincronização",ficha.p.sincronizado_em]].map(([n,v])=><div key={n}><dt>{n}</dt><dd>{texto(v)}</dd></div>)}</dl>
    <h4>Descrição curta</h4><p>{txt(ficha.p.descricao_curta)}</p><h4>Descrição complementar</h4><p>{txt(ficha.p.descricao_complementar)}</p>
    <h3>Propostas de campos — antes e depois</h3><div className="rolagem fila-ma-comparacao"><table><thead><tr><th>Campo</th><th>Atual</th><th>Proposto</th><th>Fonte / confiança</th><th>Decisão</th></tr></thead><tbody>{ficha.itens.filter(i=>i.status==="a_confirmar").map(i=><tr key={i.id}><td>{i.campo}</td><td>{txt((ficha.p as unknown as Record<string,unknown>)[({marca_peca:"marca",descricao_longa:"descricao_complementar",categoria_sugerida:"categoria_bling_id"} as Record<string,string>)[i.campo]??i.campo])}</td><td>{txt(i.valor)}</td><td>{i.fonte??"Sem fonte"} · {i.confianca==null?"—":Math.round(i.confianca*100)+"%"}</td><td><button disabled={!pode||!!ocupado||!i.fonte} onClick={()=>void decidir(i.id,"aprovar")}>Aprovar</button><button className="perigo" disabled={!pode||!!ocupado} onClick={()=>void decidir(i.id,"rejeitar")}>Rejeitar</button></td></tr>)}</tbody></table></div>
    <h3>Códigos e intercâmbios</h3>{ficha.codigos.length?ficha.codigos.map(c=><p key={c.id}><strong>{c.tipo}: {c.valor}</strong> · {c.status} · {c.fonte??"Sem fonte"}</p>):<p>Nenhum código registrado.</p>}
