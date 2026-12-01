@@ -38,3 +38,17 @@ test("confere ERP e espelho por ID e loja, sem liberar publicação", () => {
   assert.deepEqual(conferirTextoEspelhado("loja-a","123",c,erp,{...espelho,descricao_curta:"antiga"}).divergencias,["conecta:descricao_curta"]);
   assert.deepEqual(conferirTextoEspelhado("loja-a","123",c,{...erp,descricaoComplementar:"antiga"},espelho).divergencias,["bling:descricao_complementar"]);
 });
+
+test("intercâmbio direto mantém a marca física e separa busca técnica de SEO comercial", () => {
+  const r = projetarTextoCadastro("123", fatos, [
+    {marca:"Concorrente A",codigo:"ALT-001",relacao:"equivalencia_validada",evidencia_ids:["a","b"]},
+    {marca:"Concorrente B",codigo:"ALT-002",relacao:"referencia_cruzada",evidencia_ids:["c"]},
+  ]);
+  assert.equal(r.campos_bling.nome,"Jogo de parafusos de cabeçote — Marca Teste");
+  assert.match(r.campos_bling.descricao_complementar,/Equivalência validada: Concorrente A — ALT-001/);
+  assert.match(r.campos_bling.descricao_complementar,/Referência cruzada \(não implica equivalência\): Concorrente B — ALT-002/);
+  assert.deepEqual(r.referencias_busca_tecnica.map(i=>i.codigo),["ALT-001"]);
+  assert.ok(!r.seo_conecta.palavras_chave.includes("Concorrente A"));
+  assert.equal(r.escrita_liberada,false);
+  assert.throws(()=>projetarTextoCadastro("123",fatos,[{marca:"A",codigo:"X",relacao:"equivalencia_validada",evidencia_ids:["a","a"]}]));
+});
