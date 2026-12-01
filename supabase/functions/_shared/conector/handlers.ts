@@ -206,7 +206,10 @@ export const HANDLERS: Record<string, Handler> = {
     return { ...r.interpretacao, perguntas: r.perguntas, avisos: [...r.avisos, ...(glossarioIndisponivel ? ["Glossário de motores indisponível: nenhum motor é presumido."] : [])], motor: r.motor, ano_e_motor: false };
   },
   "engenharia.loja.condicoes": (e, c) => rpc(c, "condicoes_comerciais", { p_loja: c.lojaId, p_cep: e.cep ?? null }),
-  "conecta.enriquecimento.pendentes": (e, c) => c.dados.itensPendentes(e.limite, e.modo),
+  "conecta.enriquecimento.pendentes": async (e, c) => {
+    if (e.tarefa_id && e.modo === "campos") return { erro: "Use modo pesquisa para consultar uma tarefa pelo ID." };
+    return c.dados.itensPendentes(e.limite, e.modo ?? (e.tarefa_id ? "pesquisa" : undefined), e.tarefa_id);
+  },
   "conecta.enriquecimento.reivindicar": async (e, c) => {
     const dono = donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null});
     if(!dono)return {erro:"Reserva exige credencial de plugin MCP autenticada."};

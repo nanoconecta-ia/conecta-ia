@@ -3248,6 +3248,10 @@ const uuid = {
     type: "string",
     pattern: "^[0-9a-fA-F-]{36}$"
 };
+const idTarefa = {
+    type: "string",
+    pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+};
 const sku = {
     type: "string",
     minLength: 1,
@@ -3501,7 +3505,7 @@ const FERRAMENTAS_CONECTOR = [
     ]), livre, "Leitura do catálogo técnico global; nada é deduzido quando não há registro.", {
         estado: "ativa"
     }),
-    leitura("conecta.enriquecimento.pendentes", "conecta", "Consulta da fila: modo campos retorna propostas pendentes com SKU e ID; modo pesquisa retorna até 50 produtos com tarefas persistentes na fila, identidade e elegibilidade preliminar. Não executa nem reivindica tarefas.", obj({
+    leitura("conecta.enriquecimento.pendentes", "conecta", "Consulta da fila: modo campos retorna propostas pendentes com SKU e ID; modo pesquisa retorna até 50 produtos com tarefas persistentes na fila, identidade e elegibilidade preliminar. Em pesquisa, informe tarefa_id para consultar apenas esse ID, a autorização MCP, pausa e trava. Consulta sem reserva.", obj({
         limite: {
             type: "integer",
             minimum: 1,
@@ -3513,15 +3517,13 @@ const FERRAMENTAS_CONECTOR = [
                 "campos",
                 "pesquisa"
             ]
-        }
+        },
+        tarefa_id: idTarefa
     }), lista(livre, 50), "Leitura da fila por loja, sem execução.", {
         estado: "ativa"
     }),
     proposta("conecta.enriquecimento.reivindicar", "conecta", "Reserva a solicitação de enriquecimento criada pelo clique do lojista. Envie o tarefa_id do evento ou da tarefa escolhida na fila. Retorna apenas a reserva daquele ID e a identidade do produto no espelho.", obj({
-        tarefa_id: {
-            type: "string",
-            pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-        }
+        tarefa_id: idTarefa
     }, [
         "tarefa_id"
     ]), livre, "LOW", {
@@ -6637,7 +6639,12 @@ const HANDLERS = {
             p_loja: c.lojaId,
             p_cep: e.cep ?? null
         }),
-    "conecta.enriquecimento.pendentes": (e, c)=>c.dados.itensPendentes(e.limite, e.modo),
+    "conecta.enriquecimento.pendentes": async (e, c)=>{
+        if (e.tarefa_id && e.modo === "campos") return {
+            erro: "Use modo pesquisa para consultar uma tarefa pelo ID."
+        };
+        return c.dados.itensPendentes(e.limite, e.modo ?? (e.tarefa_id ? "pesquisa" : undefined), e.tarefa_id);
+    },
     "conecta.enriquecimento.reivindicar": async (e, c)=>{
         const dono = donoMcp(c);
         if (!dono) return {
@@ -8531,6 +8538,7 @@ return { resumirTurno: resumirTurno, montarDiagnostico: montarDiagnostico };
 
 // ---------- supabase/functions/_shared/conector/dados.ts ----------
 const __m50 = (() => {
+const { ehTipoMcp: ehTipoMcp } = __m23;
 const { montarDiagnostico: montarDiagnostico } = __m51;
 const lim = (v, padrao = 10, max = 20)=>Math.min(Math.max(Number.isInteger(v) ? v : padrao, 1), max);
 const seguro = (s)=>s.replace(/[%,()*\\]/g, " ").trim().slice(0, 80);
@@ -8604,31 +8612,45 @@ function dadosSupabase(c, lojaId) {
             const { data, error } = await consulta.maybeSingle();
             return error ? null : data ?? null;
         },
-        async itensPendentes (limite, modo = "campos") {
+        async itensPendentes (limite, modo = "campos", tarefaId) {
             if (modo === "pesquisa") {
                 const grupos = new Map();
-                const max = lim(limite, 10, 50);
-                for(let offset = 0; offset < 10000 && grupos.size < max; offset += 200){
-                    const r = await c.from("enriquecimento_tarefas").select("id, produto_id, tipo, status, criado_em").eq("loja_id", lojaId).eq("status", "na_fila").order("criado_em").order("id").range(offset, offset + 199);
+                const tarefas = ()=>c.from("enriquecimento_tarefas").select("id, produto_id, tipo, status, criado_em").eq("loja_id", lojaId);
+                if (tarefaId) {
+                    const r = await tarefas().eq("id", tarefaId).limit(1);
                     if (r.error || !Array.isArray(r.data)) throw new Error("Fila de pesquisa indisponível.");
-                    for (const t of r.data){
-                        if (grupos.has(t.produto_id)) grupos.get(t.produto_id).push(t);
-                        else if (grupos.size < max) grupos.set(t.produto_id, [
-                            t
-                        ]);
+                    const t = r.data[0];
+                    if (t) grupos.set(t.produto_id, [
+                        t
+                    ]);
+                } else {
+                    const max = lim(limite, 10, 50);
+                    for(let offset = 0; offset < 10000 && grupos.size < max; offset += 200){
+                        const r = await tarefas().eq("status", "na_fila").order("criado_em").order("id").range(offset, offset + 199);
+                        if (r.error || !Array.isArray(r.data)) throw new Error("Fila de pesquisa indisponível.");
+                        for (const t of r.data){
+                            if (grupos.has(t.produto_id)) grupos.get(t.produto_id).push(t);
+                            else if (grupos.size < max) grupos.set(t.produto_id, [
+                                t
+                            ]);
+                        }
+                        if (r.data.length < 200) break;
+                        if (offset === 9800 && grupos.size < max) throw new Error("Cobertura da fila de pesquisa insuficiente.");
                     }
-                    if (r.data.length < 200) break;
-                    if (offset === 9800 && grupos.size < max) throw new Error("Cobertura da fila de pesquisa insuficiente.");
                 }
                 if (!grupos.size) return [];
                 const ids = [
                     ...grupos.keys()
                 ];
-                const [p, pausas] = await Promise.all([
+                const [p, pausas, travas] = await Promise.all([
                     c.from("produtos").select("id, bling_id, sku, nome, situacao, taxonomia_no_id").eq("loja_id", lojaId).in("id", ids),
-                    c.from("produto_automacao").select("produto_id").eq("loja_id", lojaId).eq("pausado", true).in("produto_id", ids)
+                    c.from("produto_automacao").select("produto_id").eq("loja_id", lojaId).eq("pausado", true).in("produto_id", ids),
+                    tarefaId ? c.from("produto_travas").select("produto_id, estado").eq("loja_id", lojaId).in("produto_id", ids) : {
+                        data: [],
+                        error: null
+                    }
                 ]);
-                if (p.error || pausas.error || !Array.isArray(p.data) || !Array.isArray(pausas.data)) throw new Error("Identidade ou pausas da fila indisponíveis.");
+                if (p.error || pausas.error || travas.error || !Array.isArray(p.data) || !Array.isArray(pausas.data) || !Array.isArray(travas.data)) throw new Error("Identidade, pausas ou travas da fila indisponíveis.");
                 const porId = new Map(p.data.map((v)=>[
                         v.id,
                         v
@@ -8637,10 +8659,18 @@ function dadosSupabase(c, lojaId) {
                 return ids.map((id)=>{
                     const produto = porId.get(id);
                     if (!produto) throw new Error("Tarefa sem produto identificável nesta loja.");
+                    const [tarefa] = grupos.get(id);
+                    const autorizada = ehTipoMcp(tarefa.tipo);
+                    const travado = travas.data.some((v)=>v.produto_id === id && v.estado !== "liberado_propostas");
+                    const elegivel = produto.situacao === "A" && !!produto.sku && !!produto.bling_id && !bloqueados.has(id);
                     return {
                         produto,
                         tarefas: grupos.get(id),
-                        elegivel: produto.situacao === "A" && !!produto.sku && !!produto.bling_id && !bloqueados.has(id),
+                        elegivel: elegivel && (!tarefaId || autorizada && !travado && tarefa.status === "na_fila"),
+                        ...tarefaId ? {
+                            autorizada_mcp: autorizada,
+                            travado
+                        } : {},
                         pausado: bloqueados.has(id),
                         aviso: "Consulta de tarefas; nenhuma reivindicação, aprovação ou execução realizada."
                     };
