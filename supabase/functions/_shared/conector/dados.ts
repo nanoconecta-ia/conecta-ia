@@ -72,7 +72,20 @@ export function dadosSupabase(c: ClienteDados, lojaId: string): PortaDados {
       return data ?? null;
     },
     async itensPendentes(limite) {
-      return (await c.from("produto_enriquecimento").select("campo, valor, fonte, confianca, coletado_em").eq("loja_id", lojaId).eq("status", "a_confirmar").limit(lim(limite))).data ?? [];
+      // Mantém a resposta legada por campo e acrescenta identidade inequívoca.
+      // Não usar relacionamento sem escopo: lê produtos explicitamente da mesma loja.
+      const r = await c.from("produto_enriquecimento").select("id, produto_id, campo, valor, fonte, confianca, coletado_em").eq("loja_id", lojaId).eq("status", "a_confirmar").order("id").limit(lim(limite));
+      if (r.error || !Array.isArray(r.data)) throw new Error("Fila de aprovação indisponível.");
+      const ids = [...new Set(r.data.map((v: {produto_id:string}) => v.produto_id))];
+      if (!ids.length) return [];
+      const p = await c.from("produtos").select("id, bling_id, sku, nome, situacao, taxonomia_no_id").eq("loja_id", lojaId).in("id", ids);
+      if (p.error || !Array.isArray(p.data)) throw new Error("Identidades da fila indisponíveis.");
+      const porId = new Map<string,Record<string,unknown>>(p.data.map((v: {id:string}) => [v.id, v]));
+      return r.data.map((v: {produto_id:string}) => {
+        const produto = porId.get(v.produto_id);
+        if (!produto) throw new Error("Produto pendente não identificado nesta loja.");
+        return { ...v, produto };
+      });
     },
     async buscarTaxonomia(texto) {
       const t = seguro(texto);
