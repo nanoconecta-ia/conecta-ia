@@ -1,8 +1,11 @@
 // Executor do Nano.ia: só roda o que foi APROVADO (o banco revalida aprovação, hash, prazo, trava e liberação em
 // agente_proposta_iniciar_execucao). Para cada item: abre a tentativa, passa pelo Policy Engine, escreve pela porta,
 // LÊ DE VOLTA e só então confirma. Timeout/5xx em escrita => "desconhecida" (nunca "falhou" e nunca repetir às cegas).
+import { preflightCadastro } from "./preflight_cadastro.ts";
+import { sincronizarEspelhoCadastro } from "./sync_cadastro_confirmado.ts";
+import type { ClienteDados } from "./dados.ts";
 import { buscarDefinicao } from "./registro.ts";
-import { blingEscritaNegadaPorPolitica, MENSAGEM_MOBIS_BLING_SOMENTE_LEITURA } from "./mobis_politica.ts";
+import { blingEscritaNegadaPorPolitica, MENSAGEM_MOBIS_BLING_SOMENTE_LEITURA, MOBIS_LOJA_ID } from "./mobis_politica.ts";
 import { decidir } from "./policy.ts";
 import { antesIntacto, CAMPOS_ESCRITA_LIBERADOS, camposNaoLiberados, divergencias, montarCorpoCriacao, montarCorpoProduto } from "./bling_campos.ts";
 import { TimeoutBling, type PortaBling } from "./porta_bling.ts";
@@ -12,7 +15,7 @@ export type Rpc = (fn: string, args: Record<string, unknown>) => Promise<{ data:
 
 export interface ItemExecucao { item_id: string; produto_id: string | null; operacao: string; alvo: string | null; campos: string[]; antes: any; depois: any; idempotency_key: string }
 export interface RelatorioItem { item_id: string; operacao: string; estado: "confirmada" | "falhou" | "desconhecida"; motivo?: string; evidencia?: unknown }
-export interface RelatorioExecucao { proposta_id: string; itens: RelatorioItem[]; estado_final?: string; erro?: string }
+export interface RelatorioExecucao { proposta_id: string; itens: RelatorioItem[]; estado_final?: string; erro?: string; espelho_cadastro?: unknown }
 
 const chamar = async (rpc: Rpc, fn: string, args: Record<string, unknown>) => {
   const { data, error } = await rpc(fn, args);
@@ -24,6 +27,8 @@ export interface OpcoesExecucao {
   rpc: Rpc; bling: PortaBling; lojaId: string; propostaId: string;
   /** EMERGENCY STOP: conferido a cada item. */
   parar?: () => boolean;
+  /** Somente backend autenticado do piloto; item obtido do RPC de aprovação, nunca do cliente. */
+  cadastroMobis?: { habilitadaNoServidor: true; item: ItemExecucao; dados: ClienteDados };
   /** Permite os testes usarem variantes do registro (ex.: ferramenta Bling 'ativa' com porta mock). */
   definicao?: (id: string) => DefinicaoFerramenta | undefined;
   /** Campos que cada operação pode escrever. Padrão: CAMPOS_ESCRITA_LIBERADOS (lista fechada). Só testes passam outra. */
@@ -107,15 +112,30 @@ async function duplicidadeAntesDeCriar(bling: PortaBling, corpo: Record<string, 
 
 export async function executarProposta(o: OpcoesExecucao): Promise<RelatorioExecucao> {
   const rel: RelatorioExecucao = { proposta_id: o.propostaId, itens: [] };
+  const autorizado = o.cadastroMobis;
+  const piloto = o.lojaId.toLowerCase() === MOBIS_LOJA_ID && autorizado?.habilitadaNoServidor === true;
+  const mesmoItem = (a:ItemExecucao,b:ItemExecucao) => JSON.stringify(a) === JSON.stringify(b);
+  // Antes de consumir tentativa: validar no servidor e conferir identidade e versão aprovadas.
+  if(piloto){
+    try{
+      const previstos=await chamar(o.rpc,"agente_proposta_validar",{p_loja:o.lojaId,p_proposta:o.propostaId}) as ItemExecucao[];
+      if(!Array.isArray(previstos)||previstos.length!==1||!mesmoItem(previstos[0],autorizado.item)||
+        blingEscritaNegadaPorPolitica(o.lojaId,autorizado.item.operacao,autorizado)||o.bling.simulado||o.bling.escritaLigada!==true){
+        rel.erro="Piloto cadastral não autorizado.";return rel;
+      }
+      const pre=await preflightCadastro(o.bling,autorizado.dados,o.lojaId,autorizado.item);
+      if(!pre.pronto_para_revisao){rel.erro=pre.bloqueios.join("; ");return rel;}
+    }catch{rel.erro="Falha na pré-validação do cadastro.";return rel;}
+  }
   let itens: ItemExecucao[];
   try { itens = await chamar(o.rpc, "agente_proposta_iniciar_execucao", { p_loja: o.lojaId, p_proposta: o.propostaId }); }
   catch (e) { rel.erro = (e as Error).message; return rel; }
   const achar = o.definicao ?? buscarDefinicao;
 
   for (const item of itens) {
-    // Última barreira: o tenant Mobis permanece leitura no ERP
-    // mesmo se flags ou campos forem futuramente habilitados.
-    if (blingEscritaNegadaPorPolitica(o.lojaId, item.operacao)) {
+    const excecao = piloto && itens.length===1 && mesmoItem(item,autorizado.item) ? autorizado : undefined;
+    // Sem autorização específica, a política de leitura segue integralmente vigente.
+    if (blingEscritaNegadaPorPolitica(o.lojaId, item.operacao, excecao)) {
       rel.itens.push({item_id:item.item_id,operacao:item.operacao,estado:"falhou",
         motivo:MENSAGEM_MOBIS_BLING_SOMENTE_LEITURA});
       continue;
@@ -143,9 +163,19 @@ export async function executarProposta(o: OpcoesExecucao): Promise<RelatorioExec
           v = dif.length === 0 ? { estado: "confirmada", evidencia: { leitura: lido } } : { estado: "falhou", motivo: `divergência na leitura: ${dif.map(([k]) => k).join(", ")}`, evidencia: { leitura: lido } };
         } catch (e) { v = { estado: "falhou", motivo: (e as Error).message.slice(0, 300) }; }
       } else {
+        if(excecao){
+          // Revalidação imediatamente antes da escrita, com a tentativa já aberta.
+          const pre=await preflightCadastro(o.bling,excecao.dados,o.lojaId,item);
+          const aprovados=await chamar(o.rpc,"agente_proposta_validar",{p_loja:o.lojaId,p_proposta:o.propostaId}) as ItemExecucao[];
+          if(!pre.pronto_para_revisao||!Array.isArray(aprovados)||aprovados.length!==1||!mesmoItem(aprovados[0],item)||o.parar?.()){
+            await fechar({estado:"falhou",motivo:"Pré-validação final bloqueada; nenhuma escrita enviada."});continue;
+          }
+        }
         v = await escreverEConfirmarNoBling(o.bling, item.operacao, item, enviada, o.camposLiberados);
       }
       await fechar(v);
+      // A operação ERP permanece confirmada mesmo se o espelho falhar: não repetir PATCH.
+      if(excecao&&v.estado==="confirmada") rel.espelho_cadastro=await sincronizarEspelhoCadastro(o.bling,excecao.dados,o.lojaId,item,"confirmada");
     } catch (e) {
       // Falha ao registrar/abrir: se a tentativa ficou aberta, o banco impede nova tentativa até reconciliar.
       rel.itens.push({ item_id: item.item_id, operacao: item.operacao, estado: "desconhecida", motivo: `erro de controle: ${(e as Error).message.slice(0, 200)}` });
