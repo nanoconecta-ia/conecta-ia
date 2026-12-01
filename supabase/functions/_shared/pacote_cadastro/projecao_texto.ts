@@ -3,6 +3,8 @@
 // Não substitui a verificação de fontes, identidade canônica, permissões e aprovação da versão exata.
 export type TipoFato = "produto" | "marca" | "oem" | "fabricante" | "ean" | "aplicacao" | "especificacao" | "composicao" | "restricao";
 export type FatoPublico = { tipo: TipoFato; texto: string; evidencia_id: string };
+/** Somente relações DIRETAS já homologadas pelo servidor; não aceitar entrada bruta do agente. */
+export type IntercambioPublico = { marca: string; codigo: string; relacao: "referencia_cruzada" | "equivalencia_validada" | "substituto_homologado"; evidencia_ids: readonly string[] };
 export type TextoERP = { nome: string; descricao_curta: string; descricao_complementar: string };
 const rotulos: Record<TipoFato, string> = { produto:"Produto", marca:"Marca", oem:"Referência OEM", fabricante:"Código do fabricante", ean:"GTIN/EAN", aplicacao:"Aplicação homologada", especificacao:"Especificação", composicao:"Composição", restricao:"Restrição" };
 const esc = (s: string) => s.replace(/[&<>"']/g, x => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[x]!));
@@ -10,10 +12,21 @@ const textoValido = (s: unknown, max: number): s is string => typeof s === "stri
 const idValido = (s: string) => /^[1-9]\d{0,19}$/.test(s);
 const normalizar = (s: unknown) => typeof s === "string" ? s.trim() : null;
 
-export function projetarTextoCadastro(blingId: string, fatos: readonly FatoPublico[]) {
+export function projetarTextoCadastro(blingId: string, fatos: readonly FatoPublico[], intercambios: readonly IntercambioPublico[] = []) {
   if (!idValido(blingId) || !Array.isArray(fatos) || fatos.length > 60) throw new Error("Identidade ou conjunto de fatos inválido.");
   for (const f of fatos) {
     if (!f || !Object.prototype.hasOwnProperty.call(rotulos,f.tipo) || !textoValido(f.texto,300) || !textoValido(f.evidencia_id,100)) throw new Error("Fato público inválido ou sem evidência.");
+  }
+  if (!Array.isArray(intercambios) || intercambios.length > 30) throw new Error("Limite de intercâmbios inválido.");
+  const cruzados = new Map<string, IntercambioPublico>();
+  for (const i of intercambios) {
+    if (!i || !textoValido(i.marca,100) || !textoValido(i.codigo,80) ||
+        !["referencia_cruzada","equivalencia_validada","substituto_homologado"].includes(i.relacao) ||
+        !Array.isArray(i.evidencia_ids) || i.evidencia_ids.length > 10 || i.evidencia_ids.some(e => !textoValido(e,100)) ||
+        new Set(i.evidencia_ids).size < (i.relacao === "referencia_cruzada" ? 1 : 2)) throw new Error("Intercâmbio inválido ou sem evidência suficiente.");
+    const chave = JSON.stringify([i.marca.trim().toLowerCase(),i.codigo.trim().toLowerCase()]);
+    if (cruzados.has(chave)) throw new Error("Referência cruzada repetida; resolver antes da projeção.");
+    cruzados.set(chave,i);
   }
   const valores = (tipo: TipoFato) => [...new Set(fatos.filter(f => f.tipo === tipo).map(f => f.texto.trim()))];
   const produto = valores("produto"), marca = valores("marca");
@@ -23,6 +36,8 @@ export function projetarTextoCadastro(blingId: string, fatos: readonly FatoPubli
   const resumo = nome + (valores("composicao").length ? ". " + valores("composicao").join("; ") : ".");
   if (resumo.length > 500) throw new Error("Descrição curta excede o limite do pacote.");
   const linhas = (Object.keys(rotulos) as TipoFato[]).flatMap(tipo => valores(tipo).map(v => rotulos[tipo] + ": " + v));
+  const rotuloIntercambio = { referencia_cruzada:"Referência cruzada (não implica equivalência)", equivalencia_validada:"Equivalência validada", substituto_homologado:"Substituto homologado" } as const;
+  for (const i of cruzados.values()) linhas.push(rotuloIntercambio[i.relacao] + ": " + i.marca.trim() + " — " + i.codigo.trim());
   const descricao = linhas.map(l => "<p>" + esc(l) + "</p>").join("\n");
   if (descricao.length > 12000) throw new Error("Descrição técnica excede o limite do pacote.");
   const campos_bling: TextoERP = { nome, descricao_curta: "<p>" + esc(resumo) + "</p>", descricao_complementar: descricao };
@@ -30,7 +45,11 @@ export function projetarTextoCadastro(blingId: string, fatos: readonly FatoPubli
   return {
     bling_id: blingId, campos_bling,
     seo_conecta: { titulo: nome, descricao: resumo.length <= 160 ? resumo : nome, palavras_chave },
-    evidencia_ids: [...new Set(fatos.map(f => f.evidencia_id))],
+    referencias_cruzadas: [...cruzados.values()],
+    // Índice técnico separado: não altera marca real, título ou keywords comerciais.
+    referencias_busca_tecnica: [...cruzados.values()].filter(i => i.relacao !== "referencia_cruzada").map(i => ({ marca: i.marca, codigo: i.codigo, relacao: i.relacao })),
+    evidencia_ids: [...new Set([...fatos.map(f => f.evidencia_id), ...[...cruzados.values()].flatMap(i => i.evidencia_ids)])],
+    intercambios_pendentes: cruzados.size === 0,
     pendencias: (["oem","fabricante","ean","aplicacao","especificacao","composicao","restricao"] as TipoFato[]).filter(t => !valores(t).length),
     escrita_liberada: false as const,
   };
