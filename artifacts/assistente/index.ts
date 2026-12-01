@@ -2302,9 +2302,10 @@ return { auditarIdentidadeBling: auditarIdentidadeBling };
 // ---------- supabase/functions/_shared/agente/fila_plugin_mcp.ts ----------
 const __m23 = (() => {
 const TIPO_MCP = "mcp:cadastro";
+const ehTipoMcp = (tipo)=>tipo === TIPO_MCP || tipo.startsWith(TIPO_MCP + ":");
 const LEASE_MS = 30 * 60 * 1000;
 const MAX_TENTATIVAS = 3;
-const COLS = "id,produto_id,tipo,status,tentativas,lease_ate,lease_por,criado_em";
+const COLS = "id,produto_id,tipo,provedor_preferido,status,tentativas,lease_ate,lease_por,criado_em";
 const PROD = "id,bling_id,sku,nome,situacao,taxonomia_no_id,sincronizado_em";
 const abertas = (t)=>t.status === "na_fila" || t.status === "reivindicada";
 const okProduto = (p)=>!!p && p.situacao === "A" && !!p.sku?.trim() && !!p.bling_id;
@@ -2369,18 +2370,33 @@ async function enfileirarPluginMcp(c, loja, ids) {
         }
         const abertasProduto = antigas.filter((t)=>t.produto_id === id && abertas(t));
         if (abertasProduto.length) {
-            const m = abertasProduto.find((t)=>t.tipo === TIPO_MCP);
+            const m = abertasProduto.find((t)=>ehTipoMcp(t.tipo));
             if (m) jaExistentes.push({
                 produto_id: id,
                 tarefa_id: m.id
             });
-            else ignoradas.push({
+            else if (abertasProduto.length === 1 && abertasProduto[0].status === "na_fila" && abertasProduto[0].provedor_preferido === "integrado" && abertasProduto[0].tentativas === 0 && !abertasProduto[0].lease_por && !abertasProduto[0].lease_ate && /^[a-z0-9-]{1,80}$/.test(abertasProduto[0].tipo)) {
+                const antiga = abertasProduto[0];
+                const novoTipo = TIPO_MCP + ":" + antiga.tipo;
+                const r = lista(await c.from("enriquecimento_tarefas").update({
+                    tipo: novoTipo,
+                    provedor_preferido: "automatico"
+                }).eq("loja_id", loja).eq("id", antiga.id).eq("produto_id", id).eq("tipo", antiga.tipo).eq("provedor_preferido", "integrado").eq("status", "na_fila").eq("tentativas", 0).is("lease_ate", null).is("lease_por", null).select(COLS));
+                if (r.length === 1) jaExistentes.push({
+                    produto_id: id,
+                    tarefa_id: antiga.id
+                });
+                else ignoradas.push({
+                    produto_id: id,
+                    motivo: "tarefa_alterada_recarregar"
+                });
+            } else ignoradas.push({
                 produto_id: id,
                 motivo: "outra_tarefa_aberta"
             });
             continue;
         }
-        const anterior = antigas.find((t)=>t.produto_id === id && t.tipo === TIPO_MCP)?.id ?? null;
+        const anterior = antigas.find((t)=>t.produto_id === id && ehTipoMcp(t.tipo))?.id ?? null;
         novas.push({
             id: await idDoCiclo(loja, id, anterior),
             loja_id: loja,
@@ -2399,7 +2415,7 @@ async function enfileirarPluginMcp(c, loja, ids) {
         onConflict: "id",
         ignoreDuplicates: true
     }).select("id,produto_id"));
-    const lidas = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).eq("tipo", TIPO_MCP).in("id", novas.map((n)=>n.id)));
+    const lidas = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).like("tipo", TIPO_MCP + "%").in("id", novas.map((n)=>n.id)));
     if (novas.some((n)=>!lidas.some((t)=>t.id === n.id && t.produto_id === n.produto_id))) throw new Error("Enfileiramento não confirmado; confira antes de repetir.");
     return {
         ok: true,
@@ -2415,18 +2431,18 @@ async function enfileirarPluginMcp(c, loja, ids) {
     };
 }
 function podeReservar(t, agora) {
-    return t.tipo === TIPO_MCP && t.tentativas < MAX_TENTATIVAS && (t.status === "na_fila" || t.status === "reivindicada" && !!t.lease_ate && Date.parse(t.lease_ate) <= agora.getTime());
+    return ehTipoMcp(t.tipo) && t.tentativas < MAX_TENTATIVAS && (t.status === "na_fila" || t.status === "reivindicada" && !!t.lease_ate && Date.parse(t.lease_ate) <= agora.getTime());
 }
 async function reivindicarPluginMcp(c, loja, dono, agora = new Date()) {
-    const vencidas = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).eq("tipo", TIPO_MCP).eq("status", "reivindicada").lte("lease_ate", agora.toISOString()).gte("tentativas", MAX_TENTATIVAS).limit(50));
+    const vencidas = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).like("tipo", TIPO_MCP + "%").eq("status", "reivindicada").lte("lease_ate", agora.toISOString()).gte("tentativas", MAX_TENTATIVAS).limit(50));
     for (const t of vencidas)lista(await c.from("enriquecimento_tarefas").update({
         status: "falhou",
         concluido_em: agora.toISOString(),
         lease_ate: null,
         lease_por: null
     }).eq("loja_id", loja).eq("id", t.id).eq("status", "reivindicada").eq("tentativas", t.tentativas).lte("lease_ate", agora.toISOString()).select("id"));
-    const atuais = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).eq("tipo", TIPO_MCP).eq("status", "reivindicada").eq("lease_por", dono).gt("lease_ate", agora.toISOString()).order("criado_em").limit(1));
-    const candidatas = atuais.length ? atuais : lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).eq("tipo", TIPO_MCP).or("status.eq.na_fila,and(status.eq.reivindicada,lease_ate.lte." + agora.toISOString() + ")").lt("tentativas", MAX_TENTATIVAS).order("criado_em").order("id").limit(50));
+    const atuais = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).like("tipo", TIPO_MCP + "%").eq("status", "reivindicada").eq("lease_por", dono).gt("lease_ate", agora.toISOString()).order("criado_em").limit(1));
+    const candidatas = atuais.length ? atuais : lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).like("tipo", TIPO_MCP + "%").or("status.eq.na_fila,and(status.eq.reivindicada,lease_ate.lte." + agora.toISOString() + ")").lt("tentativas", MAX_TENTATIVAS).order("criado_em").order("id").limit(50));
     if (!candidatas.length) return {
         ok: true,
         vazio: true
@@ -2441,6 +2457,7 @@ async function reivindicarPluginMcp(c, loja, dono, agora = new Date()) {
             ok: true,
             vazio: false,
             tarefa_id: t.id,
+            tipo: t.tipo,
             tentativa: t.tentativas,
             prazo_em: t.lease_ate,
             produto: p
@@ -2452,7 +2469,7 @@ async function reivindicarPluginMcp(c, loja, dono, agora = new Date()) {
             lease_por: dono,
             lease_ate: prazo,
             tentativas: t.tentativas + 1
-        }).eq("loja_id", loja).eq("id", t.id).eq("tipo", TIPO_MCP).eq("status", t.status).eq("tentativas", t.tentativas);
+        }).eq("loja_id", loja).eq("id", t.id).like("tipo", TIPO_MCP + "%").eq("status", t.status).eq("tentativas", t.tentativas);
         if (t.status === "reivindicada") q = q.lte("lease_ate", agora.toISOString());
         const r = lista(await q.select(COLS));
         if (!r.length) continue;
@@ -2473,9 +2490,9 @@ async function reivindicarPluginMcp(c, loja, dono, agora = new Date()) {
     };
 }
 async function concluirPluginMcp(c, loja, dono, o, agora = new Date()) {
-    const ts = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).eq("tipo", TIPO_MCP).eq("id", o.tarefa_id).limit(1));
+    const ts = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).like("tipo", TIPO_MCP + "%").eq("id", o.tarefa_id).limit(1));
     const t = ts[0];
-    if (!t || t.status !== "reivindicada" || t.lease_por !== dono || t.tentativas !== o.tentativa || !t.lease_ate || Date.parse(t.lease_ate) <= agora.getTime()) return {
+    if (!t || !ehTipoMcp(t.tipo) || t.status !== "reivindicada" || t.lease_por !== dono || t.tentativas !== o.tentativa || !t.lease_ate || Date.parse(t.lease_ate) <= agora.getTime()) return {
         erro: "Reserva inexistente, vencida ou de outro agente."
     };
     let total = 0;
@@ -2509,7 +2526,7 @@ async function concluirPluginMcp(c, loja, dono, o, agora = new Date()) {
         concluido_em: agora.toISOString(),
         lease_ate: null,
         lease_por: null
-    }).eq("loja_id", loja).eq("id", t.id).eq("tipo", TIPO_MCP).eq("status", "reivindicada").eq("lease_por", dono).eq("tentativas", o.tentativa).gt("lease_ate", agora.toISOString()).select(COLS));
+    }).eq("loja_id", loja).eq("id", t.id).like("tipo", TIPO_MCP + "%").eq("status", "reivindicada").eq("lease_por", dono).eq("tentativas", o.tentativa).gt("lease_ate", agora.toISOString()).select(COLS));
     if (r.length !== 1) return {
         erro: "Reserva mudou; conclusão não confirmada."
     };
@@ -2523,7 +2540,7 @@ async function concluirPluginMcp(c, loja, dono, o, agora = new Date()) {
     };
 }
 
-return { TIPO_MCP: TIPO_MCP, LEASE_MS: LEASE_MS, MAX_TENTATIVAS: MAX_TENTATIVAS, idDoCiclo: idDoCiclo, donoMcp: donoMcp, enfileirarPluginMcp: enfileirarPluginMcp, podeReservar: podeReservar, reivindicarPluginMcp: reivindicarPluginMcp, concluirPluginMcp: concluirPluginMcp };
+return { TIPO_MCP: TIPO_MCP, ehTipoMcp: ehTipoMcp, LEASE_MS: LEASE_MS, MAX_TENTATIVAS: MAX_TENTATIVAS, idDoCiclo: idDoCiclo, donoMcp: donoMcp, enfileirarPluginMcp: enfileirarPluginMcp, podeReservar: podeReservar, reivindicarPluginMcp: reivindicarPluginMcp, concluirPluginMcp: concluirPluginMcp };
 })();
 
 // ---------- supabase/functions/_shared/conector/atividade.ts ----------
