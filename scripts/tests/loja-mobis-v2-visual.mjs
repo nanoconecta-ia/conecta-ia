@@ -80,8 +80,22 @@ try{
   }));
   assert.ok(placasLaterais.every(p=>p.ok),"placas contidas sem sobreposição em "+width+"px: "+JSON.stringify(placasLaterais));
   assert.ok(medidasLateral.every(m=>m.w>=110&&m.label>=65&&m.semCorte),"rótulos de departamentos sem compressão em "+width+"px: "+JSON.stringify(medidasLateral));
-  if(width>1000||width<=480){
-    assert.ok(medidasLateral.every((m,i)=>i===0||m.y>medidasLateral[i-1].y),"departamentos em linhas verticais");
+  if(width>1000){
+    assert.ok(medidasLateral.every((m,i)=>i===0||m.y>medidasLateral[i-1].y),"departamentos em linhas verticais no desktop");
+  }else{
+    // Em mobile/tablet a grade comercial usa duas colunas para reduzir rolagem.
+    // Verificar geometria real, sequência em pares e ausência de sobreposição.
+    const caixas=await listaLateral.locator("button").evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom};}));
+    for(let i=0;i<caixas.length;i++){
+      const atual=caixas[i];
+      if(i%2===1){
+        const esquerda=caixas[i-1];
+        assert.ok(Math.abs(atual.y-esquerda.y)<=1&&atual.x>=esquerda.right-1,"duas colunas sem sobreposição em "+width+"px");
+      }else if(i>0){
+        const anterior=caixas.slice(i-2,i);
+        assert.ok(atual.y>=Math.max(...anterior.map(b=>b.bottom))-1&&Math.abs(atual.x-caixas[0].x)<=1,"próxima linha sem sobreposição em "+width+"px");
+      }
+    }
   }
 
   assert.equal(await hero.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,"banner sem estouro lateral em "+width+"px");
