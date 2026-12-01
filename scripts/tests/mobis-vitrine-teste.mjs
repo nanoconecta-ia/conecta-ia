@@ -60,7 +60,8 @@ async function abrir(flags, width = 1280, erro = false, cenarioFlash = false, fa
       loja:{nome:"Mobis Autopeças",slug:"mobis",whatsapp:"5562991654515",...flags},
       layout:{blocos:flags.layoutOrdem??["banner","montadoras","taxonomia","catalogo","empresa"],intervalo_segundos:flags.layoutIntervalo??6},
       paleta:flags.paleta??null,
-      produtos:flags.previaSimulada
+      montadoras_catalogo:flags.marcasSimuladas?[{id:"00000000-0000-0000-0000-000000000001",nome:"Hyundai",total:1},{id:"00000000-0000-0000-0000-000000000002",nome:"Kia",total:1}]:[],
+      produtos:flags.marcasSimuladas?[{sku:"TESTE-HYUNDAI",nome:"Peça sintética Hyundai",preco:null,marca:null,imagem:null},{sku:"TESTE-KIA",nome:"Peça sintética Kia",preco:null,marca:null,imagem:null}].filter((p,i)=>!pedido.montadora_id||pedido.montadora_id===`00000000-0000-0000-0000-00000000000${i+1}`):flags.previaSimulada
         ? [{sku:"CI003696",nome:"Motor parcial D4CB",marca:"TRIM-GO",preco:null,em_estoque:null,
             imagem:null,descricao:null,consulta_previa:true,whatsapp:"https://wa.me/5562991654515"}]
         : cenarioFlash && pedido.sku==="CI003000"
@@ -78,11 +79,12 @@ async function abrir(flags, width = 1280, erro = false, cenarioFlash = false, fa
         {slug:"kia-bongo-motor-d4cb",titulo:"Motor parcial 2.5 D4CB para Kia Bongo",modelo:"Kia Bongo K2500",status:"aprovado",indexavel:true},
         {slug:"pendente-nao-publicado",titulo:"Aplicação em estudo",modelo:"Outro",status:"a_confirmar"}]} : flags.previaSimulada ? {CI003696:[{slug:"legada-sem-prova",titulo:"Aplicação legada",modelo:"Hyundai HR",status:"aprovado",indexavel:false}]} : {},
       veiculos:[{modelo:"Hyundai HR",motor:"2.5 16V",de:2013,ate:2022},{modelo:"Kia Bongo K2500",motor:"2.5 16V",de:2013,ate:2022}],
-      categorias:flags.categoriaSimulada ? [{nome:"Motor",slug:"motor",total:1}] : [], total:flags.previaSimulada?1:0, pagina:1, por_pagina:24
+      categorias:flags.categoriaSimulada ? [{nome:"Motor",slug:"motor",total:1}] : [], total:flags.marcasSimuladas?(pedido.montadora_id?1:2):flags.previaSimulada?1:0, pagina:1, por_pagina:24
     })});
   });
   await page.goto(base + "#/loja/mobis");
-  if(flags.previaSimulada) await page.locator(".m2-produto").waitFor();
+  if(flags.marcasSimuladas) await page.locator(".m2-produto").first().waitFor();
+  else if(flags.previaSimulada) await page.locator(".m2-produto").waitFor();
   else if(erro) await page.locator(".m2-catalogo").getByText("Não foi possível carregar o catálogo.", {exact:true}).waitFor();
   else await page.locator(".m2-catalogo-discreto").getByText(/Itens em organização por aplicação aprovada/).waitFor();
   return {context,page,consultas,erros};
@@ -385,6 +387,23 @@ try {
     resultados.push({resiliencia:"HTTP 503 transitório recuperado com uma nova tentativa — SIMULADO"});
     await context.close();
   }
+  for(const width of [390,1280]){
+    const {context,page,consultas,erros}=await abrir({ambiente:"teste",venda_habilitada:false,marcasSimuladas:true},width);
+    const faixa=page.getByRole("region",{name:"Filtrar por montadora"});
+    assert.equal(await faixa.getByRole("button").count(),3,"somente marcas vinculadas e botão Todas");
+    await faixa.getByRole("button",{name:"Filtrar produtos Hyundai"}).click();
+    await page.locator('[data-sku-fisico="TESTE-HYUNDAI"]').waitFor();
+    assert.equal(await page.locator('[data-sku-fisico="TESTE-KIA"]').count(),0);
+    assert.equal(consultas.at(-1).montadora_id,"00000000-0000-0000-0000-000000000001");
+    assert.equal(await faixa.getByRole("button",{name:"Filtrar produtos Hyundai"}).getAttribute("aria-pressed"),"true");
+    await faixa.getByRole("button",{name:"Todas",exact:true}).click();
+    await page.locator('[data-sku-fisico="TESTE-KIA"]').waitFor();
+    assert.equal(consultas.at(-1).montadora_id,undefined);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    assert.deepEqual(erros,[]);
+    await context.close();
+  }
+  resultados.push({montadoras:"Filtro por vínculo estruturado e retorno a todas, SIMULADO 390/1280"});
   resultados.push({guardas:"produto sintético ausente em todos os ambientes, inclusive em falha de API",filtros:"cascata única, limpar filtros, busca textual e SKU/OEM exato verificados"});
   console.log(JSON.stringify(resultados,null,2));
 } catch (erro) {

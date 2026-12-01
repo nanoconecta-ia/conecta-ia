@@ -71,3 +71,16 @@
  .mobis-v2.m4[data-mobis-modelo="tecnico"][data-ma-comercial="cascata"] main .ma-comercial-lateral .ms-departamentos-lista button>span:nth-child(2){font-size:.74rem;overflow-wrap:anywhere}
  .mobis-v2.m4[data-mobis-modelo="tecnico"][data-ma-comercial="cascata"] main .ma-comercial-lateral .ms-departamentos-lista button>small{font-size:.62rem;overflow-wrap:anywhere}
 }
+
+/* Cabeçalho de filtros por marca: logos originais pequenos, alvo de toque acessível. */
+.mobis-v2 .ma-filtro-montadoras{max-width:1560px;margin:0 auto 12px;padding:9px 12px;border:1px solid #bfc3c7;border-radius:8px;background:#fff;color:#1f2327;box-sizing:border-box;min-width:0}
+.mobis-v2 .ma-filtro-montadoras h2{font-size:.8rem;font-weight:800;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;margin:0 0 7px}
+.mobis-v2 .ma-filtro-montadoras-lista{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-width:0}
+.mobis-v2 .ma-filtro-montadoras-lista button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;max-width:100%;border:1px solid #d3d7da;border-radius:6px;background:#fff;color:#1f2327;font-size:.75rem;font-weight:750;padding:4px 9px;cursor:pointer;box-sizing:border-box}
+.mobis-v2 .ma-filtro-montadoras-lista button[aria-pressed="true"]{border-color:#e2181a;box-shadow:inset 0 -2px #e2181a}
+.mobis-v2 .ma-filtro-montadoras-lista button:focus-visible{outline:2px solid #e2181a;outline-offset:2px}
+.mobis-v2 .ma-filtro-montadoras .ma-logo-montadora{display:inline-flex;align-items:center;justify-content:center;min-width:0;min-height:0;width:auto;height:auto;padding:0;margin:0;background:#fff;border:0;box-shadow:none}
+.mobis-v2 .ma-filtro-montadoras .ma-logo-montadora img{display:block;width:54px!important;height:24px!important;object-fit:contain;max-width:100%;filter:none;transform:none}
+.mobis-v2 .ma-filtro-montadoras .ma-logo-montadora-texto{font-size:.72rem;letter-spacing:0;color:#1f2327;overflow-wrap:anywhere}
+.mobis-v2 .ma-filtro-montadoras small{font-size:.65rem;color:#4a5159}
+@media(max-width:480px){.mobis-v2 .ma-filtro-montadoras{padding:7px 8px}.mobis-v2 .ma-filtro-montadoras-lista{gap:4px}.mobis-v2 .ma-filtro-montadoras-lista button{padding:4px 6px}}
