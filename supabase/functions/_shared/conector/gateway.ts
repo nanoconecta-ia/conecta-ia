@@ -1,6 +1,7 @@
 // Gateway MCP do Nano.ia (JSON-RPC 2.0 sobre HTTP). Cliente externo autorizado (ChatGPT, Gemini, Claude ou outro que fale MCP)
 // usa as MESMAS ferramentas do chat, sob o MESMO Policy Engine, com chave própria por loja: escopos mínimos (leitura/propor/simular),
 // expiração e revogação. O gateway nunca entrega service_role, token do Bling nem acesso administrativo, e nunca aprova nem executa.
+import { ErroEventos, principalEventos, tratarEventoMcp, type PortaEventos } from "./mcp_events.ts";
 import { reduzirJson } from "../ia/reducao.ts";
 import { despachar, type ContextoDespacho } from "./despacho.ts";
 import { ferramentasVisiveis, nomeParaLlm, idDoNomeLlm } from "./registro.ts";
@@ -23,6 +24,8 @@ export interface PortasGateway {
   validarOAuth?(tokenHash: string, salHash: string): Promise<ChaveMcp | null>;
   /** URL pública deste recurso (para a descoberta OAuth no cabeçalho WWW-Authenticate). */
   urlRecurso?: string;
+  /** Eventos desligados por padrão. Só fornecer após homologar persistência e transporte seguro. */
+  eventos?: PortaEventos;
   /** Limite de chamadas por chave. false = estourou. */
   limite(chaveId: string): Promise<boolean>;
   /** Monta o contexto de ferramentas da loja (dados, rpc, leitura do Bling). Nunca expõe segredos ao cliente. */
@@ -85,9 +88,20 @@ async function tratarMcpInterno(req: RequisicaoMcp, p: PortasGateway): Promise<R
       const pedida = String(params?.protocolVersion ?? "");
       return rpcOk(id, {
         protocolVersion: VERSOES_MCP.includes(pedida) ? pedida : VERSOES_MCP[0],
-        capabilities: { tools: { listChanged: false } },
+        capabilities: { tools: { listChanged: false }, ...(p.eventos&&principalEventos(chave)?{events:{}}:{}) },
         serverInfo: { name: "conecta-ia-conector", version: VERSAO_GATEWAY }, instructions: INSTRUCOES,
       });
+    }
+    case "events/list":
+    case "events/subscribe":
+    case "events/unsubscribe": {
+      if(!p.eventos)return rpcErro(id,-32601,"Eventos não habilitados.");
+      try{return rpcOk(id,await tratarEventoMcp(method,params,chave,p.eventos));}
+      catch(e){
+        if(e instanceof ErroEventos)return {status:200,cabecalhos:JSON_H,corpo:JSON.stringify({jsonrpc:"2.0",id,error:{code:e.codigo,message:"MCP Events: "+e.motivo,data:{reason:e.motivo}}})};
+        // Não registrar entrada/URL/segredo ou erro bruto de storage/rede.
+        return rpcErro(id,-32000,"Não foi possível confirmar a operação de eventos.");
+      }
     }
     case "ping": return rpcOk(id, {});
     case "tools/list": {
