@@ -16,7 +16,7 @@ function porta(rows = [antigo, excluido, ativo], porGtin = [outro], falhaId?: st
     simulado: true, escritaLigada: false,
     async chamar() { throw new Error("Auditoria não pode escrever"); },
     async ler(f, args) {
-      if (f === "bling.produtos.consultar") return { status: 200, corpo: { data: rows } };
+      if (f === "bling.produtos.consultar") return { status: 200, corpo: { data: args.criterio===undefined?rows:rows.filter(p=>p.situacao===({2:"A",3:"I",4:"E"} as Record<number,string>)[args.criterio]) } };
       if (f === "bling.produtos.consultar_ativos") return { status: 200, corpo: { data: porGtin } };
       if (f === "bling.produtos.confirmar" && args.id !== falhaId) return { status: 200, corpo: { data: detalhes.find(p => String(p.id) === args.id) } };
       return { status: 503 };
@@ -29,7 +29,7 @@ test("auditoria reúne históricos excluídos e outro ativo pelo GTIN; não esco
   const r = await auditarIdentidadeBling(porta(), dados("101"), sku);
   assert.ok("candidatos" in r);
   if (!("candidatos" in r) || !r.candidatos) throw new Error("Sem candidatos");
-  assert.deepEqual(r.candidatos.map(p => p.id), ["101", "102", "103", "104"]);
+  assert.deepEqual(r.candidatos.map(p => p.id), ["103", "101", "102", "104"]);
   assert.equal(r.espelho_bling_id, "101");
   assert.ok(r.bloqueios?.some(b => b.includes("Espelho")));
   assert.equal(r.escrita_liberada, false);
