@@ -5,7 +5,7 @@ import { HANDLERS } from "./handlers.ts";
 import type { PortaBling } from "./porta_bling.ts";
 
 const sku = "CI-TESTE";
-const gtin = "7899526583783";
+const gtin = "7890000000000";
 const antigo = { id: 101, codigo: sku, nome: "Peça", situacao: "E", gtin };
 const excluido = { id: 102, codigo: sku, nome: "Peça", situacao: "E", gtin: "" };
 const ativo = { id: 103, codigo: sku, nome: "Peça", situacao: "A", gtin: "" };
