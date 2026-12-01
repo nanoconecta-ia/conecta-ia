@@ -7,6 +7,6 @@ Deno.serve(async (req) => {
   const c = await req.clone().json().catch(() => ({}));
   const s = await autenticar(req, c?.loja_id);
   if (s instanceof Response) return s;
-  const r = await acaoAprovacoes(c, { userId: s.userId, lojaId: s.lojaId }, { rpc: (fn, args) => s.admin.rpc(fn, args), dados: s.admin, blingLeitura: await blingLeitura(s), blingEscrita: await blingEscrita(s) });
+  const r = await acaoAprovacoes(c, { userId: s.userId, lojaId: s.lojaId }, { rpc: (fn, args) => s.admin.rpc(fn, args), dados: s.admin, cadastroMobisReal: s.papel === "lojista" && Deno.env.get("MOBIS_CADASTRO_REAL") === "1", blingLeitura: await blingLeitura(s), blingEscrita: await blingEscrita(s) });
   return json(r.corpo, r.status);
 });
