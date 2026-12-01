@@ -16,7 +16,7 @@ function porta(rows = [antigo, excluido, ativo], porGtin = [outro], falhaId?: st
     simulado: true, escritaLigada: false,
     async chamar() { throw new Error("Auditoria não pode escrever"); },
     async ler(f, args) {
-      if (f === "bling.produtos.consultar") return { status: 200, corpo: { data: args.criterio===undefined?rows:rows.filter(p=>p.situacao===({2:"A",3:"I",4:"E"} as Record<number,string>)[args.criterio]) } };
+      if (f === "bling.produtos.consultar") return { status: 200, corpo: { data: args.criterio===undefined?rows:rows.filter(p=>p.situacao===({2:"A",3:"I",4:"E"} as Record<number,string>)[Number(args.criterio)]) } };
       if (f === "bling.produtos.consultar_ativos") return { status: 200, corpo: { data: porGtin } };
       if (f === "bling.produtos.confirmar" && args.id !== falhaId) return { status: 200, corpo: { data: detalhes.find(p => String(p.id) === args.id) } };
       return { status: 503 };
