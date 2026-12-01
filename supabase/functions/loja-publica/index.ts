@@ -86,17 +86,16 @@ Deno.serve(async (req) => {
     return json({
       loja: { nome: loja.nome, slug: loja.slug, ambiente: fase },
       pagina_aplicacao: {
-        slug: app.pagina_slug, titulo: "Consulta de peça · " + app.modelo,
-        descricao: "Consulte a identificação da peça, o ano e o chassi com nossa equipe. Aplicação ainda sem comprovação técnica completa.",
+        slug: app.pagina_slug, titulo: app.pagina_titulo, descricao: app.pagina_descricao,
         modelo: app.modelo, motorizacao: app.motorizacao,
         ano_inicial: app.ano_inicial, ano_final: app.ano_final,
         // Checkpoint 100: pagina_indexavel legado autoriza somente a consulta.
         // A rota SEO exige prova estruturada vigente (aplicacaoIndexavel); este
         // adaptador ainda não recebe essa prova, logo não pode declarar indexável.
         // Não alterar status, SKU, visibilidade da ficha ou aprovação existente.
-        status: app.status, consultavel: true, indexavel: false,
+        status: app.status, indexavel: false,
         sku_pai: p.sku, marca: p.marca, categoria: no?.nome ?? null,
-        codigo_oem: null, restricao: textoSimples(app.restricao, 500), contraindicacao: textoSimples(app.contraindicacao, 500),
+        codigo_oem: textoSimples(app.codigo_oem, 160), restricao: textoSimples(app.restricao, 500), contraindicacao: textoSimples(app.contraindicacao, 500),
         fotos: (imgs ?? []).map((i: { url: string }) => i.url),
         preco: null, estoque: null, whatsapp,
       },
@@ -115,7 +114,7 @@ Deno.serve(async (req) => {
   const ano = Number.isInteger(c?.ano) && c.ano >= 1950 && c.ano <= 2100 ? (c.ano as number) : undefined;
 
   // Publicados (id + categoria) e as aplicações APROVADAS deles: alimentam as opções de busca e os filtros.
-  const consultaPublicados = sb.from("produtos").select("id, sku, nome, publicado, situacao, taxonomia_no_id")
+  const consultaPublicados = sb.from("produtos").select("id, sku, taxonomia_no_id")
     .eq("loja_id", loja.id).eq("publicado", true).eq("situacao", "A");
   const { data: pub } = await consultaPublicados.limit(5000);
   const idsPublicados = (pub ?? []).map((p: { id: string }) => p.id);
@@ -261,20 +260,19 @@ Deno.serve(async (req) => {
       referencias_aprovadas: codigosAprovadosPorSku.get(produto.sku) ?? [],
     }));
 
-  const paginasPorSku: Record<string, { slug: string; titulo: string; modelo: string; status: string; consultavel: boolean; indexavel: boolean; motorizacao: string|null; ano_inicial: number|null; ano_final:number|null }[]> = {};
+  const paginasPorSku: Record<string, { slug: string; titulo: string; modelo: string; status: string; motorizacao: string|null; ano_inicial: number|null; ano_final:number|null }[]> = {};
   if (loja.slug === "mobis" && idsPublicados.length) {
     let aq = sb.from("produto_aplicacoes")
-      .select("produto_id,pagina_slug,pagina_titulo,pagina_descricao,modelo,status,pagina_indexavel,motorizacao,ano_inicial,ano_final,codigo_oem,restricao,contraindicacao,modelo_id,fonte,coletado_em")
+      .select("produto_id,pagina_slug,pagina_titulo,modelo,status,pagina_indexavel,motorizacao,ano_inicial,ano_final")
       .eq("loja_id", loja.id).in("produto_id", idsPublicados).not("pagina_slug", "is", null);
     aq = aq.eq("status", "aprovado").eq("pagina_indexavel", true);
     const { data: aps } = await aq.limit(1500);
-    const paisDosIds = new Map((pub ?? []).map(p => [p.id, p]));
+    const skusDosIds = new Map((pub ?? []).map((p: { id: string; sku?: string | null }) => [p.id, p.sku]));
     for (const a of aps ?? []) {
-      const pai = paisDosIds.get(a.produto_id), sku = pai?.sku;
-      if (!pai || !sku || !a.pagina_slug || !a.pagina_titulo) continue;
-      if (!podeConsultarAplicacao(projetarAplicacaoLegada(a, sku), [pai])) continue;
+      const sku = skusDosIds.get(a.produto_id);
+      if (!sku || !a.pagina_slug || !a.pagina_titulo) continue;
       (paginasPorSku[sku] ??= []).push({
-        slug: a.pagina_slug, titulo: "Consulta de peça · " + a.modelo, modelo: a.modelo, status: a.status, consultavel: true, indexavel: false,
+        slug: a.pagina_slug, titulo: a.pagina_titulo, modelo: a.modelo, status: a.status,
         motorizacao:a.motorizacao,ano_inicial:a.ano_inicial,ano_final:a.ano_final,
       });
     }

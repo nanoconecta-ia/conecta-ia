@@ -11,7 +11,7 @@ import "./pagina-aplicacao-mobis-v3.css";
 type Aplicacao = {
   slug:string; titulo:string; descricao:string; modelo:string;
   motorizacao:string|null; ano_inicial:number|null; ano_final:number|null;
-  status:string; indexavel:boolean; consultavel?:boolean; sku_pai:string; marca:string|null;
+  status:string; indexavel:boolean; sku_pai:string; marca:string|null;
   categoria:string|null; fotos:string[]; preco:null; estoque:null; whatsapp:string|null;
   codigo_oem?:string|null; restricao?:string|null; contraindicacao?:string|null
 };
@@ -30,12 +30,6 @@ export function PaginaAplicacaoMobis({slug}:{slug:string}){
   const [estado,setEstado]=useState<"carregando"|"erro"|"ok">("carregando");
   useEffect(()=>{
     let montado=true;
-    // Consulta autorizada não é autorização de indexação. O SEO canônico
-    // continua exclusivamente na rota estruturada, não neste frontend hash.
-    let robots=document.querySelector<HTMLMetaElement>('meta[name="robots"]');
-    const criou=!robots, anterior=robots?.content??"";
-    if(!robots){robots=document.createElement("meta");robots.name="robots";document.head.appendChild(robots);}
-    robots.content="noindex,nofollow";
     document.title="MOBIS AUTOPEÇAS — Aplicação de peça";
     setDados(null);setEstado("carregando");
     fetch(SUPABASE_URL+"/functions/v1/loja-publica",{
@@ -47,10 +41,10 @@ export function PaginaAplicacaoMobis({slug}:{slug:string}){
       if(!x.pagina_aplicacao||x.loja?.slug!=="mobis")throw Error("resposta invalida");
       if(montado){setDados(x);setEstado("ok");document.title=x.pagina_aplicacao.titulo+" | MOBIS AUTOPEÇAS";}
     }).catch(()=>{if(montado)setEstado("erro")});
-    return ()=>{montado=false;document.title="MOBIS AUTOPEÇAS";if(criou)robots?.remove();else if(robots)robots.content=anterior;};
+    return ()=>{montado=false;document.title="MOBIS AUTOPEÇAS"};
   },[slug]);
   const p=dados?.pagina_aplicacao;
-  const publicavel=p && p.status==="aprovado" && (p.consultavel===true || p.indexavel===true);
+  const publicavel=p && p.status==="aprovado" && p.indexavel===true;
   const veiculo=identidadeVeiculo(p?.modelo??"");
   return <main className="mobis-v2 mobis-aplicacao-v3" style={{minHeight:"100vh",background:"#eaf2f6",color:"#1f2327",paddingBottom:45}}>
     <header style={{background:"#fff",borderBottom:"1px solid #dfe4e8",padding:"14px max(16px, calc((100vw - 1200px)/2))",display:"flex",alignItems:"center",flexWrap:"wrap",gap:20,justifyContent:"space-between"}}>
@@ -73,7 +67,7 @@ export function PaginaAplicacaoMobis({slug}:{slug:string}){
         </div>
         <h1 style={{fontSize:"clamp(1.6rem, 4vw, 2.3rem)",lineHeight:1.25,margin:"8px 0 16px"}}>{p.titulo}</h1>
         <p role="status" style={{padding:"12px 15px",background:"#f1f7fa",borderLeft:"5px solid #e2181a",fontWeight:600}}>
-          {p.indexavel===true?"Consulte preço e disponibilidade com nossa equipe.":"Consulta autorizada. Aplicação ainda sem comprovação técnica completa: confirme ano, motor e chassi com a equipe."}
+          {p.status==="aprovado"?"Consulte preço e disponibilidade com nossa equipe.":"Aplicação em validação técnica. Não é confirmação de compatibilidade. Confirme os dados com a equipe antes da compra."}
         </p>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,310px),1fr))",gap:26,alignItems:"start"}}>
           <section className="mobis-peca-foto-secao" aria-label={"Fotografias da peça física SKU "+p.sku_pai}>
@@ -89,7 +83,7 @@ export function PaginaAplicacaoMobis({slug}:{slug:string}){
               <dt>Motorização</dt><dd style={{margin:0}}>{p.motorizacao??"Confirmar com a equipe"}</dd>
               <dt>Anos</dt><dd style={{margin:0}}>{p.ano_inicial??"A confirmar"} {p.ano_final?"– "+p.ano_final:"(ano final a confirmar)"}</dd>
               <dt>SKU Mobis</dt><dd style={{margin:0,fontWeight:700}}>{p.sku_pai}</dd>
-              {p.indexavel===true&&p.codigo_oem&&<><dt>OEM desta aplicação</dt><dd style={{margin:0,fontWeight:700,overflowWrap:"anywhere"}}>{p.codigo_oem}</dd></>}
+              {p.codigo_oem&&<><dt>OEM desta aplicação</dt><dd style={{margin:0,fontWeight:700,overflowWrap:"anywhere"}}>{p.codigo_oem}</dd></>}
               <dt>Marca da peça</dt><dd style={{margin:0}}>{p.marca??"Confirmar fabricante"}</dd>
             </dl>
             <h2 style={{fontSize:"1.1rem",marginTop:28}}>Informações desta aplicação</h2>

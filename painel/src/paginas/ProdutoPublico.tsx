@@ -11,7 +11,7 @@ import { fichaPilotoMobis } from "../lib/fichaPilotoMobis.ts";
 import "./produto-publico-mobis.css";
 import "../ma-display-prismatic.css";
 import type { FichaProduto as Produto, FichaVeiculo } from "../lib/ficha.ts";
-type PaginaVeiculo = { slug:string;titulo:string;modelo:string;status:string;indexavel?:boolean;consultavel?:boolean };
+type PaginaVeiculo = { slug:string;titulo:string;modelo:string;status:string;indexavel?:boolean };
 
 /** Redes sociais oficiais da loja. Preencher somente com links confirmados pela loja; vazio = não aparece. */
 const REDES_SOCIAIS: { nome: string; url: string }[] = [];
@@ -42,7 +42,7 @@ export function ProdutoPublico({ slug, sku }: { slug: string; sku: string }) {
         setFicha({ produto: { ...produto, preco: consulta === true && !previa ? produto.preco : null },
           veiculos: j?.ficha?.veiculos ?? [], fotos: slug === MOBIS.slug ? [produto.imagem,...(Array.isArray(j?.ficha?.fotos)?j.ficha.fotos:[])].filter((v):v is string=>typeof v==="string") : undefined });
         setPaginasVeiculos(((j.paginas_aplicacao?.[sku] ?? []) as PaginaVeiculo[])
-          .filter(a => a.status === "aprovado" && (a.consultavel === true || a.indexavel === true)));
+          .filter(a => a.status === "aprovado" && a.indexavel === true));
       }
     }).catch(() => undefined); // sem ficha, a página mostra só o cabeçalho e o contato
     return () => { vivo = false; };
