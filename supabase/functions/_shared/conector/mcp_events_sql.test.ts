@@ -1,22 +1,15 @@
-// Apenas banco local descartável. O candidato SQL é testado dentro de uma transação revertida.
+// Apenas banco local descartável. As migrations reais são testadas com dados em transação revertida.
 // Não aplica migração nem altera produção.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {criarPsql} from "./psql_cliente.testutil.ts";
 const banco=process.env.CONECTOR_TEST_DB;
 const local= !process.env.PGHOST || ["localhost","127.0.0.1","::1"].includes(process.env.PGHOST);
 const skip=!local||!banco||!/^(t_[a-z0-9_]+|ci_tudo)$/.test(banco)?"requer banco local descartável t_* ou ci_tudo":false;
-test("SQL candidato: outbox atômica, isolamento, revogação e grants", {skip},()=>{
+test("SQL versionado: outbox atômica, isolamento, revogação e grants", {skip},()=>{
  const db=criarPsql(banco!);
- const candidato=readFileSync(new URL("../../../../docs/conector-ia/MCP_EVENTS_ENRIQUECIMENTO_SQL_CANDIDATO.sql",import.meta.url),"utf8");
- const inicio=candidato.indexOf("-- Atomicidade:");
- assert.ok(inicio>=0);
- // Armazenamento já é uma migration versionada; instalar apenas o gatilho candidato dentro do rollback.
- const sql=candidato.slice(inicio).replace(/^commit;$/m,"");
  const l1="f91d0000-0000-0000-0000-000000000001",l2="f91d0000-0000-0000-0000-000000000002",u="f91d0000-0000-0000-0000-000000000003",k="f91d0000-0000-0000-0000-000000000004",p="f91d0000-0000-0000-0000-000000000005",t="f91d0000-0000-0000-0000-000000000006",old="f91d0000-0000-0000-0000-000000000007",t2="f91d0000-0000-0000-0000-000000000008";
  const r=db.sql(`begin;
- ${sql}
  insert into public.lojas(id,nome,slug,ativa) values ('${l1}','MCP teste A','mcp-events-teste-a',true),('${l2}','MCP teste B','mcp-events-teste-b',true);
  insert into public.usuarios_loja(loja_id,user_id,papel) values ('${l1}','${u}','lojista');
  insert into public.loja_mcp_chaves(id,loja_id,nome,hash_chave,escopos,criada_por,expira_em)
