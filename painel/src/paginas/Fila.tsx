@@ -39,7 +39,7 @@ async function lerFila(lojaId:string):Promise<Dados>{
   paginas<Aplicacao>((a,b)=>supabase.from("produto_aplicacoes").select("id,produto_id,modelo,motorizacao,ano_inicial,ano_final,status,fonte,codigo_oem").eq("loja_id",lojaId).eq("status","a_confirmar").order("id").range(a,b)),
   paginas<Imagem>((a,b)=>supabase.from("produto_imagens").select("id,produto_id,aprovada,tipo,origem").eq("loja_id",lojaId).eq("aprovada",false).is("removida_em",null).order("id").range(a,b)),
   paginas<No>((a,b)=>supabase.from("taxonomia_nos").select("id,nome,slug,pai_id").order("id").range(a,b)),
-  paginas<TarefaMcp>((a,b)=>supabase.from("enriquecimento_tarefas").select("id,produto_id,status,tentativas,criado_em,lease_ate").eq("loja_id",lojaId).eq("tipo","mcp:cadastro").order("criado_em",{ascending:false}).order("id").range(a,b))
+  paginas<TarefaMcp>((a,b)=>supabase.from("enriquecimento_tarefas").select("id,produto_id,status,tentativas,criado_em,lease_ate").eq("loja_id",lojaId).like("tipo","mcp:cadastro%").order("criado_em",{ascending:false}).order("id").range(a,b))
  ]);
  const ultimas=[...new Map(tarefas.slice().reverse().map(t=>[t.produto_id,t])).values()];
  const abertas=ultimas.filter(t=>t.status!=="concluida");
