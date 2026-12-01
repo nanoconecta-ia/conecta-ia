@@ -3,6 +3,7 @@ import {MONTADORAS_MOBIS, modelosAprovadosDaMontadora, type MontadoraMobis} from
 import logo from "../assets/marcas/mobis-mstyle-v3-sem-slogan.svg";
 import { IconeRedeMobis } from "./IconeRedeMobis.tsx";
 import { IconeMA } from "./IconeMA.tsx";
+import { ControleMA } from "./ControleMA.tsx";
 import { realistaMA } from "../lib/maIconesRealistas.ts";
 
 /** Vitrine comercial Mobis 2026. Imagens de veículos são referências de LINHA,
@@ -50,7 +51,7 @@ export function BuscaMobisV3({busca,onBusca,onEnviar,exata,onExata}:Pick<Comum,"
         <label className="ms-visualmente-oculto" htmlFor="ms-buscar">Buscar peça, SKU, OEM ou aplicação</label>
         <input id="ms-buscar" type="search" maxLength={60} value={busca} onChange={e=>onBusca(e.target.value)} placeholder={exata?"SKU, fabricante ou OEM exato":"Peça, SKU, OEM, veículo ou motor"}/>
         <label className="ms-codigo-exato"><input type="checkbox" checked={exata} onChange={e=>onExata(e.target.checked)}/><span>Código exato</span></label>
-        <button type="submit" aria-label="Pesquisar peças"><span aria-hidden="true">⌕</span><span>Buscar</span></button>
+        <button type="submit" aria-label="Pesquisar peças"><ControleMA nome="busca"/><span>Buscar</span></button>
       </form>;
 }
 
@@ -92,13 +93,13 @@ export function CabecalhoMobisV3({busca,onBusca,onEnviar,exata,onExata,whatsapp,
       </div>
     </div></div>
     <nav className="ms-navegacao" aria-label="Menu principal da loja"><div className="ms-container ms-menu">
-      <button className="ms-departamentos" type="button" onClick={()=>ir("ms-departamentos")}><span aria-hidden="true">☰</span> Todos os departamentos</button>
-      <button type="button" onClick={()=>ir("m2-topo")}>⌂ Início</button>
-      <button type="button" onClick={()=>ir("m2-catalogo")}>Peças e catálogo</button>
-      <button type="button" onClick={()=>ir("ms-aplicacoes")}>Aplicações</button>
-      {bannersPresentes&&<button type="button" onClick={()=>ir("m2-destaques")}>Destaques</button>}
-      <a href="#/loja/mobis/empresa">Sobre a Mobis</a>
-      <a href="#/loja/mobis/empresa">Contato</a>
+      <button className="ms-departamentos" type="button" onClick={()=>ir("ms-departamentos")}><ControleMA nome="menu"/> Todos os departamentos</button>
+      <button type="button" onClick={()=>ir("m2-topo")}><ControleMA nome="inicio"/> Início</button>
+      <button type="button" onClick={()=>ir("m2-catalogo")}><ControleMA nome="catalogo"/> Peças e catálogo</button>
+      <button type="button" onClick={()=>ir("ms-aplicacoes")}><ControleMA nome="filtro"/> Aplicações</button>
+      {bannersPresentes&&<button type="button" onClick={()=>ir("m2-destaques")}><ControleMA nome="imagem"/> Destaques</button>}
+      <a href="#/loja/mobis/empresa"><ControleMA nome="info"/> Sobre a Mobis</a>
+      <a href="#/loja/mobis/empresa"><ControleMA nome="conversa"/> Contato</a>
     </div></nav>
     {!buscaNaVitrine&&<DepartamentosMobisV3 categorias={categorias} selecionarDepartamento={selecionarDepartamento} departamentoAtivo={departamentoAtivo}/>}
   </div>;
@@ -131,8 +132,8 @@ export function AplicacoesMobisV3({categorias,opcoes,motores,f,onModelo,onMotor,
             <label>Motor / versão<select aria-label="Motor / versão" value={f.motor} onChange={e=>onMotor(e.target.value)}><option value="">Todos os motores</option>{motores.map(x=><option key={x}>{x}</option>)}</select></label>
             <label>Ano / geração<input aria-label="Ano / geração" type="number" min={1980} max={new Date().getFullYear()+1} value={f.ano} placeholder="Ex.: 2019" onChange={e=>onAno(e.target.value.slice(0,4))}/></label>
             <label>Sistema / categoria<select aria-label="Sistema / categoria" value={f.categoria} onChange={e=>onCategoria(e.target.value)}><option value="">Todos os sistemas</option>{departamentoPendente&&<option value={departamentoPendente.chave}>{departamentoPendente.nome} · em organização</option>}{categorias.filter(x=>x.total>0).map(x=><option key={x.slug} value={x.slug}>{x.nome}</option>)}</select></label>
-            <button type="submit">Aplicar filtros <span aria-hidden="true">→</span></button>
-            <button className="ms-limpar-filtros" type="button" onClick={()=>{setMontadora("");onLimpar();}}>Limpar filtros</button>
+            <button type="submit"><ControleMA nome="filtro"/> Aplicar filtros</button>
+            <button className="ms-limpar-filtros" type="button" onClick={()=>{setMontadora("");onLimpar();}}><ControleMA nome="atualizar"/> Limpar filtros</button>
           </form>
         </aside>
       </div>

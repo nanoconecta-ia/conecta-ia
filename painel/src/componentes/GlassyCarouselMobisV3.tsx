@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { IconePeca } from "./IconePeca.tsx";
+import { ControleMA } from "./ControleMA.tsx";
 import { identidadeDaMontadora, type IdentidadeMontadora } from "../lib/showroomMobis.ts";
 import marcaMobis from "../assets/marcas/mobis-mstyle-v3-sem-slogan.svg";
 import "./glassy-carousel-mobis-v3.css";
@@ -107,8 +108,8 @@ export function GlassyCarouselMobisV3({
             <div className="gcv3-placeholder"><IconePeca nome="motor" tamanho={98}/><span>Imagem do produto em preparação</span></div>}
         </a>
         {slides.length>1&&<div className="gcv3-navegacao" aria-label="Navegar pelos destaques">
-          <button type="button" onClick={()=>mover(-1)} aria-label="Destaque anterior">‹</button>
-          <button type="button" onClick={()=>mover(1)} aria-label="Próximo destaque">›</button>
+          <button type="button" onClick={()=>mover(-1)} aria-label="Destaque anterior"><ControleMA nome="seta-esquerda"/></button>
+          <button type="button" onClick={()=>mover(1)} aria-label="Próximo destaque"><ControleMA nome="seta-direita"/></button>
         </div>}
       </div>
       {slides.length>1&&<div className="gcv3-paginacao" role="group" aria-label="Selecionar destaque">
@@ -116,7 +117,7 @@ export function GlassyCarouselMobisV3({
           aria-label={"Destaque "+(i+1)+": "+s.titulo} aria-current={i===indice?"true":undefined}
           className={i===indice?"gcv3-ponto ativo":"gcv3-ponto"}/>)}
         <button type="button" className="gcv3-pausa" onClick={()=>setPausado(a=>!a)} aria-pressed={pausado}>
-          {pausado?"Reiniciar rotação":"Pausar rotação"}
+          <ControleMA nome={pausado?"reproduzir":"pausa"}/>{pausado?"Reiniciar rotação":"Pausar rotação"}
         </button>
       </div>}
     </div>
