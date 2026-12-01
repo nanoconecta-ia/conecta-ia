@@ -10,6 +10,8 @@ function banco(){
    const q={
     select(s:string,o?:{head?:boolean}){cols=s.split(",");head=o?.head??false;return q;},
     eq(k:string,v:unknown){filtros.push(r=>r[k]===v);return q;},
+    is(k:string,v:unknown){filtros.push(r=>r[k]===v);return q;},
+    like(k:string,v:string){filtros.push(r=>String(r[k]).startsWith(v.replace(/%$/,"")));return q;},
     in(k:string,v:unknown[]){filtros.push(r=>v.includes(r[k]));return q;},
     lt(k:string,v:any){filtros.push(r=>r[k]<v);return q;},
     gt(k:string,v:any){filtros.push(r=>r[k]>v);return q;},
@@ -68,4 +70,10 @@ test("pausa e trava impedem enfileirar; lease vencida pode ser retomada",async()
  const b=await reivindicarPluginMcp(c,loja,"mcp:k2",new Date(agora.getTime()+31*60000));
  assert.equal(a.tarefa_id,b.tarefa_id);assert.equal(b.tentativa,2);
  assert.equal(podeReservar({id:"t",produto_id:id,tipo:TIPO_MCP,status:"na_fila",tentativas:3,lease_ate:null,lease_por:null,criado_em:""},agora),false);
+});
+
+test("clique redireciona tarefa antiga nunca iniciada, sem novo ID nem perda da receita",async()=>{
+ const {c,rows}=banco();rows.enriquecimento_tarefas.push({id:"antiga",loja_id:loja,produto_id:id,tipo:"bomba-oleo",provedor_preferido:"integrado",status:"na_fila",tentativas:0,lease_ate:null,lease_por:null,criado_em:agora.toISOString()});
+ const a=await enfileirarPluginMcp(c,loja,[id]);assert.equal(a.criadas,0);assert.equal(a.tarefas[0].tarefa_id,"antiga");assert.equal(rows.enriquecimento_tarefas.length,1);assert.equal(rows.enriquecimento_tarefas[0].tipo,"mcp:cadastro:bomba-oleo");
+ const b=await reivindicarPluginMcp(c,loja,dono,agora);assert.equal(b.tarefa_id,"antiga");
 });
