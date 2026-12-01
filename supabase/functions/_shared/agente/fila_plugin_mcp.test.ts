@@ -2,6 +2,9 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {TIPO_MCP, idDoCiclo,donoMcp,podeReservar,enfileirarPluginMcp,reivindicarPluginMcp,concluirPluginMcp} from "./fila_plugin_mcp.ts";
 type Row=Record<string,any>;
+import {criarEvento} from "../conector/mcp_events.ts";
+import {tratarMcp, type PortasGateway} from "../conector/gateway.ts";
+import {nomeParaLlm} from "../conector/registro.ts";
 const loja="a",outro="b",id="p1",dono="mcp:k1",agora=new Date("2026-12-01T17:00:00Z");
 function banco(){
  const rows:Record<string,Row[]>={produtos:[{id,loja_id:loja,bling_id:"123",sku:"CI1",nome:"Peça",situacao:"A",taxonomia_no_id:"no"},{id:"p2",loja_id:outro,bling_id:"456",sku:"CI2",situacao:"A"}],produto_automacao:[],produto_travas:[],enriquecimento_tarefas:[],produto_enriquecimento:[],produto_codigos:[],produto_aplicacoes:[]};
@@ -23,6 +26,10 @@ function banco(){
     limit(n:number){max=n;return q;},
     update(o:Row){patch=o;return q;},
     upsert(o:Row[]){novas=o;return q;},
+    async maybeSingle(){
+     const r=rows[t].filter(x=>filtros.every(f=>f(x)));
+     return {data:r.length===1?r[0]:null,error:null};
+    },
     then(resolve:(v:unknown)=>unknown){
       let r=rows[t].filter(x=>filtros.every(f=>f(x)));
       if(novas){r=[];for(const n of novas){if(!rows[t].some(x=>x.id===n.id)){const a={status:"na_fila",tentativas:0,lease_por:null,lease_ate:null,criado_em:agora.toISOString(),...n};rows[t].push(a);r.push(a);}}}
@@ -50,11 +57,12 @@ test("clique repetido reutiliza tarefa e não cruza loja",async()=>{
  assert.equal(rows.enriquecimento_tarefas.length,1);
 });
 test("reserva não consome duas vezes e conclusão exige evidência",async()=>{
- const {c,rows}=banco();await enfileirarPluginMcp(c,loja,[id]);
- const a=await reivindicarPluginMcp(c,loja,dono,agora);
+ const {c,rows}=banco();const fila=await enfileirarPluginMcp(c,loja,[id]);
+ const tarefa=fila.tarefas[0].tarefa_id;
+ const a=await reivindicarPluginMcp(c,loja,dono,tarefa,agora);
  assert.equal(a.vazio,false);assert.equal(a.tentativa,1);
- const b=await reivindicarPluginMcp(c,loja,dono,agora);assert.equal(a.tarefa_id,b.tarefa_id);
- assert.equal((await reivindicarPluginMcp(c,loja,"mcp:k2",agora)).vazio,true);
+ const b=await reivindicarPluginMcp(c,loja,dono,tarefa,agora);assert.equal(a.tarefa_id,b.tarefa_id);
+ assert.equal((await reivindicarPluginMcp(c,loja,"mcp:k2",tarefa,agora)).vazio,true);
  const o={tarefa_id:a.tarefa_id!,tentativa:1,resultado:"propostas" as const};
  assert.ok("erro" in await concluirPluginMcp(c,loja,"mcp:k2",o,agora));
  assert.ok("erro" in await concluirPluginMcp(c,loja,dono,o,agora));
@@ -66,8 +74,10 @@ test("pausa e trava impedem enfileirar; lease vencida pode ser retomada",async()
  assert.equal((await enfileirarPluginMcp(c,loja,[id])).criadas,0);
  rows.produto_automacao.length=0;rows.produto_travas.push({loja_id:loja,produto_id:id,estado:"bloqueado"});
  assert.equal((await enfileirarPluginMcp(c,loja,[id])).criadas,0);rows.produto_travas.length=0;
- await enfileirarPluginMcp(c,loja,[id]);const a=await reivindicarPluginMcp(c,loja,dono,agora);
- const b=await reivindicarPluginMcp(c,loja,"mcp:k2",new Date(agora.getTime()+31*60000));
+ const fila=await enfileirarPluginMcp(c,loja,[id]);
+ const tarefa=fila.tarefas[0].tarefa_id;
+ const a=await reivindicarPluginMcp(c,loja,dono,tarefa,agora);
+ const b=await reivindicarPluginMcp(c,loja,"mcp:k2",tarefa,new Date(agora.getTime()+31*60000));
  assert.equal(a.tarefa_id,b.tarefa_id);assert.equal(b.tentativa,2);
  assert.equal(podeReservar({id:"t",produto_id:id,tipo:TIPO_MCP,status:"na_fila",tentativas:3,lease_ate:null,lease_por:null,criado_em:""},agora),false);
 });
@@ -75,5 +85,63 @@ test("pausa e trava impedem enfileirar; lease vencida pode ser retomada",async()
 test("clique redireciona tarefa antiga nunca iniciada, sem novo ID nem perda da receita",async()=>{
  const {c,rows}=banco();rows.enriquecimento_tarefas.push({id:"antiga",loja_id:loja,produto_id:id,tipo:"bomba-oleo",provedor_preferido:"integrado",status:"na_fila",tentativas:0,lease_ate:null,lease_por:null,criado_em:agora.toISOString()});
  const a=await enfileirarPluginMcp(c,loja,[id]);assert.equal(a.criadas,0);assert.equal(a.tarefas[0].tarefa_id,"antiga");assert.equal(rows.enriquecimento_tarefas.length,1);assert.equal(rows.enriquecimento_tarefas[0].tipo,"mcp:cadastro:bomba-oleo");
- const b=await reivindicarPluginMcp(c,loja,dono,agora);assert.equal(b.tarefa_id,"antiga");
+ const b=await reivindicarPluginMcp(c,loja,dono,"antiga",agora);assert.equal(b.tarefa_id,"antiga");
+});
+
+test("evento reserva apenas a tarefa indicada e chega à proposta pendente do produto do espelho",async()=>{
+ const {c,rows}=banco();
+ rows.produtos.push({id:"p3",loja_id:loja,bling_id:"789",sku:"CI3",situacao:"A"});
+ const fila=await enfileirarPluginMcp(c,loja,[id,"p3"]);
+ const [tarefaA,tarefaB]=fila.tarefas.map(t=>t.tarefa_id);
+ const tarefaOutraLoja=(await enfileirarPluginMcp(c,outro,["p2"])).tarefas[0].tarefa_id;
+ // A tem reserva vigente com a mesma credencial antes da chegada do evento B.
+ await reivindicarPluginMcp(c,loja,dono,tarefaA);
+ const evento=await criarEvento(tarefaB,Date.now());
+ const rpc=async(nome:string,args:Record<string,unknown>)=>{
+  if(nome==="enriquecimento_propor")rows.produto_enriquecimento.push({
+   id:"proposta",loja_id:args.p_loja,produto_id:args.p_produto,status:"a_confirmar",
+   fonte:args.p_fonte,coletado_em:new Date().toISOString(),
+  });
+  return {data:null,error:null};
+ };
+ const portas:PortasGateway={
+  validarChave:async()=>({chave_id:"k1",loja_id:loja,criada_por:"u1",nome:"teste",escopos:["leitura","propor"]}),
+  limite:async()=>true,
+  contexto:()=>({origem:"gateway_mcp",lojaId:loja,userId:"u1",admin:{...c,rpc},rpc} as Awaited<ReturnType<PortasGateway["contexto"]>>),
+ };
+ const chamar=async(nome:string,args:unknown)=>{
+  const resposta=await tratarMcp({metodo:"POST",cabecalhos:{authorization:"Bearer cia_mcp_"+"a".repeat(43)},
+   corpo:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:nomeParaLlm(nome),arguments:args}})},portas);
+  const result=JSON.parse(resposta.corpo).result;
+  return {erro:result.isError,dados:JSON.parse(result.content[0].text)};
+ };
+ const reivindicar="conecta.enriquecimento.reivindicar";
+ assert.equal((await chamar(reivindicar,{})).erro,true);
+ assert.equal((await chamar(reivindicar,{tarefa_id:"-".repeat(36)})).erro,true);
+ assert.equal((await chamar(reivindicar,{tarefa_id:tarefaOutraLoja})).dados.vazio,true);
+
+ rows.produto_automacao.push({loja_id:loja,produto_id:"p3",pausado:true});
+ assert.equal((await chamar(reivindicar,evento.data)).dados.vazio,true);
+ rows.produto_automacao.length=0;
+ rows.produto_travas.push({loja_id:loja,produto_id:"p3",estado:"bloqueado"});
+ assert.equal((await chamar(reivindicar,evento.data)).dados.vazio,true);
+ rows.produto_travas.length=0;
+ assert.equal(rows.enriquecimento_tarefas.find(t=>t.id===tarefaB)?.tentativas,0);
+
+ const {dados:reserva}=await chamar(reivindicar,evento.data);
+ assert.equal(reserva.tarefa_id,tarefaB);
+ assert.equal(reserva.produto.id,"p3");
+ assert.equal(reserva.produto.bling_id,"789");
+ assert.equal((await chamar(reivindicar,evento.data)).dados.tentativa,1);
+
+ const produtoAntes=structuredClone(rows.produtos);
+ const proposta=await chamar("conecta.enriquecimento.propor",{sku:reserva.produto.sku,campo:"peso_kg",valor:"2",fonte:"Ficha sintética"});
+ assert.equal(proposta.dados.status,"a_confirmar");
+ assert.equal(rows.produto_enriquecimento[0].produto_id,reserva.produto.id);
+ const fim=await chamar("conecta.enriquecimento.concluir",{tarefa_id:reserva.tarefa_id,tentativa:reserva.tentativa,resultado:"propostas"});
+ assert.equal(fim.dados.tarefa_id,tarefaB);
+ assert.equal(fim.dados.propostas_registradas,1);
+ assert.equal(fim.dados.cadastro_homologado,false);
+ assert.equal(rows.enriquecimento_tarefas.find(t=>t.id===tarefaA)?.status,"reivindicada");
+ assert.deepEqual(rows.produtos,produtoAntes);
 });

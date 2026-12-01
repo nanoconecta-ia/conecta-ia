@@ -207,10 +207,10 @@ export const HANDLERS: Record<string, Handler> = {
   },
   "engenharia.loja.condicoes": (e, c) => rpc(c, "condicoes_comerciais", { p_loja: c.lojaId, p_cep: e.cep ?? null }),
   "conecta.enriquecimento.pendentes": (e, c) => c.dados.itensPendentes(e.limite, e.modo),
-  "conecta.enriquecimento.reivindicar": async (_e, c) => {
+  "conecta.enriquecimento.reivindicar": async (e, c) => {
     const dono = donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null});
     if(!dono)return {erro:"Reserva exige credencial de plugin MCP autenticada."};
-    return reivindicarPluginMcp(c.admin,c.lojaId,dono);
+    return reivindicarPluginMcp(c.admin,c.lojaId,dono,e.tarefa_id);
   },
   "conecta.enriquecimento.concluir": async (e, c) => {
     const dono = donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null});

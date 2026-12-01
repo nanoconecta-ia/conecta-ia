@@ -2433,61 +2433,56 @@ async function enfileirarPluginMcp(c, loja, ids) {
 function podeReservar(t, agora) {
     return ehTipoMcp(t.tipo) && t.tentativas < MAX_TENTATIVAS && (t.status === "na_fila" || t.status === "reivindicada" && !!t.lease_ate && Date.parse(t.lease_ate) <= agora.getTime());
 }
-async function reivindicarPluginMcp(c, loja, dono, agora = new Date()) {
-    const vencidas = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).like("tipo", TIPO_MCP + "%").eq("status", "reivindicada").lte("lease_ate", agora.toISOString()).gte("tentativas", MAX_TENTATIVAS).limit(50));
-    for (const t of vencidas)lista(await c.from("enriquecimento_tarefas").update({
-        status: "falhou",
-        concluido_em: agora.toISOString(),
-        lease_ate: null,
-        lease_por: null
-    }).eq("loja_id", loja).eq("id", t.id).eq("status", "reivindicada").eq("tentativas", t.tentativas).lte("lease_ate", agora.toISOString()).select("id"));
-    const atuais = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).like("tipo", TIPO_MCP + "%").eq("status", "reivindicada").eq("lease_por", dono).gt("lease_ate", agora.toISOString()).order("criado_em").limit(1));
-    const candidatas = atuais.length ? atuais : lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).like("tipo", TIPO_MCP + "%").or("status.eq.na_fila,and(status.eq.reivindicada,lease_ate.lte." + agora.toISOString() + ")").lt("tentativas", MAX_TENTATIVAS).order("criado_em").order("id").limit(50));
-    if (!candidatas.length) return {
-        ok: true,
-        vazio: true
-    };
-    const { prods, pausados, travados } = await consultarProdutos(c, loja, [
-        ...new Set(candidatas.map((t)=>t.produto_id))
-    ]);
-    for (const t of candidatas){
-        const p = prods.get(t.produto_id);
-        if (!okProduto(p) || pausados.has(t.produto_id) || travados.has(t.produto_id)) continue;
-        if (atuais.length) return {
-            ok: true,
-            vazio: false,
-            tarefa_id: t.id,
-            tipo: t.tipo,
-            tentativa: t.tentativas,
-            prazo_em: t.lease_ate,
-            produto: p
-        };
-        if (!podeReservar(t, agora)) continue;
-        const prazo = new Date(agora.getTime() + LEASE_MS).toISOString();
-        let q = c.from("enriquecimento_tarefas").update({
-            status: "reivindicada",
-            lease_por: dono,
-            lease_ate: prazo,
-            tentativas: t.tentativas + 1
-        }).eq("loja_id", loja).eq("id", t.id).like("tipo", TIPO_MCP + "%").eq("status", t.status).eq("tentativas", t.tentativas);
-        if (t.status === "reivindicada") q = q.lte("lease_ate", agora.toISOString());
-        const r = lista(await q.select(COLS));
-        if (!r.length) continue;
-        return {
-            ok: true,
-            vazio: false,
-            tarefa_id: t.id,
-            tentativa: r[0].tentativas,
-            prazo_em: prazo,
-            produto: p,
-            orientacao: "Conferir identidade no Bling, pesquisar fontes, registrar propostas pelos MCPs existentes. Nunca aprovar, alterar ERP, preço, estoque ou publicar. Encerrar com propostas registradas ou bloqueado."
-        };
-    }
-    return {
+async function reivindicarPluginMcp(c, loja, dono, tarefaId, agora = new Date()) {
+    const instante = agora.toISOString();
+    const buscarTarefa = async ()=>lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).eq("id", tarefaId).limit(1))[0];
+    const semReserva = {
         ok: true,
         vazio: true,
-        aviso: "Nenhuma tarefa elegível no recorte; tarefas pausadas/travadas permanecem pendentes."
+        aviso: "Tarefa solicitada indisponível para reserva."
     };
+    const t = await buscarTarefa();
+    if (!t || !ehTipoMcp(t.tipo)) return semReserva;
+    const reservaVigente = (r)=>r.status === "reivindicada" && r.lease_por === dono && !!r.lease_ate && Date.parse(r.lease_ate) > agora.getTime();
+    const resposta = (r, p)=>({
+            ok: true,
+            vazio: false,
+            tarefa_id: r.id,
+            tipo: r.tipo,
+            tentativa: r.tentativas,
+            prazo_em: r.lease_ate,
+            produto: p,
+            orientacao: "Compare a tarefa com o evento e confirme a identidade no Bling antes de pesquisar. Registre apenas propostas com fonte para o Porteiro."
+        });
+    const atualizar = (dados)=>c.from("enriquecimento_tarefas").update(dados).eq("loja_id", loja).eq("id", t.id).eq("produto_id", t.produto_id).eq("tipo", t.tipo).eq("status", t.status).eq("tentativas", t.tentativas);
+    if (t.status === "reivindicada" && t.tentativas >= MAX_TENTATIVAS && t.lease_ate && Date.parse(t.lease_ate) <= agora.getTime()) {
+        lista(await atualizar({
+            status: "falhou",
+            concluido_em: instante,
+            lease_ate: null,
+            lease_por: null
+        }).lte("lease_ate", instante).select("id"));
+        return semReserva;
+    }
+    if (!reservaVigente(t) && !podeReservar(t, agora)) return semReserva;
+    const { prods, pausados, travados } = await consultarProdutos(c, loja, [
+        t.produto_id
+    ]);
+    const p = prods.get(t.produto_id);
+    if (!p || !okProduto(p) || pausados.has(t.produto_id) || travados.has(t.produto_id)) return semReserva;
+    if (reservaVigente(t)) return resposta(t, p);
+    const prazo = new Date(agora.getTime() + LEASE_MS).toISOString();
+    let q = atualizar({
+        status: "reivindicada",
+        lease_por: dono,
+        lease_ate: prazo,
+        tentativas: t.tentativas + 1
+    });
+    if (t.status === "reivindicada") q = q.lte("lease_ate", instante);
+    const [reservada] = lista(await q.select(COLS));
+    if (reservada) return resposta(reservada, p);
+    const atual = await buscarTarefa();
+    return atual && atual.produto_id === t.produto_id && atual.tipo === t.tipo && reservaVigente(atual) ? resposta(atual, p) : semReserva;
 }
 async function concluirPluginMcp(c, loja, dono, o, agora = new Date()) {
     const ts = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).like("tipo", TIPO_MCP + "%").eq("id", o.tarefa_id).limit(1));
@@ -3416,7 +3411,14 @@ const FERRAMENTAS_CONECTOR = [
     }), lista(livre, 50), "Leitura da fila por loja, sem execução.", {
         estado: "ativa"
     }),
-    proposta("conecta.enriquecimento.reivindicar", "conecta", "Consome uma solicitação de enriquecimento criada pelo clique do lojista. Chame ao iniciar trabalho pela fila MCP. Retorna ID da tarefa, tentativa, prazo e identidade do produto. Pesquise e proponha com ferramentas existentes; nunca aprove ou publique.", obj({}), livre, "LOW", {
+    proposta("conecta.enriquecimento.reivindicar", "conecta", "Reserva a solicitação de enriquecimento criada pelo clique do lojista. Envie o tarefa_id do evento ou da tarefa escolhida na fila. Retorna apenas a reserva daquele ID e a identidade do produto no espelho.", obj({
+        tarefa_id: {
+            type: "string",
+            pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        }
+    }, [
+        "tarefa_id"
+    ]), livre, "LOW", {
         estado: "ativa",
         exposicao: {
             chat: false,
@@ -6528,12 +6530,12 @@ const HANDLERS = {
             p_cep: e.cep ?? null
         }),
     "conecta.enriquecimento.pendentes": (e, c)=>c.dados.itensPendentes(e.limite, e.modo),
-    "conecta.enriquecimento.reivindicar": async (_e, c)=>{
+    "conecta.enriquecimento.reivindicar": async (e, c)=>{
         const dono = donoMcp(c);
         if (!dono) return {
             erro: "Reserva exige credencial de plugin MCP autenticada."
         };
-        return reivindicarPluginMcp(c.admin, c.lojaId, dono);
+        return reivindicarPluginMcp(c.admin, c.lojaId, dono, e.tarefa_id);
     },
     "conecta.enriquecimento.concluir": async (e, c)=>{
         const dono = donoMcp(c);
