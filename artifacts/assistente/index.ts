@@ -3156,13 +3156,20 @@ const FERRAMENTAS_CONECTOR = [
     ]), livre, "Leitura do catálogo técnico global; nada é deduzido quando não há registro.", {
         estado: "ativa"
     }),
-    leitura("conecta.enriquecimento.pendentes", "conecta", "Itens de enriquecimento aguardando aprovação.", obj({
+    leitura("conecta.enriquecimento.pendentes", "conecta", "Consulta da fila: modo campos retorna propostas pendentes com SKU e ID; modo pesquisa retorna até 50 produtos com tarefas persistentes na fila, identidade e elegibilidade preliminar. Não executa nem reivindica tarefas.", obj({
         limite: {
             type: "integer",
             minimum: 1,
-            maximum: 20
+            maximum: 50
+        },
+        modo: {
+            type: "string",
+            enum: [
+                "campos",
+                "pesquisa"
+            ]
         }
-    }), lista(livre, 20), "Leitura da fila.", {
+    }), lista(livre, 50), "Leitura da fila por loja, sem execução.", {
         estado: "ativa"
     }),
     leitura("conecta.travas.consultar", "conecta", "Estado operacional (trava) de produtos: bloqueado, liberado, pendente, em execução, sincronizado, divergente.", obj({
@@ -6239,7 +6246,7 @@ const HANDLERS = {
             p_loja: c.lojaId,
             p_cep: e.cep ?? null
         }),
-    "conecta.enriquecimento.pendentes": (e, c)=>c.dados.itensPendentes(e.limite),
+    "conecta.enriquecimento.pendentes": (e, c)=>c.dados.itensPendentes(e.limite, e.modo),
     "conecta.travas.consultar": (e, c)=>c.dados.travas({
             produtoId: e.produto_id,
             sku: e.sku
@@ -8151,8 +8158,68 @@ function dadosSupabase(c, lojaId) {
             const { data } = await c.from("produtos").select("id, bling_id, sku, nome, publicado").eq("loja_id", lojaId).eq("sku", sku).maybeSingle();
             return data ?? null;
         },
-        async itensPendentes (limite) {
-            return (await c.from("produto_enriquecimento").select("campo, valor, fonte, confianca, coletado_em").eq("loja_id", lojaId).eq("status", "a_confirmar").limit(lim(limite))).data ?? [];
+        async itensPendentes (limite, modo = "campos") {
+            if (modo === "pesquisa") {
+                const grupos = new Map();
+                const max = lim(limite, 10, 50);
+                for(let offset = 0; offset < 10000 && grupos.size < max; offset += 200){
+                    const r = await c.from("enriquecimento_tarefas").select("id, produto_id, tipo, status, criado_em").eq("loja_id", lojaId).eq("status", "na_fila").order("criado_em").order("id").range(offset, offset + 199);
+                    if (r.error || !Array.isArray(r.data)) throw new Error("Fila de pesquisa indisponível.");
+                    for (const t of r.data){
+                        if (grupos.has(t.produto_id)) grupos.get(t.produto_id).push(t);
+                        else if (grupos.size < max) grupos.set(t.produto_id, [
+                            t
+                        ]);
+                    }
+                    if (r.data.length < 200) break;
+                    if (offset === 9800 && grupos.size < max) throw new Error("Cobertura da fila de pesquisa insuficiente.");
+                }
+                if (!grupos.size) return [];
+                const ids = [
+                    ...grupos.keys()
+                ];
+                const [p, pausas] = await Promise.all([
+                    c.from("produtos").select("id, bling_id, sku, nome, situacao, taxonomia_no_id").eq("loja_id", lojaId).in("id", ids),
+                    c.from("produto_automacao").select("produto_id").eq("loja_id", lojaId).eq("pausado", true).in("produto_id", ids)
+                ]);
+                if (p.error || pausas.error || !Array.isArray(p.data) || !Array.isArray(pausas.data)) throw new Error("Identidade ou pausas da fila indisponíveis.");
+                const porId = new Map(p.data.map((v)=>[
+                        v.id,
+                        v
+                    ]));
+                const bloqueados = new Set(pausas.data.map((v)=>v.produto_id));
+                return ids.map((id)=>{
+                    const produto = porId.get(id);
+                    if (!produto) throw new Error("Tarefa sem produto identificável nesta loja.");
+                    return {
+                        produto,
+                        tarefas: grupos.get(id),
+                        elegivel: produto.situacao === "A" && !!produto.sku && !!produto.bling_id && !bloqueados.has(id),
+                        pausado: bloqueados.has(id),
+                        aviso: "Consulta de tarefas; nenhuma reivindicação, aprovação ou execução realizada."
+                    };
+                });
+            }
+            const r = await c.from("produto_enriquecimento").select("id, produto_id, campo, valor, fonte, confianca, coletado_em").eq("loja_id", lojaId).eq("status", "a_confirmar").order("id").limit(lim(limite, 10, 50));
+            if (r.error || !Array.isArray(r.data)) throw new Error("Fila de aprovação indisponível.");
+            const ids = [
+                ...new Set(r.data.map((v)=>v.produto_id))
+            ];
+            if (!ids.length) return [];
+            const p = await c.from("produtos").select("id, bling_id, sku, nome, situacao, taxonomia_no_id").eq("loja_id", lojaId).in("id", ids);
+            if (p.error || !Array.isArray(p.data)) throw new Error("Identidades da fila indisponíveis.");
+            const porId = new Map(p.data.map((v)=>[
+                    v.id,
+                    v
+                ]));
+            return r.data.map((v)=>{
+                const produto = porId.get(v.produto_id);
+                if (!produto) throw new Error("Produto pendente não identificado nesta loja.");
+                return {
+                    ...v,
+                    produto
+                };
+            });
         },
         async buscarTaxonomia (texto) {
             const t = seguro(texto);
