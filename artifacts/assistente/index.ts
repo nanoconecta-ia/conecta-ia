@@ -1775,7 +1775,7 @@ async function idDoSku(admin, lojaId, sku) {
     const { data } = await admin.from("produtos").select("id").eq("loja_id", lojaId).eq("sku", sku).maybeSingle();
     return data?.id ?? null;
 }
-async function proporEnriquecimento(admin, lojaId, e) {
+async function proporEnriquecimento(admin, lojaId, e, produtoVerificado) {
     const sku = txt(e.sku, 80), campo = txt(e.campo, 40), fonte = txt(e.fonte, 400);
     if (!sku) return {
         erro: "Informe o SKU do produto."
@@ -1793,7 +1793,7 @@ async function proporEnriquecimento(admin, lojaId, e) {
     if (problema) return {
         erro: problema
     };
-    const produtoId = await idDoSku(admin, lojaId, sku);
+    const produtoId = produtoVerificado ?? await idDoSku(admin, lojaId, sku);
     if (!produtoId) return {
         erro: "Produto não encontrado nesta loja."
     };
@@ -2192,7 +2192,7 @@ const resumo = (p)=>({
         marca: String(p?.marca ?? ""),
         gtin: String(p?.gtin ?? "").trim()
     });
-async function auditarIdentidadeBling(bling, dados, sku) {
+async function auditarIdentidadeBling(bling, dados, sku, nfe) {
     const falha = (erro)=>({
             erro,
             escrita_liberada: false
@@ -2240,10 +2240,11 @@ async function auditarIdentidadeBling(bling, dados, sku) {
             if (lido.status !== 200 || atual.id !== p.id || atual.codigo !== sku || atual.situacao !== p.situacao) return falha("Identidade ou situação alterada/inconclusiva na leitura por ID.");
             candidatos.set(atual.id, atual);
         }
+        const relevantes = [
+            ...candidatos.values()
+        ].filter((p)=>!nfe || p.situacao === "A");
         const gtins = [
-            ...new Set([
-                ...candidatos.values()
-            ].map((p)=>p.gtin).filter(Boolean))
+            ...new Set(relevantes.map((p)=>p.gtin).filter(Boolean))
         ];
         if (gtins.length > 10) return falha("Muitos GTINs divergentes; auditoria manual necessária.");
         const invalidos = gtins.filter((g)=>!gtinValido(g));
@@ -2253,6 +2254,9 @@ async function auditarIdentidadeBling(bling, dados, sku) {
             });
             const rows = lido.corpo?.data;
             if (lido.status !== 200 || !Array.isArray(rows) || rows.length >= 100) return falha("Consulta de ativos por GTIN inconclusiva ou truncada.");
+            if (nfe && relevantes.some((p)=>p.gtin === gtin && !rows.some((row)=>String(row?.id) === p.id))) {
+                return falha("O produto ativo não foi confirmado pela consulta do próprio GTIN.");
+            }
             for (const row of rows){
                 const id = String(row?.id ?? "");
                 if (!idValido(id)) return falha("ID inválido na busca por GTIN.");
@@ -2271,8 +2275,37 @@ async function auditarIdentidadeBling(bling, dados, sku) {
             ...candidatos.values()
         ];
         const ativos = registros.filter((p)=>p.situacao === "A");
-        const espelho = await dados.produtoPorSku(sku);
+        const espelho = await dados.produtoPorSku(sku, !!nfe);
         const espelhoId = espelho ? String(espelho.bling_id ?? "") : null;
+        if (nfe) {
+            if (ativos.length !== 1 || ativos[0].codigo !== sku || !espelho || espelhoId !== ativos[0].id || invalidos.length) {
+                return {
+                    modo: "nfe",
+                    sku,
+                    enriquecimento_pendente_liberado: false,
+                    escrita_liberada: false,
+                    motivo: "identidade_ativa_ou_espelho_divergente"
+                };
+            }
+            const motivo = await conferirNfe(bling, nfe, ativos[0], registros.filter((p)=>p.situacao !== "A").map((p)=>p.id));
+            if (motivo) return {
+                modo: "nfe",
+                sku,
+                enriquecimento_pendente_liberado: false,
+                escrita_liberada: false,
+                motivo
+            };
+            return {
+                modo: "nfe",
+                sku,
+                produto_id: espelho.id,
+                bling_id: espelhoId,
+                marca: ativos[0].marca,
+                historicos_preservados: registros.length - 1,
+                enriquecimento_pendente_liberado: true,
+                escrita_liberada: false
+            };
+        }
         const bloqueios = [];
         if (ativos.length !== 1) bloqueios.push("Quantidade de candidatos ativos diferente de um.");
         if (!espelhoId || ativos.length !== 1 || espelhoId !== ativos[0].id) bloqueios.push("Espelho ausente ou não corresponde ao único candidato ativo.");
@@ -2294,6 +2327,41 @@ async function auditarIdentidadeBling(bling, dados, sku) {
     } catch  {
         return falha("Falha de leitura durante a auditoria; nenhuma decisão liberada.");
     }
+}
+async function conferirNfe(bling, ref, ativo, historicos) {
+    if (!idValido(ref.nota_id) || !ref.codigo_item.trim() || ref.codigo_item.length > 120) return "referencia_nfe_invalida";
+    const resposta = await bling.ler("bling.nfe.conferir", {
+        id: ref.nota_id
+    });
+    const nota = resposta.corpo?.data;
+    if (resposta.status !== 200 || String(nota?.id) !== ref.nota_id || nota?.tipo !== 0 || nota?.situacao !== 5 || !/^[0-9]{44}$/.test(String(nota?.chaveAcesso ?? "")) || !Array.isArray(nota?.itens)) return "nfe_entrada_autorizada_nao_confirmada";
+    const fornecedor = String(nota.contato?.id ?? "");
+    const documento = String(nota.contato?.numeroDocumento ?? "").replace(/[^0-9]/g, "");
+    if (!idValido(fornecedor) || !/^[0-9]{14}$/.test(documento) || documento !== nota.chaveAcesso.slice(6, 20)) return "emitente_nao_confirmado";
+    const itens = nota.itens.filter((item)=>item?.codigo === ref.codigo_item);
+    if (itens.length !== 1 || itens[0].tipo !== "P") return "item_nfe_ausente_ou_ambiguo";
+    const gtin = String(itens[0].gtin ?? "").trim();
+    if (gtin && gtin !== "SEM GTIN" && (!gtinValido(gtin) || gtin !== ativo.gtin)) return "gtin_nfe_divergente";
+    const vinculados = new Set();
+    for(let pagina = 1; pagina <= 5; pagina++){
+        const leitura = await bling.ler("bling.produtos.fornecedores.conferir", {
+            id: fornecedor,
+            pagina
+        });
+        const rows = leitura.corpo?.data;
+        if (leitura.status !== 200 || !Array.isArray(rows) || rows.length > 100) return "vinculos_do_emitente_indisponiveis";
+        for (const row of rows){
+            const id = String(row?.produto?.id ?? "");
+            if (String(row?.fornecedor?.id) !== fornecedor || !idValido(id) || typeof row?.codigo !== "string") return "vinculo_do_emitente_inconsistente";
+            if (row.codigo === ref.codigo_item) vinculados.add(id);
+        }
+        if (rows.length < 100) {
+            return vinculados.has(ativo.id) && [
+                ...vinculados
+            ].every((id)=>id === ativo.id || historicos.includes(id)) ? null : "codigo_do_emitente_sem_vinculo_univoco_ao_ativo";
+        }
+    }
+    return "vinculos_do_emitente_truncados";
 }
 
 return { auditarIdentidadeBling: auditarIdentidadeBling };
@@ -2484,6 +2552,15 @@ async function reivindicarPluginMcp(c, loja, dono, tarefaId, agora = new Date())
     const atual = await buscarTarefa();
     return atual && atual.produto_id === t.produto_id && atual.tipo === t.tipo && reservaVigente(atual) ? resposta(atual, p) : semReserva;
 }
+async function conferirAlvoDaReservaMcp(c, loja, dono, tarefaId, tentativa, alvo, agora = new Date()) {
+    const [t] = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).eq("id", tarefaId).limit(1));
+    if (!t || !ehTipoMcp(t.tipo) || t.status !== "reivindicada" || t.lease_por !== dono || t.tentativas !== tentativa || !t.lease_ate || Date.parse(t.lease_ate) <= agora.getTime() || t.produto_id !== alvo.id) return false;
+    const { prods, pausados, travados } = await consultarProdutos(c, loja, [
+        alvo.id
+    ]);
+    const p = prods.get(alvo.id);
+    return !!p && okProduto(p) && p.bling_id === alvo.bling_id && p.sku === alvo.sku && !pausados.has(alvo.id) && !travados.has(alvo.id);
+}
 async function concluirPluginMcp(c, loja, dono, o, agora = new Date()) {
     const ts = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).like("tipo", TIPO_MCP + "%").eq("id", o.tarefa_id).limit(1));
     const t = ts[0];
@@ -2535,7 +2612,7 @@ async function concluirPluginMcp(c, loja, dono, o, agora = new Date()) {
     };
 }
 
-return { TIPO_MCP: TIPO_MCP, ehTipoMcp: ehTipoMcp, LEASE_MS: LEASE_MS, MAX_TENTATIVAS: MAX_TENTATIVAS, idDoCiclo: idDoCiclo, donoMcp: donoMcp, enfileirarPluginMcp: enfileirarPluginMcp, podeReservar: podeReservar, reivindicarPluginMcp: reivindicarPluginMcp, concluirPluginMcp: concluirPluginMcp };
+return { TIPO_MCP: TIPO_MCP, ehTipoMcp: ehTipoMcp, LEASE_MS: LEASE_MS, MAX_TENTATIVAS: MAX_TENTATIVAS, idDoCiclo: idDoCiclo, donoMcp: donoMcp, enfileirarPluginMcp: enfileirarPluginMcp, podeReservar: podeReservar, reivindicarPluginMcp: reivindicarPluginMcp, conferirAlvoDaReservaMcp: conferirAlvoDaReservaMcp, concluirPluginMcp: concluirPluginMcp };
 })();
 
 // ---------- supabase/functions/_shared/conector/atividade.ts ----------
@@ -3302,6 +3379,35 @@ const execucao = (id, descricao, entrada, risco, verificacao, recuperacao, estad
         estado,
         escreveExterno: true
     });
+const referenciaNfe = obj({
+    nota_id: {
+        type: "string",
+        pattern: "^[1-9][0-9]{0,19}$",
+        description: "ID interno da NF-e de entrada no Bling"
+    },
+    codigo_item: {
+        type: "string",
+        minLength: 1,
+        maxLength: 120,
+        description: "Código exato do item na nota"
+    }
+}, [
+    "nota_id",
+    "codigo_item"
+]);
+const reservaComNfe = obj({
+    tarefa_id: uuid,
+    tentativa: {
+        type: "integer",
+        minimum: 1,
+        maximum: 3
+    },
+    nfe: referenciaNfe
+}, [
+    "tarefa_id",
+    "tentativa",
+    "nfe"
+]);
 const PRODUTO_ALVO = obj({
     sku,
     produto_id: uuid
@@ -3499,7 +3605,7 @@ const FERRAMENTAS_CONECTOR = [
         estado: "ativa",
         simulacao: true
     }),
-    proposta("conecta.enriquecimento.propor", "conecta", "Propõe um valor de enriquecimento para um campo do produto (entra como a_confirmar, com fonte).", obj({
+    proposta("conecta.enriquecimento.propor", "conecta", "Propõe um campo com fonte para revisão. Para um SKU conciliado por NF-e, informe a reserva e a mesma referência fiscal em reserva_nfe.", obj({
         sku,
         campo: txt(undefined, 40),
         valor: txt(undefined, 4000),
@@ -3508,7 +3614,8 @@ const FERRAMENTAS_CONECTOR = [
             type: "number",
             minimum: 0,
             maximum: 1
-        }
+        },
+        reserva_nfe: reservaComNfe
     }, [
         "sku",
         "campo",
@@ -3841,12 +3948,13 @@ const FERRAMENTAS_CONECTOR = [
     leitura("bling.status.consultar", "bling", "Situação da conexão com o Bling e da última sincronização.", obj({}), livre, "Leitura de bling_conexoes.", {
         estado: "ativa"
     }),
-    leitura("bling.produtos.consultar", "bling", "Consulta um produto no Bling pelo SKU exato, incluindo excluídos e inativos. Com auditar_identidade=true, lista candidatos por ID e conflitos ativos por GTIN, sem decidir mestre nem autorizar escrita (sem custo nem fornecedor).", obj({
+    leitura("bling.produtos.consultar", "bling", "Consulta um produto no Bling pelo SKU exato, incluindo excluídos e inativos. Com auditar_identidade=true, lista candidatos por ID e conflitos ativos por GTIN, sem decidir mestre nem autorizar escrita. Com nfe, verifica o vínculo fiscal do SKU ativo para proposta pendente, preservando o histórico.", obj({
         sku,
         auditar_identidade: {
             type: "boolean",
             description: "Auditar duplicidades e divergência do espelho; somente leitura"
-        }
+        },
+        nfe: referenciaNfe
     }, [
         "sku"
     ]), livre, "Resposta do Bling filtrada por lista de campos permitidos.", {
@@ -6167,7 +6275,7 @@ return { resolverDestino: resolverDestino, montarItensCategoria: montarItensCate
 // ---------- supabase/functions/_shared/conector/handlers.ts ----------
 const __m21 = (() => {
 const { auditarIdentidadeBling: auditarIdentidadeBling } = __m22;
-const { donoMcp: donoMcp, reivindicarPluginMcp: reivindicarPluginMcp, concluirPluginMcp: concluirPluginMcp } = __m23;
+const { donoMcp: donoMcp, reivindicarPluginMcp: reivindicarPluginMcp, concluirPluginMcp: concluirPluginMcp, conferirAlvoDaReservaMcp: conferirAlvoDaReservaMcp } = __m23;
 const { registrarResumo: registrarResumo } = __m24;
 const { projetarDiagnosticoCronologicoDoSku: projetarDiagnosticoCronologicoDoSku } = __m25;
 const { lerContextoDaLoja: lerContextoDaLoja } = __m27;
@@ -6558,7 +6666,32 @@ const HANDLERS = {
         });
     },
     "conecta.proposta.criar": (e, c)=>criarPropostaVersionada(c, e),
-    "conecta.enriquecimento.propor": (e, c)=>proporEnriquecimento(c.admin, c.lojaId, e),
+    "conecta.enriquecimento.propor": async (e, c)=>{
+        const reserva = e.reserva_nfe;
+        if (!reserva) return proporEnriquecimento(c.admin, c.lojaId, e);
+        const dono = donoMcp(c);
+        if (!dono) return {
+            erro: "A conferência fiscal exige uma reserva do plugin MCP."
+        };
+        const prova = await auditarIdentidadeBling(c.bling, c.dados, e.sku, reserva.nfe);
+        if (!("enriquecimento_pendente_liberado" in prova) || !prova.enriquecimento_pendente_liberado) {
+            return {
+                erro: "Identidade fiscal do SKU não confirmada.",
+                motivo: "motivo" in prova ? prova.motivo : "leitura_inconclusiva"
+            };
+        }
+        const alvo = {
+            id: prova.produto_id,
+            bling_id: prova.bling_id,
+            sku: prova.sku
+        };
+        if (!await conferirAlvoDaReservaMcp(c.admin, c.lojaId, dono, reserva.tarefa_id, reserva.tentativa, alvo)) {
+            return {
+                erro: "Reserva inválida, divergente ou bloqueada para o SKU comprovado."
+            };
+        }
+        return proporEnriquecimento(c.admin, c.lojaId, e, alvo.id);
+    },
     "conecta.codigo.propor": (e, c)=>proporCodigo(c.admin, c.lojaId, e),
     "conecta.aplicacao.propor": (e, c)=>proporAplicacao(c.admin, c.lojaId, e),
     "conecta.imagem.propor": (e, c)=>proporImagem(c.admin, c.lojaId, e, (u)=>baixarImagemOriginal(u, {
@@ -6679,7 +6812,7 @@ const HANDLERS = {
     "engenharia.taxonomia.buscar": (e, c)=>c.dados.buscarTaxonomia(e.texto),
     "bling.status.consultar": (_e, c)=>c.dados.statusBling(),
     "bling.produtos.consultar": async (e, c)=>{
-        if (e.auditar_identidade === true) return auditarIdentidadeBling(c.bling, c.dados, e.sku);
+        if (e.nfe || e.auditar_identidade === true) return auditarIdentidadeBling(c.bling, c.dados, e.sku, e.nfe);
         const r = await produtoNoBling(c, e.sku);
         return "erro" in r ? r : {
             fonte: "Bling (leitura em tempo real)",
@@ -7357,6 +7490,20 @@ const { buscarDefinicao: buscarDefinicao, ferramentasVisiveis: ferramentasVisive
 const { decidir: decidir } = __m46;
 const { resumirErros: resumirErros, validar: validar } = __m48;
 function entradaParaAuditoria(id, entrada) {
+    if (entrada && typeof entrada === "object" && !Array.isArray(entrada)) {
+        const e = entrada;
+        if (id === "bling.produtos.consultar" && "nfe" in e) return {
+            sku: e.sku,
+            conferencia_nfe: true
+        };
+        if (id === "conecta.enriquecimento.propor" && "reserva_nfe" in e) {
+            return {
+                sku: e.sku,
+                campo: e.campo,
+                conferencia_nfe: true
+            };
+        }
+    }
     if (id !== "conecta.midia.anexar_produto" && id !== "conecta.banner.anexar") return entrada;
     const e = entrada && typeof entrada === "object" && !Array.isArray(entrada) ? entrada : {};
     return {
@@ -8451,9 +8598,11 @@ function dadosSupabase(c, lojaId) {
                 faltando_para_publicar: falta
             };
         },
-        async produtoPorSku (sku) {
-            const { data } = await c.from("produtos").select("id, bling_id, sku, nome, publicado").eq("loja_id", lojaId).eq("sku", sku).maybeSingle();
-            return data ?? null;
+        async produtoPorSku (sku, somenteAtivo = false) {
+            let consulta = c.from("produtos").select("id, bling_id, sku, nome, publicado").eq("loja_id", lojaId).eq("sku", sku);
+            if (somenteAtivo) consulta = consulta.eq("situacao", "A");
+            const { data, error } = await consulta.maybeSingle();
+            return error ? null : data ?? null;
         },
         async itensPendentes (limite, modo = "campos") {
             if (modo === "pesquisa") {
@@ -8943,7 +9092,10 @@ class BlingLeituraReal {
     async ler(ferramenta, args) {
         let caminho;
         if (ferramenta === "bling.produtos.confirmar" && args.id && /^\d+$/.test(args.id)) caminho = `/produtos/${args.id}`;
-        else if (ferramenta === "bling.produtos.consultar" && args.sku && (args.criterio === undefined || [
+        else if (ferramenta === "bling.nfe.conferir" && args.id && /^[1-9][0-9]{0,19}$/.test(args.id)) caminho = `/nfe/${args.id}`;
+        else if (ferramenta === "bling.produtos.fornecedores.conferir" && args.id && /^[1-9][0-9]{0,19}$/.test(args.id) && Number.isInteger(args.pagina) && args.pagina >= 1 && args.pagina <= 5) {
+            caminho = `/produtos/fornecedores?idFornecedor=${args.id}&limite=100&pagina=${args.pagina}`;
+        } else if (ferramenta === "bling.produtos.consultar" && args.sku && (args.criterio === undefined || [
             2,
             3,
             4

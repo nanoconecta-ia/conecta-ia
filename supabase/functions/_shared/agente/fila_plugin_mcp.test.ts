@@ -145,3 +145,78 @@ test("evento reserva apenas a tarefa indicada e chega à proposta pendente do pr
  assert.equal(rows.enriquecimento_tarefas.find(t=>t.id===tarefaA)?.status,"reivindicada");
  assert.deepEqual(rows.produtos,produtoAntes);
 });
+
+test("NF-e permite propor no SKU ativo com histórico excluído e bloqueia conflito",async()=>{
+ const {c,rows}=banco();
+ rows.produtos.push({id:"historico",loja_id:loja,bling_id:"456",sku:"CI1",situacao:"E"});
+ const fila=await enfileirarPluginMcp(c,loja,[id]);
+ const tarefa=fila.tarefas[0].tarefa_id;
+ await reivindicarPluginMcp(c,loja,dono,tarefa);
+
+ const documento="12345678000199";
+ const nota={id:10,tipo:0,situacao:5,chaveAcesso:"311212"+documento+"0".repeat(24),
+  contato:{id:90,numeroDocumento:documento},itens:[{codigo:"COD-DO-DISTRIBUIDOR",tipo:"P"}]};
+ const produtos=[{id:123,codigo:"CI1",marca:"Marca X",situacao:"A"},{id:456,codigo:"CI1",situacao:"E"}];
+ const fornecedor={id:90};
+ const vinculos=[{produto:{id:123},fornecedor,codigo:"COD-DO-DISTRIBUIDOR"},
+  {produto:{id:456},fornecedor,codigo:"COD-DO-DISTRIBUIDOR"}];
+ const auditoria:unknown[]=[];
+ const rpc=async(nome:string,args:Record<string,unknown>)=>{
+  if(nome==="enriquecimento_propor") rows.produto_enriquecimento.push({
+   id:"proposta",loja_id:args.p_loja,produto_id:args.p_produto,status:"a_confirmar",
+   fonte:args.p_fonte,coletado_em:new Date().toISOString(),
+  });
+  if(nome==="agente_chamada_registrar") auditoria.push(args);
+  return {data:null,error:null};
+ };
+ const portas:PortasGateway={
+  validarChave:async()=>({chave_id:"k1",loja_id:loja,criada_por:"u1",nome:"teste",escopos:["leitura","propor"]}),
+  limite:async()=>true,
+  contexto:()=>({origem:"gateway_mcp",lojaId:loja,userId:"u1",admin:{...c,rpc},rpc,
+   dados:{produtoPorSku:async(_sku:string,ativo:boolean)=>ativo?rows.produtos[0]:null},
+   bling:{async ler(f:string,a:{id?:string;criterio?:number}){
+    if(f==="bling.nfe.conferir")return {status:200,corpo:{data:nota}};
+    if(f==="bling.produtos.fornecedores.conferir")return {status:200,corpo:{data:vinculos}};
+    if(f==="bling.produtos.consultar")return {status:200,corpo:{data:produtos.filter(p=>p.situacao===({2:"A",3:"I",4:"E"} as Record<number,string>)[a.criterio!])}};
+    if(f==="bling.produtos.confirmar")return {status:200,corpo:{data:produtos.find(p=>String(p.id)===a.id)}};
+    throw Error("Leitura não prevista");
+   }},
+  } as unknown as Awaited<ReturnType<PortasGateway["contexto"]>>),
+ };
+ const chamar=async(nome:string,entrada:unknown)=>{
+  const r=await tratarMcp({metodo:"POST",cabecalhos:{authorization:"Bearer cia_mcp_"+"a".repeat(43)},
+   corpo:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:nomeParaLlm(nome),arguments:entrada}})},portas);
+  const result=JSON.parse(r.corpo).result;
+  assert.doesNotMatch(r.corpo,/COD-DO-DISTRIBUIDOR|12345678000199/);
+  return JSON.parse(result.content[0].text);
+ };
+ const nfe={nota_id:"10",codigo_item:"COD-DO-DISTRIBUIDOR"};
+ const conferir=()=>chamar("bling.produtos.consultar",{sku:"CI1",nfe});
+ const propor=()=>chamar("conecta.enriquecimento.propor",{sku:"CI1",campo:"peso_kg",valor:"2",fonte:"Ficha técnica sintética",
+  reserva_nfe:{tarefa_id:tarefa,tentativa:1,nfe}});
+
+ nota.situacao=2;
+ assert.equal((await conferir()).motivo,"nfe_entrada_autorizada_nao_confirmada");
+ assert.match((await propor()).erro,/Identidade fiscal/);
+ nota.situacao=5;
+ vinculos.push({produto:{id:789},fornecedor,codigo:nfe.codigo_item});
+ assert.equal((await conferir()).motivo,"codigo_do_emitente_sem_vinculo_univoco_ao_ativo");
+ vinculos.pop();
+ produtos[1].situacao="A";
+ assert.equal((await conferir()).motivo,"identidade_ativa_ou_espelho_divergente");
+ produtos[1].situacao="E";
+
+ const identidade=await conferir();
+ assert.equal(identidade.enriquecimento_pendente_liberado,true);
+ assert.equal(identidade.marca,"Marca X");
+ assert.equal(identidade.historicos_preservados,1);
+ rows.produto_automacao.push({loja_id:loja,produto_id:id,pausado:true});
+ assert.match((await propor()).erro,/Reserva inválida/);
+ rows.produto_automacao.length=0;
+ assert.equal((await propor()).status,"a_confirmar");
+ assert.equal(rows.produto_enriquecimento.length,1);
+ assert.equal(rows.produto_enriquecimento[0].produto_id,id);
+ assert.equal(rows.produtos.find(p=>p.id==="historico")?.situacao,"E");
+ assert.ok(auditoria.length>0);
+ assert.doesNotMatch(JSON.stringify(auditoria),/COD-DO-DISTRIBUIDOR|12345678000199/);
+});

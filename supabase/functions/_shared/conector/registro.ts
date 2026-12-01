@@ -35,6 +35,13 @@ const execucao = (id: string, descricao: string, entrada: JsonSchema, risco: Ris
   def({ id, grupo: "bling", descricao, entrada, saida: livre, permissao: "executar", risco, simulacao: true, exigeAprovacao: true, idempotencia: "chave",
     verificacao, recuperacao, estado, escreveExterno: true });
 
+const referenciaNfe = obj({
+  nota_id: { type: "string", pattern: "^[1-9][0-9]{0,19}$", description: "ID interno da NF-e de entrada no Bling" },
+  codigo_item: { type: "string", minLength: 1, maxLength: 120, description: "Código exato do item na nota" },
+}, ["nota_id", "codigo_item"]);
+const reservaComNfe = obj({
+  tarefa_id: uuid, tentativa: { type: "integer", minimum: 1, maximum: 3 }, nfe: referenciaNfe,
+}, ["tarefa_id", "tentativa", "nfe"]);
 const PRODUTO_ALVO = obj({ sku, produto_id: uuid });
 const itemProposta = obj({
   produto_id: uuid, sku, operacao: txt("id da ferramenta que será executada após aprovação", 80), alvo: txt("identificador no ERP/site", 100),
@@ -64,8 +71,8 @@ export const FERRAMENTAS_CONECTOR: readonly DefinicaoFerramenta[] = [
   proposta("conecta.proposta.criar", "conecta", "Cria uma PROPOSTA versionada (antes/depois, fontes, validações) para o lojista aprovar. Não altera nada: só a aprovação humana libera execução.",
     obj({ titulo: txt("título curto", 160), resumo: txt(undefined, 1000), lote: { type: "boolean" }, itens: { ...lista(itemProposta, 200), minItems: 1 } }, ["titulo", "itens"]),
     obj({ proposta_id: uuid, versao: { type: "integer" }, hash: txt(), risco: txt() }), "MEDIUM", { estado: "ativa", simulacao: true }),
-  proposta("conecta.enriquecimento.propor", "conecta", "Propõe um valor de enriquecimento para um campo do produto (entra como a_confirmar, com fonte).",
-    obj({ sku, campo: txt(undefined, 40), valor: txt(undefined, 4000), fonte: txt("URL ou documento", 500), confianca: { type: "number", minimum: 0, maximum: 1 } }, ["sku", "campo", "valor", "fonte"]), livre, "LOW", { estado: "ativa" }),
+  proposta("conecta.enriquecimento.propor", "conecta", "Propõe um campo com fonte para revisão. Para um SKU conciliado por NF-e, informe a reserva e a mesma referência fiscal em reserva_nfe.",
+    obj({ sku, campo: txt(undefined, 40), valor: txt(undefined, 4000), fonte: txt("URL ou documento", 500), confianca: { type: "number", minimum: 0, maximum: 1 }, reserva_nfe: reservaComNfe }, ["sku", "campo", "valor", "fonte"]), livre, "LOW", { estado: "ativa" }),
   proposta("conecta.codigo.propor", "engenharia", "Propõe um código de referência (OEM/fabricante/cruzado) com fonte.",
     obj({ sku, tipo: txt(undefined, 30), valor: txt(undefined, 80), fonte: txt(undefined, 500), confianca: { type: "number", minimum: 0, maximum: 1 } }, ["sku", "tipo", "valor", "fonte"]), livre, "LOW", { estado: "ativa" }),
   proposta("conecta.aplicacao.propor", "engenharia", "Propõe a aplicação de UMA versão de veículo (marca, modelo, motor, anos com tipo_ano) com base e fonte (tipo, URL ou documento, data). Só o motor ou só o modelo é recusado; só uma pessoa aprova.",
@@ -105,7 +112,7 @@ export const FERRAMENTAS_CONECTOR: readonly DefinicaoFerramenta[] = [
 
   // ------------------------------------------------------------------ Bling (leitura pelo backend com o token da loja; nunca o MCP cru)
   leitura("bling.status.consultar", "bling", "Situação da conexão com o Bling e da última sincronização.", obj({}), livre, "Leitura de bling_conexoes.", { estado: "ativa" }),
-  leitura("bling.produtos.consultar", "bling", "Consulta um produto no Bling pelo SKU exato, incluindo excluídos e inativos. Com auditar_identidade=true, lista candidatos por ID e conflitos ativos por GTIN, sem decidir mestre nem autorizar escrita (sem custo nem fornecedor).", obj({ sku, auditar_identidade: { type: "boolean", description: "Auditar duplicidades e divergência do espelho; somente leitura" } }, ["sku"]), livre,
+  leitura("bling.produtos.consultar", "bling", "Consulta um produto no Bling pelo SKU exato, incluindo excluídos e inativos. Com auditar_identidade=true, lista candidatos por ID e conflitos ativos por GTIN, sem decidir mestre nem autorizar escrita. Com nfe, verifica o vínculo fiscal do SKU ativo para proposta pendente, preservando o histórico.", obj({ sku, auditar_identidade: { type: "boolean", description: "Auditar duplicidades e divergência do espelho; somente leitura" }, nfe: referenciaNfe }, ["sku"]), livre,
     "Resposta do Bling filtrada por lista de campos permitidos.", { estado: "ativa" }),
   leitura("bling.categorias.consultar", "bling", "Lista as categorias de produto do Bling.", obj({ busca: txt(undefined, 80) }), lista(livre, 100), "Resposta do Bling.", { estado: "ativa" }),
   leitura("bling.estoque.consultar", "bling", "Saldo de estoque de um produto no Bling.", obj({ sku }, ["sku"]), livre, "Resposta do Bling.", { estado: "planejada" }),

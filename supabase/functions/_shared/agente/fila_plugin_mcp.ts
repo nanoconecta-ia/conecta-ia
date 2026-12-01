@@ -122,6 +122,15 @@ export async function reivindicarPluginMcp(c:Cliente,loja:string,dono:string,tar
  const atual=await buscarTarefa();
  return atual&&atual.produto_id===t.produto_id&&atual.tipo===t.tipo&&reservaVigente(atual)?resposta(atual,p):semReserva;
 }
+export async function conferirAlvoDaReservaMcp(c:Cliente,loja:string,dono:string,
+ tarefaId:string,tentativa:number,alvo:{id:string;bling_id:string;sku:string},agora=new Date()){
+ const [t]=lista<Tarefa>(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id",loja).eq("id",tarefaId).limit(1));
+ if(!t||!ehTipoMcp(t.tipo)||t.status!=="reivindicada"||t.lease_por!==dono||t.tentativas!==tentativa||
+  !t.lease_ate||Date.parse(t.lease_ate)<=agora.getTime()||t.produto_id!==alvo.id)return false;
+ const {prods,pausados,travados}=await consultarProdutos(c,loja,[alvo.id]);
+ const p=prods.get(alvo.id);
+ return !!p&&okProduto(p)&&p.bling_id===alvo.bling_id&&p.sku===alvo.sku&&!pausados.has(alvo.id)&&!travados.has(alvo.id);
+}
 export async function concluirPluginMcp(c:Cliente,loja:string,dono:string,o:{tarefa_id:string;tentativa:number;resultado:"propostas"|"bloqueado"},agora=new Date()){
  const ts=lista<Tarefa>(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id",loja).like("tipo",TIPO_MCP+"%").eq("id",o.tarefa_id).limit(1));
  const t=ts[0];

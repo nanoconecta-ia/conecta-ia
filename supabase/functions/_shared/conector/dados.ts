@@ -18,7 +18,7 @@ export interface PortaDados {
   resumo(): Promise<{ produtos: number; publicados: number; aguardando_aprovacao: number; ativos: number; inativos: number; excluidos: number; ausentes: number; ultima_sincronizacao: string | null }>;
   listarProdutos(o: { apenasNaoPublicados?: boolean; busca?: string; limite?: number }): Promise<unknown[]>;
   verProduto(sku: string): Promise<Record<string, unknown> | { erro: string }>;
-  produtoPorSku(sku: string): Promise<{ id: string; bling_id: string; sku: string; nome: string | null; publicado: boolean } | null>;
+  produtoPorSku(sku: string, somenteAtivo?: boolean): Promise<{ id: string; bling_id: string; sku: string; nome: string | null; publicado: boolean } | null>;
   itensPendentes(limite?: number, modo?: "campos" | "pesquisa"): Promise<unknown[]>;
   buscarTaxonomia(texto: string): Promise<unknown[]>;
   statusBling(): Promise<unknown>;
@@ -67,9 +67,11 @@ export function dadosSupabase(c: ClienteDados, lojaId: string): PortaDados {
       const aprovados = (await c.from("produto_enriquecimento").select("id", { count: "exact", head: true }).eq("produto_id", id).eq("status", "aprovado")).count ?? 0;
       return { ...resto, itens_aprovados: aprovados, faltando_para_publicar: falta };
     },
-    async produtoPorSku(sku) {
-      const { data } = await c.from("produtos").select("id, bling_id, sku, nome, publicado").eq("loja_id", lojaId).eq("sku", sku).maybeSingle();
-      return data ?? null;
+    async produtoPorSku(sku, somenteAtivo = false) {
+      let consulta = c.from("produtos").select("id, bling_id, sku, nome, publicado").eq("loja_id", lojaId).eq("sku", sku);
+      if (somenteAtivo) consulta = consulta.eq("situacao", "A");
+      const { data, error } = await consulta.maybeSingle();
+      return error ? null : data ?? null;
     },
     async itensPendentes(limite, modo = "campos") {
       if (modo === "pesquisa") {
