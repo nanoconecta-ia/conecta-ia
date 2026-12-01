@@ -13,3 +13,15 @@ test("não bloqueia operações internas Conecta.IA nem outros tenants",()=>{
   assert.equal(blingEscritaNegadaPorPolitica("aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa","bling.produtos.criar"),false);
 });
 
+
+test("exceção de cadastro é restrita a item exato e chave de servidor",()=>{
+  const item={operacao:"bling.produtos.alterar",alvo:"103",produto_id:"p",campos:["descricao_curta"],depois:{descricao_curta:"Texto aprovado"}};
+  const autorizado={habilitadaNoServidor:true as const,item};
+  assert.equal(blingEscritaNegadaPorPolitica(MOBIS_LOJA_ID,item.operacao,autorizado),false);
+  assert.equal(blingEscritaNegadaPorPolitica(MOBIS_LOJA_ID,item.operacao),true);
+  assert.equal(blingEscritaNegadaPorPolitica(MOBIS_LOJA_ID,"bling.produtos.criar",autorizado),true);
+  for(const campo of ["situacao","preco","estoque","codigo","ncm","fornecedor"]){
+    assert.equal(blingEscritaNegadaPorPolitica(MOBIS_LOJA_ID,item.operacao,{...autorizado,item:{...item,campos:[campo],depois:{[campo]:"X"}}}),true,campo);
+  }
+  assert.equal(blingEscritaNegadaPorPolitica(MOBIS_LOJA_ID,item.operacao,{...autorizado,item:{...item,campos:["marca"]}}),true);
+});

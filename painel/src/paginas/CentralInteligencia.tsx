@@ -13,7 +13,7 @@ import "./dashboards.css";
 const FILTROS: [string, string][] = [["pendente", "Aguardando decisão"], ["aprovada", "Aprovadas"], ["executando", "Em execução"], ["executada", "Executadas"], ["parcial", "Parciais"], ["rejeitada", "Rejeitadas"], ["expirada", "Expiradas"], ["", "Todas"]];
 type ItemSim = { item_id: string; operacao: string; ok: boolean; motivo?: string; previsto?: unknown; confirmacao_simulada?: boolean };
 type ItemExec = { item_id: string; operacao: string; estado: "confirmada" | "falhou" | "desconhecida"; motivo?: string; evidencia?: unknown };
-type Relatorio = { tipo: "simulado"; itens: ItemSim[]; aviso: string; semeado_de: string[] } | { tipo: "executado"; itens: ItemExec[]; estado_final: string };
+type Relatorio = { tipo: "simulado"; itens: ItemSim[]; aviso: string; semeado_de: string[] } | { tipo: "executado"; itens: ItemExec[]; estado_final: string; espelho?: { sincronizado?: boolean; motivo?: string } };
 const ROTULO_OP = { pendente: "Pendente", enviada: "Enviada, sem confirmação", confirmada: "Confirmada por leitura", falhou: "Falhou", desconhecida: "Resultado desconhecido" } as const;
 
 /** Central de Inteligência: propostas do Nano.ia com antes/depois, fontes, risco, aprovação versionada, trava e relatório de execução. */
@@ -31,6 +31,7 @@ export function CentralInteligencia({ loja, query }: { loja: Loja; query: URLSea
   const [confTrava, setConfTrava] = useState<null | { acao: "travar" | "destravar"; produtos: string[] }>(null);
   const [ocupado, setOcupado] = useState(false);
   const [confExec, setConfExec] = useState(false);
+  const [confCadastro,setConfCadastro]=useState<Proposta|null>(null);
   const [relatorio, setRelatorio] = useState<Relatorio | null>(null);
 
   const carregarLista = useCallback(() => { if (fonte) void fonte.propostas(loja.id, filtro || null).then(setLista).catch(() => setLista([])); }, [fonte, loja.id, filtro]);
@@ -72,6 +73,27 @@ export function CentralInteligencia({ loja, query }: { loja: Loja; query: URLSea
     setRelatorio({ tipo: "executado", itens: r.dados?.relatorio?.itens ?? [], estado_final: r.dados?.relatorio?.estado_final ?? "—" });
     concluiu("Execução concluída. Veja o relatório abaixo: itens do Bling continuam bloqueados.");
   }
+  async function conferirCadastro(p: Proposta) {
+    setOcupado(true);setErro("");setMsg("");
+    try {
+      const r=await fonte!.chamar<{relatorio?:{pronto_para_revisao?:boolean;bloqueios?:string[]}}>("conector-aprovacoes",{loja_id:loja.id,acao:"preflight_cadastro",proposta_id:p.id});
+      if(!r.ok||r.dados?.relatorio?.pronto_para_revisao!==true){
+        setErro(r.dados?.relatorio?.bloqueios?.join("; ")||r.erro||"Cadastro não elegível para escrita.");return;
+      }
+      setConfCadastro(p);
+    }catch{setErro("Não foi possível verificar o cadastro.");}finally{setOcupado(false);}
+  }
+  async function executarCadastro(p:Proposta){
+    setOcupado(true);setErro("");setMsg("");
+    try{
+      const r=await fonte!.chamar<{relatorio?:{itens?:ItemExec[];estado_final?:string;espelho_cadastro?:{sincronizado?:boolean;motivo?:string}}}>("conector-aprovacoes",{loja_id:loja.id,acao:"executar_cadastro_real",proposta_id:p.id,versao:p.versao,hash:p.hash});
+      if(!r.ok){setErro(r.erro??"Escrita não confirmada. Confira a operação antes de repetir.");carregarDet();return;}
+      const rel=r.dados?.relatorio;
+      setRelatorio({tipo:"executado",itens:rel?.itens??[],estado_final:rel?.estado_final??"—",espelho:rel?.espelho_cadastro});
+      concluiu(rel?.itens?.length===1&&rel.itens[0].estado==="confirmada"&&rel.espelho_cadastro?.sincronizado===true?"Cadastro confirmado no Bling e no espelho. Publicação continua separada.":"Conferência pendente: veja o resultado do ERP e do espelho. Não repita a escrita automaticamente.");
+    }catch{setErro("Resultado não confirmado. Recarregue a operação antes de repetir.");carregarDet();}
+    finally{setOcupado(false);setConfCadastro(null);}
+  }
   async function reconciliar(o: Operacao) {
     setOcupado(true); setErro("");
     const r = await fonte!.chamar<{ resultado?: "gravado" | "nao_gravado" | "indeterminado"; aviso?: string }>("conector-aprovacoes", { loja_id: loja.id, acao: "reconciliar", operacao_id: o.id });
@@ -84,13 +106,14 @@ export function CentralInteligencia({ loja, query }: { loja: Loja; query: URLSea
   const D = det ?? undefined;
   const produtosDe = D ? [...agruparPorProduto(D.itens).keys()].filter((k) => k !== "sem-produto") : [];
   const opsBling = D ? D.itens.filter((i) => i.operacao.startsWith("bling.")) : [];
+  const pilotoCadastro=loja.slug==="mobis"&&D?.proposta.estado==="aprovada"&&!!D.proposta.hash&&D.itens.length===1&&D.itens[0].operacao==="bling.produtos.alterar"&&D.itens[0].estado==="aprovado";
   return (
     <div className="central dash">
       <header className="dash-cabecalho">
         <p className="dash-eyebrow"><i aria-hidden="true" /> DECISÃO · NANO.IA</p>
         <h1>Central de Inteligência</h1>
         <p>Tudo que o Nano.ia quer alterar passa por aqui: você vê o antes e o depois, as fontes e o risco, e decide sobre a <strong>versão exata</strong> da proposta.</p>
-        <span className="dash-nota" role="note"><strong>Escrita real no Bling: DESLIGADA nesta fase</strong> — execuções simuladas; nenhum cadastro real é alterado.</span>
+        <span className="dash-nota" role="note"><strong>Escrita cadastral controlada</strong> — somente proposta aprovada, conferência por ID e liberação no servidor. Demais operações Bling continuam bloqueadas.</span>
       </header>
       <div className="cartao">
         <div className="dash-filtros" role="group" aria-label="Filtrar por estado">
@@ -156,10 +179,11 @@ export function CentralInteligencia({ loja, query }: { loja: Loja; query: URLSea
                 <DecisaoProposta proposta={D.proposta} itens={D.itens} selecionados={escolhidos} fonte={fonte} lojaId={loja.id} aoConcluir={concluiu} />
                 {(["aprovada", "parcial", "falhou"] as EstadoProposta[]).includes(D.proposta.estado) && (
                   <div className="linha" style={{ marginTop: 12 }}>
-                    {D.proposta.estado === "aprovada" && <button disabled={ocupado} onClick={() => setConfExec(true)}>Executar aprovado</button>}
+                    {D.proposta.estado === "aprovada" && !opsBling.length && <button disabled={ocupado} onClick={() => setConfExec(true)}>Executar aprovado</button>}
+                    {pilotoCadastro && <button disabled={ocupado} onClick={()=>void conferirCadastro(D.proposta)}>Conferir cadastro para execução real</button>}
                     <button className="sec" disabled={ocupado} onClick={() => void executarSimulado(D.proposta)}>Fazer ensaio (simulado)</button>
                   </div>)}
-                {D.proposta.estado === "aprovada" && <p className="suave" style={{ marginBottom: 0 }}>Executar roda os itens <strong>internos</strong> (enriquecimento e publicação). Itens do <strong>Bling</strong> continuam bloqueados (escrita desligada) e voltam como falha, com o motivo. O ensaio não muda nada.</p>}
+                {D.proposta.estado === "aprovada" && <p className="suave" style={{ marginBottom: 0 }}>Executar roda os itens <strong>internos</strong>. A exceção de cadastro Bling exige proposta unitária, pré-validação e autorização do servidor. O ensaio não muda nada.</p>}
               </div>
 
               <div className="cartao">
@@ -178,6 +202,7 @@ export function CentralInteligencia({ loja, query }: { loja: Loja; query: URLSea
                   <div className="relatorio" aria-live="polite">
                     <h3>{relatorio.tipo === "simulado" ? "Resultado do ensaio" : `Resultado da execução (${relatorio.estado_final})`}</h3>
                     {relatorio.tipo === "simulado" && <p className="aviso"><strong>{relatorio.aviso}</strong>{relatorio.semeado_de.length > 0 && <> Partiu da leitura de {relatorio.semeado_de.length} produto(s) do Bling (só leitura).</>}</p>}
+                    {relatorio.tipo==="executado"&&relatorio.espelho&&<p className={relatorio.espelho.sincronizado?"msg-ok":"aviso"}>{relatorio.espelho.sincronizado?"Espelho confirmado por ID.":`Espelho não confirmado: ${relatorio.espelho.motivo??"revisar"}`}</p>}
                     <ul className="fontes">{relatorio.itens.map((i) => {
                       const ok = relatorio.tipo === "simulado" ? (i as ItemSim).ok : (i as ItemExec).estado === "confirmada";
                       const rotulo = relatorio.tipo === "simulado" ? (ok ? "ok (simulado)" : "falha") : ROTULO_OP[(i as ItemExec).estado];
@@ -191,6 +216,9 @@ export function CentralInteligencia({ loja, query }: { loja: Loja; query: URLSea
 
       <Dialogo aberto={!!confTrava} titulo={confTrava?.acao === "travar" ? "Travar produto(s)" : "Destravar produto(s)"} rotuloConfirmar={confTrava?.acao === "travar" ? "Travar" : "Destravar"} ocupado={ocupado} aoCancelar={() => setConfTrava(null)} aoConfirmar={() => void aplicarTrava()}>
         <p>{confTrava?.acao === "travar" ? `Travar ${confTrava.produtos.length} produto(s): o agente só poderá sugerir; propostas pendentes viram sugestão e perdem a possibilidade de aprovação.` : `Destravar ${confTrava?.produtos.length} produto(s): o agente volta a poder propor (toda escrita continua exigindo sua aprovação).`}</p>
+      </Dialogo>
+      <Dialogo aberto={!!confCadastro} titulo="Confirmar escrita cadastral no Bling" rotuloConfirmar="Gravar cadastro aprovado" ocupado={ocupado} aoCancelar={()=>setConfCadastro(null)} aoConfirmar={()=>confCadastro&&void executarCadastro(confCadastro)}>
+        <p>Será enviada somente a alteração da versão {confCadastro?.versao} da proposta {confCadastro?.titulo}. O servidor reconfere identidade, aprovação e permissões. Não altera estoque, preço, fiscal ou SKU, nem publica o produto.</p>
       </Dialogo>
       <Dialogo aberto={confExec} titulo="Executar o que foi aprovado" rotuloConfirmar="Executar agora" ocupado={ocupado} aoCancelar={() => setConfExec(false)} aoConfirmar={() => D && void executar(D.proposta)}>
         <p>Serão executados <strong>só os itens aprovados</strong> desta versão. Itens internos (enriquecimento, publicação) rodam; itens do Bling continuam bloqueados e aparecerão como falha com o motivo. Nada é enviado ao Bling.</p>

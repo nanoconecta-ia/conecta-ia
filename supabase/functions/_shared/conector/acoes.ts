@@ -1,3 +1,5 @@
+import { sincronizarEspelhoCadastro } from "./sync_cadastro_confirmado.ts";
+import { preflightCadastro } from "./preflight_cadastro.ts";
 // Ações HUMANAS do painel (aprovar, revisar, travar, simular, reconciliar, chaves MCP, conversas, anexos). Puras sobre `rpc`.
 // A Edge Function só autentica o usuário (JWT), confere que ele é membro da loja e chama estas funções com o userId VERIFICADO.
 // Chave MCP e agente nunca chegam aqui: aprovar é ato de pessoa autenticada.
@@ -10,7 +12,7 @@ import { montarCorpoProduto } from "./bling_campos.ts";
 import type { ClienteDados } from "./dados.ts";
 
 export interface Humano { userId: string; lojaId: string }
-export interface DepsAcoes { rpc: Rpc; dados: ClienteDados; /** leitura real do Bling (nunca escreve) */ blingLeitura?: PortaBling; /** escrita real do Bling (lista fechada; desligada sem BLING_ESCRITA_REAL=1) */ blingEscrita?: PortaBling }
+export interface DepsAcoes { rpc: Rpc; dados: ClienteDados; /** Configuração EXCLUSIVAMENTE do servidor, jamais do body do cliente. */ cadastroMobisReal?: boolean; /** leitura real do Bling (nunca escreve) */ blingLeitura?: PortaBling; /** escrita real do Bling (lista fechada; desligada sem BLING_ESCRITA_REAL=1) */ blingEscrita?: PortaBling }
 export interface Resposta { status: number; corpo: Record<string, unknown> }
 
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -84,6 +86,42 @@ export async function acaoAprovacoes(c: Record<string, any>, h: Humano, d: DepsA
         }
         const rel = await simularProposta({ rpc: d.rpc, bling: mock, lojaId: h.lojaId, propostaId: c.proposta_id, userId: h.userId });
         return ok({ relatorio: rel, semeado_de: semeadoDe, aviso: "Ensaio: nada foi enviado ao Bling e nenhum estado mudou." });
+      }
+      case "sincronizar_espelho_cadastro": {
+        // Sessão humana autenticada, operação efetivamente confirmada no banco e GET real do ERP.
+        // Não aceita campos nem ID de produto enviados pelo cliente.
+        if (!uuid(c.operacao_id)) return erro(400, "Informe operacao_id.");
+        const alvo = await itemDaOperacao(d, h.lojaId, c.operacao_id);
+        if (!alvo) return erro(404, "Operação não encontrada nesta loja.");
+        const relatorio = await sincronizarEspelhoCadastro(d.blingLeitura, d.dados, h.lojaId, alvo.item, alvo.operacao);
+        return relatorio.sincronizado ? ok({ relatorio }) : { status: 409, corpo: { ok: false, relatorio } };
+      }
+      case "preflight_cadastro": {
+        // Somente sessão humana autenticada. O RPC valida a aprovação vigente e retorna os itens reais.
+        // Não chamar o executor, não abrir tentativa e não alterar o produto.
+        if (!uuid(c.proposta_id)) return erro(400, "Informe proposta_id.");
+        const itens = await rpcOu(d, "agente_proposta_validar", { p_loja: h.lojaId, p_proposta: c.proposta_id }) as ItemExecucao[];
+        if (!Array.isArray(itens) || itens.length !== 1) return erro(409, "Piloto: exatamente um item aprovado por proposta.");
+        const relatorio = await preflightCadastro(d.blingLeitura, d.dados, h.lojaId, itens[0]);
+        return ok({ relatorio, aviso: "Somente leitura; não libera escrita no ERP." });
+      }
+      case "executar_cadastro_real": {
+        // Rota explícita do grid/painel humano: sem alterar a rota genérica ou o MCP.
+        if(h.lojaId.toLowerCase()!==MOBIS_LOJA_ID||d.cadastroMobisReal!==true)
+          return erro(403, "Escrita cadastral controlada não habilitada para esta sessão.", "cadastro_real_desligado");
+        if(!uuid(c.proposta_id)||!Number.isInteger(c.versao)||!(/^[0-9a-f]{64}$/).test(String(c.hash))) return erro(400,"Informe proposta_id, versao e hash da revisão exibida.");
+        const {data:versao,error:erroVersao}=await d.dados.from("agente_propostas").select("versao,hash,estado").eq("loja_id",h.lojaId).eq("id",c.proposta_id).maybeSingle();
+        if(erroVersao||!versao||versao.versao!==c.versao||versao.hash!==c.hash||versao.estado!=="aprovada")return erro(409,"Proposta aprovada mudou; recarregue a versão.");
+        if(!d.blingEscrita||d.blingEscrita.escritaLigada!==true||d.blingEscrita.simulado)
+          return erro(409,"Porta de escrita real desligada; nada foi enviado.");
+        const itens=await rpcOu(d,"agente_proposta_validar",{p_loja:h.lojaId,p_proposta:c.proposta_id}) as ItemExecucao[];
+        if(!Array.isArray(itens)||itens.length!==1) return erro(409,"Piloto: exatamente um item aprovado.");
+        const item=itens[0];
+        const excecao={habilitadaNoServidor:true as const,item,dados:d.dados};
+        if(blingEscritaNegadaPorPolitica(h.lojaId,item.operacao,excecao))return erro(403,"Campo ou operação fora do cadastro controlado.");
+        const rel=await executarProposta({rpc:d.rpc,bling:d.blingEscrita,lojaId:h.lojaId,propostaId:c.proposta_id,cadastroMobis:excecao});
+        if(rel.erro)return erro(409,rel.erro);
+        return ok({relatorio:rel, aviso:"Confirme separadamente a operação ERP e o espelho antes de publicar."});
       }
       case "executar": {
         // Executa o que foi APROVADO. Travas em camadas para escrever no Bling: segredo BLING_ESCRITA_REAL, ferramenta ativa no registro,

@@ -1,3 +1,5 @@
+import { auditarIdentidadeBling } from "./identidade_bling.ts";
+import { donoMcp, reivindicarPluginMcp, concluirPluginMcp } from "../agente/fila_plugin_mcp.ts";
 // Handlers das ferramentas ATIVAS do registro. Cada um recebe a entrada já validada pelo esquema e o contexto da loja.
 // Nenhum handler escreve no Bling: as ferramentas "preparar_*" só montam PROPOSTA; quem escreve é o executor, depois da aprovação.
 import { registrarResumo } from "./atividade.ts";
@@ -204,7 +206,17 @@ export const HANDLERS: Record<string, Handler> = {
     return { ...r.interpretacao, perguntas: r.perguntas, avisos: [...r.avisos, ...(glossarioIndisponivel ? ["Glossário de motores indisponível: nenhum motor é presumido."] : [])], motor: r.motor, ano_e_motor: false };
   },
   "engenharia.loja.condicoes": (e, c) => rpc(c, "condicoes_comerciais", { p_loja: c.lojaId, p_cep: e.cep ?? null }),
-  "conecta.enriquecimento.pendentes": (e, c) => c.dados.itensPendentes(e.limite),
+  "conecta.enriquecimento.pendentes": (e, c) => c.dados.itensPendentes(e.limite, e.modo),
+  "conecta.enriquecimento.reivindicar": async (_e, c) => {
+    const dono = donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null});
+    if(!dono)return {erro:"Reserva exige credencial de plugin MCP autenticada."};
+    return reivindicarPluginMcp(c.admin,c.lojaId,dono);
+  },
+  "conecta.enriquecimento.concluir": async (e, c) => {
+    const dono = donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null});
+    if(!dono)return {erro:"Conclusão exige credencial de plugin MCP autenticada."};
+    return concluirPluginMcp(c.admin,c.lojaId,dono,e);
+  },
   "conecta.travas.consultar": (e, c) => c.dados.travas({ produtoId: e.produto_id, sku: e.sku }),
   "conecta.proposta.estado": (e, c) => c.dados.propostaEstado(e.proposta_id),
   "conecta.publicacao.preparar": async (e, c) => {
@@ -274,6 +286,7 @@ export const HANDLERS: Record<string, Handler> = {
   "engenharia.taxonomia.buscar": (e, c) => c.dados.buscarTaxonomia(e.texto),
   "bling.status.consultar": (_e, c) => c.dados.statusBling(),
   "bling.produtos.consultar": async (e, c) => {
+    if (e.auditar_identidade === true) return auditarIdentidadeBling(c.bling, c.dados, e.sku);
     const r = await produtoNoBling(c, e.sku);
     return "erro" in r ? r : { fonte: "Bling (leitura em tempo real)", lido_em: new Date().toISOString(), produto: filtrarProdutoBling(r.produto) };
   },

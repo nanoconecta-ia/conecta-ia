@@ -19,7 +19,7 @@ export interface PortaDados {
   listarProdutos(o: { apenasNaoPublicados?: boolean; busca?: string; limite?: number }): Promise<unknown[]>;
   verProduto(sku: string): Promise<Record<string, unknown> | { erro: string }>;
   produtoPorSku(sku: string): Promise<{ id: string; bling_id: string; sku: string; nome: string | null; publicado: boolean } | null>;
-  itensPendentes(limite?: number): Promise<unknown[]>;
+  itensPendentes(limite?: number, modo?: "campos" | "pesquisa"): Promise<unknown[]>;
   buscarTaxonomia(texto: string): Promise<unknown[]>;
   statusBling(): Promise<unknown>;
   travas(o: { produtoId?: string; sku?: string }): Promise<unknown>;
@@ -71,8 +71,54 @@ export function dadosSupabase(c: ClienteDados, lojaId: string): PortaDados {
       const { data } = await c.from("produtos").select("id, bling_id, sku, nome, publicado").eq("loja_id", lojaId).eq("sku", sku).maybeSingle();
       return data ?? null;
     },
-    async itensPendentes(limite) {
-      return (await c.from("produto_enriquecimento").select("campo, valor, fonte, confianca, coletado_em").eq("loja_id", lojaId).eq("status", "a_confirmar").limit(lim(limite))).data ?? [];
+    async itensPendentes(limite, modo = "campos") {
+      if (modo === "pesquisa") {
+        // Leitura da fila persistente já existente, não cria nem reivindica tarefas.
+        // A paginação é limitada e falha explicitamente; nunca transforma falha em fila vazia.
+        type Tarefa = { id:string; produto_id:string; tipo:string; status:string; criado_em:string };
+        const grupos = new Map<string,Tarefa[]>();
+        const max = lim(limite,10,50);
+        for (let offset=0; offset<10000 && grupos.size<max; offset+=200) {
+          const r=await c.from("enriquecimento_tarefas").select("id, produto_id, tipo, status, criado_em")
+            .eq("loja_id",lojaId).eq("status","na_fila").order("criado_em").order("id").range(offset,offset+199);
+          if(r.error||!Array.isArray(r.data))throw new Error("Fila de pesquisa indisponível.");
+          for(const t of r.data as Tarefa[]){
+            if(grupos.has(t.produto_id))grupos.get(t.produto_id)!.push(t);
+            else if(grupos.size<max)grupos.set(t.produto_id,[t]);
+          }
+          if(r.data.length<200)break;
+          if(offset===9800&&grupos.size<max)throw new Error("Cobertura da fila de pesquisa insuficiente.");
+        }
+        if(!grupos.size)return [];
+        const ids=[...grupos.keys()];
+        const [p,pausas]=await Promise.all([
+          c.from("produtos").select("id, bling_id, sku, nome, situacao, taxonomia_no_id").eq("loja_id",lojaId).in("id",ids),
+          c.from("produto_automacao").select("produto_id").eq("loja_id",lojaId).eq("pausado",true).in("produto_id",ids),
+        ]);
+        if(p.error||pausas.error||!Array.isArray(p.data)||!Array.isArray(pausas.data))throw new Error("Identidade ou pausas da fila indisponíveis.");
+        const porId=new Map<string,Record<string,unknown>>(p.data.map((v:{id:string})=>[v.id,v]));
+        const bloqueados=new Set(pausas.data.map((v:{produto_id:string})=>v.produto_id));
+        return ids.map(id=>{
+          const produto=porId.get(id);
+          if(!produto)throw new Error("Tarefa sem produto identificável nesta loja.");
+          return {produto, tarefas:grupos.get(id), elegivel:produto.situacao==="A"&&!!produto.sku&&!!produto.bling_id&&!bloqueados.has(id),
+            pausado:bloqueados.has(id), aviso:"Consulta de tarefas; nenhuma reivindicação, aprovação ou execução realizada."};
+        });
+      }
+      // Mantém a resposta legada por campo e acrescenta identidade inequívoca.
+      // Não usar relacionamento sem escopo: lê produtos explicitamente da mesma loja.
+      const r = await c.from("produto_enriquecimento").select("id, produto_id, campo, valor, fonte, confianca, coletado_em").eq("loja_id", lojaId).eq("status", "a_confirmar").order("id").limit(lim(limite,10,50));
+      if (r.error || !Array.isArray(r.data)) throw new Error("Fila de aprovação indisponível.");
+      const ids = [...new Set(r.data.map((v: {produto_id:string}) => v.produto_id))];
+      if (!ids.length) return [];
+      const p = await c.from("produtos").select("id, bling_id, sku, nome, situacao, taxonomia_no_id").eq("loja_id", lojaId).in("id", ids);
+      if (p.error || !Array.isArray(p.data)) throw new Error("Identidades da fila indisponíveis.");
+      const porId = new Map<string,Record<string,unknown>>(p.data.map((v: {id:string}) => [v.id, v]));
+      return r.data.map((v: {produto_id:string}) => {
+        const produto = porId.get(v.produto_id);
+        if (!produto) throw new Error("Produto pendente não identificado nesta loja.");
+        return { ...v, produto };
+      });
     },
     async buscarTaxonomia(texto) {
       const t = seguro(texto);
