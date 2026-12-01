@@ -9,7 +9,11 @@ const local= !process.env.PGHOST || ["localhost","127.0.0.1","::1"].includes(pro
 const skip=!local||!banco||!/^(t_[a-z0-9_]+|ci_tudo)$/.test(banco)?"requer banco local descartável t_* ou ci_tudo":false;
 test("SQL candidato: outbox atômica, isolamento, revogação e grants", {skip},()=>{
  const db=criarPsql(banco!);
- const sql=readFileSync(new URL("../../../../docs/conector-ia/MCP_EVENTS_ENRIQUECIMENTO_SQL_CANDIDATO.sql",import.meta.url),"utf8").replace(/^begin;$/m,"").replace(/^commit;$/m,"");
+ const candidato=readFileSync(new URL("../../../../docs/conector-ia/MCP_EVENTS_ENRIQUECIMENTO_SQL_CANDIDATO.sql",import.meta.url),"utf8");
+ const inicio=candidato.indexOf("-- Atomicidade:");
+ assert.ok(inicio>=0);
+ // Armazenamento já é uma migration versionada; instalar apenas o gatilho candidato dentro do rollback.
+ const sql=candidato.slice(inicio).replace(/^commit;$/m,"");
  const l1="f91d0000-0000-0000-0000-000000000001",l2="f91d0000-0000-0000-0000-000000000002",u="f91d0000-0000-0000-0000-000000000003",k="f91d0000-0000-0000-0000-000000000004",p="f91d0000-0000-0000-0000-000000000005",t="f91d0000-0000-0000-0000-000000000006",old="f91d0000-0000-0000-0000-000000000007",t2="f91d0000-0000-0000-0000-000000000008";
  const r=db.sql(`begin;
  ${sql}
