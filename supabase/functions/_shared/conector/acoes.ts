@@ -1,3 +1,4 @@
+import { preflightCadastro } from "./preflight_cadastro.ts";
 // Ações HUMANAS do painel (aprovar, revisar, travar, simular, reconciliar, chaves MCP, conversas, anexos). Puras sobre `rpc`.
 // A Edge Function só autentica o usuário (JWT), confere que ele é membro da loja e chama estas funções com o userId VERIFICADO.
 // Chave MCP e agente nunca chegam aqui: aprovar é ato de pessoa autenticada.
@@ -84,6 +85,15 @@ export async function acaoAprovacoes(c: Record<string, any>, h: Humano, d: DepsA
         }
         const rel = await simularProposta({ rpc: d.rpc, bling: mock, lojaId: h.lojaId, propostaId: c.proposta_id, userId: h.userId });
         return ok({ relatorio: rel, semeado_de: semeadoDe, aviso: "Ensaio: nada foi enviado ao Bling e nenhum estado mudou." });
+      }
+      case "preflight_cadastro": {
+        // Somente sessão humana autenticada. O RPC valida a aprovação vigente e retorna os itens reais.
+        // Não chamar o executor, não abrir tentativa e não alterar o produto.
+        if (!uuid(c.proposta_id)) return erro(400, "Informe proposta_id.");
+        const itens = await rpcOu(d, "agente_proposta_validar", { p_loja: h.lojaId, p_proposta: c.proposta_id }) as ItemExecucao[];
+        if (!Array.isArray(itens) || itens.length !== 1) return erro(409, "Piloto: exatamente um item aprovado por proposta.");
+        const relatorio = await preflightCadastro(d.blingLeitura, d.dados, h.lojaId, itens[0]);
+        return ok({ relatorio, aviso: "Somente leitura; não libera escrita no ERP." });
       }
       case "executar": {
         // Executa o que foi APROVADO. Travas em camadas para escrever no Bling: segredo BLING_ESCRITA_REAL, ferramenta ativa no registro,
