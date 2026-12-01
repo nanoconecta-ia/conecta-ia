@@ -59,6 +59,18 @@ export function EnriquecerCatalogo({
     } finally { setOcupado(false); }
   }
 
+  async function solicitarMcp() {
+    const ids=[...idsSelecionados].slice(0,limite);
+    if(escopo!=="selecionados"||!ids.length||ocupado)return;
+    setOcupado(true);setErro("");setMensagem("");
+    try {
+      const {data,error}=await supabase.functions.invoke("enriquecimento-fila",{body:{loja_id:loja.id,acao:"enfileirar_mcp",escopo:"selecionados",produto_ids:ids,confirmar:true,limite}});
+      if(error||data?.ok!==true||!Array.isArray(data.tarefas)||!Array.isArray(data.ignoradas)){setErro("Pedido MCP não confirmado. Confira a fila antes de repetir.");return;}
+      setMensagem(data.tarefas.length+" produto(s) com solicitação persistente; "+data.ignoradas.length+" não elegível(is). Aguardando consumo do agente MCP.");
+      setPrevia(null);
+    } catch {setErro("Entrega não confirmada. Confira a fila antes de repetir.");}
+    finally {setOcupado(false);}
+  }
   return <section className="catalogo-enriquecer" aria-label="Enriquecimento técnico com aprovação do Nano">
     <div className="catalogo-enriquecer-topo">
       <div>
@@ -86,6 +98,8 @@ export function EnriquecerCatalogo({
       <p className="catalogo-enriquecer-nota">Produtos excluídos, inativos ou com automação pausada não entram. A tarefa entra na fila como pesquisa pendente, não como informação aprovada. Controle o consumo do Firecrawl e do provedor de IA.</p>
       <button type="button" disabled={ocupado || (escopo==="selecionados" && idsSelecionados.length===0)}
         onClick={()=>void consultar(false)}>{ocupado?"Consultando…":`Conferir ${nomeEscopo(escopo)} antes de enviar`}</button>
+      <button type="button" disabled={ocupado||escopo!=="selecionados"||!idsSelecionados.length} onClick={()=>void solicitarMcp()}>Enriquecer selecionados via plugin MCP (até {limite})</button>
+      <small>Registra o clique para o agente externo reivindicar pela fila MCP. Não dispara uma conversa por conta própria. <a href="#/fila">Acompanhar tarefas</a></small>
       {erro && <p role="alert" className="msg-erro">{erro}</p>}
       {mensagem && <p role="status" className="msg-ok">{mensagem}</p>}
       {previa && <div className="catalogo-enriquecer-previa" role="region" aria-label="Prévia das tarefas a enfileirar">
