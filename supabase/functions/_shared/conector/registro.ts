@@ -53,7 +53,7 @@ export const FERRAMENTAS_CONECTOR: readonly DefinicaoFerramenta[] = [
   leitura("engenharia.oem.buscar", "engenharia", "Busca direta por código OEM: DNA da peça (classe, fabricante, fonte), aplicações por VERSÃO do veículo, modelo do motor, referências cruzadas diretas e SKUs da loja. Só dado aprovado, salvo pedido.",
     obj({ codigo: txt("código OEM como aparece (hífen, espaço e caixa são ignorados)", 40), incluir_a_confirmar: { type: "boolean" } }, ["codigo"]), livre,
     "Leitura do catálogo técnico global; nada é deduzido quando não há registro.", { estado: "ativa" }),
-  leitura("conecta.enriquecimento.pendentes", "conecta", "Itens de enriquecimento aguardando aprovação.", obj({ limite: { type: "integer", minimum: 1, maximum: 20 } }), lista(livre, 20), "Leitura da fila.", { estado: "ativa" }),
+  leitura("conecta.enriquecimento.pendentes", "conecta", "Consulta da fila: modo campos retorna propostas pendentes com SKU e ID; modo pesquisa retorna até 50 produtos com tarefas persistentes na fila, identidade e elegibilidade preliminar. Não executa nem reivindica tarefas.", obj({ limite: { type: "integer", minimum: 1, maximum: 50 }, modo: { type: "string", enum: ["campos", "pesquisa"] } }), lista(livre, 50), "Leitura da fila por loja, sem execução.", { estado: "ativa" }),
   leitura("conecta.travas.consultar", "conecta", "Estado operacional (trava) de produtos: bloqueado, liberado, pendente, em execução, sincronizado, divergente.", obj({ produto_id: uuid, sku }), livre,
     "Leitura de produto_travas.", { estado: "ativa" }),
   leitura("conecta.proposta.estado", "conecta", "Estado de uma proposta (versão, hash, aprovação, itens, operações).", obj({ proposta_id: uuid }, ["proposta_id"]), livre, "Leitura de agente_propostas.", { estado: "ativa" }),
