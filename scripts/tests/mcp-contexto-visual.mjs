@@ -35,7 +35,7 @@ try{
  page=await context.newPage();page.on('pageerror',e=>erros.push(e.message));await page.goto(url+'?nova');
  await page.getByRole('button',{name:'Recuperar contexto'}).click();await page.getByRole('status').filter({hasText:'1 tarefa(s) alterada(s)'}).waitFor();
  check=page.getByRole('checkbox',{name:'Selecionar SIM-001',exact:true});assert.equal(await check.isChecked(),true);assert.equal(await page.getByLabel('Agente MCP autorizado').first().inputValue(),'');
- assert.equal(await page.getByRole('button',{name:'Enriquecer via plugin MCP',exact:true}).isDisabled(),true);
+ assert.equal(await page.getByRole('button',{name:'Conferir lista exata antes de autorizar',exact:true}).isDisabled(),true);
  assert.deepEqual(await page.evaluate(()=>window.chamadas.filter(x=>!['pode_administrar_loja','mcp_agentes_enriquecimento'].includes(x.fn))),[]);
  await page.goto(url+'?outro');await page.getByRole('checkbox',{name:'Selecionar SIM-001',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Recuperar contexto'}).isDisabled(),true);
  await page.goto(url+'?catalogo');check=page.getByRole('checkbox',{name:'Selecionar SIM-001',exact:true});await check.check();await page.getByRole('button',{name:'Salvar contexto atual'}).click();
@@ -44,7 +44,7 @@ try{
  assert.equal(await page.getByRole('checkbox',{name:/Compartilhando a seleção/}).isChecked(),false);
  assert.ok(await page.evaluate(p=>window.consultas.some(x=>x.tab==='produtos'&&x.k==='id'&&x.ids.includes(p)),produto));
  await page.waitForTimeout(500);assert.deepEqual(await page.evaluate(()=>window.chamadas),[]);
- await page.getByRole('button',{name:'Abrir enriquecimento'}).click();assert.equal(await page.getByLabel('Agente MCP autorizado').inputValue(),'');assert.equal(await page.getByRole('button',{name:/Enriquecer selecionados via plugin MCP/}).isDisabled(),true);
+ await page.getByRole('button',{name:'Abrir enriquecimento'}).click();assert.equal(await page.getByLabel('Agente MCP autorizado').inputValue(),'');assert.equal(await page.getByRole('button',{name:'Conferir lista exata antes de autorizar',exact:true}).isDisabled(),true);
  await page.goto(url+'?catalogo&inativo');await page.getByRole('button',{name:'Recuperar contexto'}).click();await page.getByRole('status').filter({hasText:'1 indisponível(is)'}).waitFor();assert.equal(await page.getByRole('checkbox',{name:'Selecionar SIM-001',exact:true}).isChecked(),false);assert.deepEqual(erros,[]);
  // Dois perfis de navegador independentes, desktop e celular: sem localStorage compartilhado.
  await page.goto(url);page.on('dialog',d=>void d.accept());
@@ -65,7 +65,7 @@ try{
  await mobile.getByRole('status').filter({hasText:'1 produto(s) conferido(s)'}).waitFor();
  assert.equal(await mobile.getByRole('checkbox',{name:'Selecionar SIM-001',exact:true}).isChecked(),true);
  assert.equal(await mobile.getByLabel('Agente MCP autorizado').first().inputValue(),'');
- assert.equal(await mobile.getByRole('button',{name:'Enriquecer via plugin MCP',exact:true}).isDisabled(),true);
+ assert.equal(await mobile.getByRole('button',{name:'Conferir lista exata antes de autorizar',exact:true}).isDisabled(),true);
  await mobile.getByLabel('Buscar SKU ou produto').fill('SIM');
  await mobile.getByRole('button',{name:'Enviar contexto salvo à nuvem'}).click();
  await mobile.getByRole('status').filter({hasText:'Contexto sincronizado na revisão 2'}).waitFor();

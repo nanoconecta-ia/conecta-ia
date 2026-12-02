@@ -35,6 +35,23 @@ jobs:
           cache-dependency-path: painel/package-lock.json
       - run: npm ci
         working-directory: painel
+      # CLI do Linux isolado, pin já usado em m5-supabase-local.yml. Sem tokens,
+      # link, deploy ou push. Remover este bootstrap assim que versionar o arquivo.
+      - uses: supabase/setup-cli@3c2f5e2ae34c34e428e8e206e2c4d21fa2d20fbf
+        if: github.event_name == 'pull_request' && github.head_ref == 'feat/porteiro-concessao-lojista-20261202'
+        with:
+          version: 2.81.3
+      - name: Gerar nome oficial da migração no runner isolado (PR 555)
+        if: github.event_name == 'pull_request' && github.head_ref == 'feat/porteiro-concessao-lojista-20261202'
+        run: |
+          set -euo pipefail
+          supabase --version
+          supabase migration new mcp_concessoes_lojista
+          f=$(find supabase/migrations -maxdepth 1 -name '*_mcp_concessoes_lojista.sql' -type f)
+          test -n "$f"
+          test "$(printf '%s\n' "$f" | wc -l)" = 1
+          printf 'MIGRACAO_GERADA=%s\n' "$f"
+          cp docs/conector-ia/porteiro-concessoes/MIGRACAO_PROPOSTA.sql "$f"
       - name: Testes (SQL, TypeScript, tipos, empacotamento, painel)
         run: supabase/tests/rodar_tudo.sh ci_tudo
       - name: Verificar empacotamento da nova funcao sem imports relativos

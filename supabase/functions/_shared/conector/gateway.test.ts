@@ -105,10 +105,24 @@ test("gateway + banco: ciclo da chave (criar, validar, usar, revogar) e ferramen
   const b = await chamar("bling__produtos__consultar", { sku: "MCP-001" });
   assert.equal(JSON.parse(b.result.content[0].text).produto.codigo, "MCP-001");
   const prop = await chamar("bling__produtos__preparar_atualizacao", { sku: "MCP-001", campos: { marca: "Sabó" }, fontes: [{ url: "https://exemplo.com/f" }] });
-  assert.equal(prop.result.isError, false, JSON.stringify(prop));
-  const pid = JSON.parse(prop.result.content[0].text).proposta_id;
-  assert.equal(db.sql(`select agente from public.agente_propostas where id = '${pid}'`), "Cliente externo: ChatGPT conector");
-  assert.equal(db.sql(`select estado from public.agente_propostas where id = '${pid}'`), "pendente", "proposta não está aprovada: cliente externo não aprova");
+  assert.equal(prop.result.isError, true, JSON.stringify(prop));
+  assert.match(prop.result.content[0].text,/fora do escopo/);
+  const produtoId=db.sql(`select id from public.produtos where loja_id='${L}' and sku='MCP-001'`);
+  const chaveIdAut=db.sql(`select id from public.loja_mcp_chaves where loja_id='${L}' limit 1`);
+  const agente="mcp:"+chaveIdAut;
+  // A migração revisada é aplicada apenas no banco descartável deste workflow.
+  const previa=await db.rpc("mcp_concessao_previa",{p_loja:L,p_usuario:U1,p_agente:agente,p_produtos:[produtoId]});
+  assert.equal(previa.error,null,JSON.stringify(previa));assert.equal((previa.data as any).tarefas.length,1);
+  const tarefaId=(previa.data as any).tarefas[0].tarefa_id;
+  const sem=await chamar("conecta__enriquecimento__reivindicar",{sku:"MCP-001",produto_id:produtoId,tarefa_id:tarefaId});
+  assert.equal(sem.result.isError,true);
+  const conf=await db.rpc("mcp_concessao_confirmar",{p_loja:L,p_usuario:U1,p_agente:agente,p_prev:(previa.data as any).tarefas,p_campos:["codigo:oem"],p_limite:1,p_minutos:15});
+  assert.equal((conf.data as any)?.ok,true,JSON.stringify(conf));
+  const claim=await chamar("conecta__enriquecimento__reivindicar",{sku:"MCP-001",produto_id:produtoId,tarefa_id:tarefaId});
+  assert.equal(claim.result.isError,false,JSON.stringify(claim));
+  const proposta=await chamar("conecta__codigo__propor",{sku:"MCP-001",produto_id:produtoId,tarefa_id:tarefaId,tentativa:1,tipo:"oem",valor:"CI-OEM-801",fonte:"Documento técnico sintético",confianca:0.8});
+  assert.equal(proposta.result.isError,false,JSON.stringify(proposta));
+  assert.equal(db.sql(`select status from public.produto_codigos where produto_id='${produtoId}' and valor='CI-OEM-801'`),"a_confirmar");
 
   // execução e aprovação não existem para o cliente externo
   const exec = await chamar("bling__produtos__alterar", { id: "801", corpo: { marca: "X" } });
