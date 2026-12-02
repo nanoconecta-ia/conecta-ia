@@ -15,7 +15,7 @@ const ATIVO='33333333-3333-3333-3333-333333333333',EXCLUIDO='44444444-4444-4444-
 const produtos=[
 {id:ATIVO,sku:'SIM-ATIVO',nome:'Junta de cabeçote sintética',marca:'SABO TESTE',taxonomia_no_id:'n1',publicado:false,situacao:'A',preco:null,estoque:null},
 {id:EXCLUIDO,sku:'SIM-EXCLUIDO',nome:'Junta excluída sintética',marca:'SABO TESTE',taxonomia_no_id:'n1',publicado:false,situacao:'E',preco:null,estoque:null},
-{id:PAUSADO,sku:'SIM-PAUSADO',nome:'Filtro sintético',marca:'FILTRO TESTE',taxonomia_no_id:'n2',publicado:false,situacao:'A',preco:null,estoque:null}
+{id:PAUSADO,sku:'SIM-PAUSADO',nome:'Injetor sintético',marca:'FILTRO TESTE',taxonomia_no_id:'n2',publicado:false,situacao:'A',preco:null,estoque:null}
 ];
 const agente='oauth:77777777-7777-7777-7777-777777777777';
 const envios=[];const tarefa='66666666-6666-6666-6666-666666666666',concessao='88888888-8888-8888-8888-888888888888';const alvo={produto_id:ATIVO,tarefa_id:tarefa,sku:'SIM-ATIVO',nome:'Junta de cabeçote sintética',bling_id:'123',tipo:'mcp:cadastro',aviso_historico_bling:null};
@@ -56,7 +56,7 @@ async function preparar(context,autenticado=true){
   }else if(u.pathname.endsWith('/rest/v1/produto_aplicacoes')){
    assert.equal(u.searchParams.get('loja_id'),'eq.'+L);count=1;body=req.method()==='HEAD'?[]:[{produto_id:'p1',status:'aprovado',modelo:'HR',motorizacao:'D4CB',ano_inicial:2013,ano_final:2022}];
   }else if(u.pathname.endsWith('/rest/v1/aprovacoes')){assert.equal(u.searchParams.get('loja_id'),'eq.'+L);count=0;}
-  else if(u.pathname.endsWith('/rest/v1/taxonomia_nos'))body=[{id:'n1',nome:'Motor',pai_id:null,slug:'motor',ordem:1},{id:'n2',nome:'Filtros',pai_id:null,slug:'filtros',ordem:2}];
+  else if(u.pathname.endsWith('/rest/v1/taxonomia_nos'))body=[{id:'n1',nome:'Motor',pai_id:null,slug:'motor',ordem:1},{id:'n2',nome:'Alimentação e injeção',pai_id:null,slug:'alimentacao-injecao',ordem:2}];
   else if(u.pathname.endsWith('/rest/v1/produto_automacao'))body=[{produto_id:PAUSADO}];
   else if(u.pathname.endsWith('/rest/v1/produto_imagens')){assert.equal(u.searchParams.get('loja_id'),'eq.'+L);assert.ok(u.searchParams.get('aprovada')==='eq.true'||(u.searchParams.get('removida_em')==='is.null'&&u.searchParams.has('produto_id')),'imagens limitadas a produtos consultados');}
   else if(req.method()!=='GET'&&req.method()!=='HEAD')assert.ok(u.pathname.includes('/rest/v1/rpc/'),'Escrita inesperada '+u.pathname);
@@ -76,6 +76,7 @@ try{
   await ativo.waitFor();assert.equal(await ativo.isEnabled(),true);assert.equal(await excluido.isDisabled(),true);assert.equal(await pausado.isDisabled(),true);
   await page.getByText('Produto excluído · não elegível',{exact:true}).waitFor();
   assert.ok(await catalogo.locator('[data-ma-icone="sistema.motor"]').count()>0);
+  assert.ok(await catalogo.locator('[data-ma-icone="sistema.alimentacao"][data-ma-apresentacao="realista"] img[src*="injecao"]').count()>0,'injeção realista somente na administração');
   assert.equal(await catalogo.getByRole('group',{name:'Sistemas cadastrados'}).getByRole('button',{name:'Motor',exact:false}).count(),1);
   await page.getByLabel('Marca da autopeça').selectOption('SABO TESTE');assert.equal(await pausado.count(),0);
   await page.getByLabel('Marca da autopeça').selectOption('');await pausado.waitFor();

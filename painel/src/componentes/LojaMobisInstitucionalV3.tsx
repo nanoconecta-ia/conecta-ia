@@ -8,9 +8,7 @@ import { realistaMAPublico } from "../lib/maIconesRealistas.ts";
 
 /** Vitrine comercial Mobis 2026. Imagens de veículos são referências de LINHA,
  * não evidência de aplicação de uma peça. O catálogo permanece 100% na API pública.
- * Setores com `maId` vinculado à biblioteca canônica usam a variante realista
- * (render ilustrativo marcado "Imagem ilustrativa — referência visual"); os demais
- * continuam no SVG do kit M-STYLE CROMO V3 como fallback natural.
+ * Setores com maId usam a variante realista somente com licença comercial e aprovação explícitas; sem isso, glifo próprio.
  */
 import motorIcon from "../assets/mobis-v3-sistemas/motor.svg";
 import cabecoteIcon from "../assets/mobis-v3-sistemas/cabecote.svg";
@@ -68,7 +66,7 @@ export function DepartamentosMobisV3({categorias,selecionarDepartamento,departam
             onClick={()=>selecionarDepartamento(s.chave,s.nome)}>
             {temRealista
               ? <span style={{width:66,height:66,display:"inline-flex"}}><IconeMA id={s.maId} apresentacao="realista" uso="publico" titulo={s.nome} tamanho={66}/></span>
-              : <IconeMA id={s.maId} apresentacao="vetor" uso="publico" titulo={s.nome} tamanho={66}/>}
+               : <span style={{width:66,height:66,display:"inline-flex"}}><IconeMA id={s.maId} apresentacao="vetor" uso="publico" titulo={s.nome} tamanho={66}/></span>}
             <span>{s.nome}</span><small>{categoria?"Ver peças":"Filtrar peças"}</small>
           </button>;
         })}

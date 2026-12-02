@@ -11,7 +11,7 @@ export function GruposMontadorasMobis({logos}:{logos?:Readonly<Record<string,str
     <p>Escolha um grupo de referência. A presença da marca não confirma catálogo, estoque ou aplicação.</p>
     <div className="ma-grupos-grade" role="group" aria-label="Grupos de montadoras">
       {GRUPOS_MONTADORAS_MOBIS.map(g=><button key={g.id} type="button" aria-pressed={grupo===g.id} aria-controls="ma-grupos-marcas" onClick={()=>setGrupo(g.id)} data-ma-grupo={g.id}>
-        <IconeMA id={g.icone} apresentacao="realista" tamanho={112}/>
+        <IconeMA id={g.icone} apresentacao="realista" uso="publico" tamanho={112}/>
         <strong>{g.nome}</strong>
         <small>{g.marcas.length} marcas de referência</small>
       </button>)}

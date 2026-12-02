@@ -24,7 +24,7 @@ export function IconeMA({
   tamanho = 24,
   variante = "aco",
   apresentacao = "vetor",
-  uso = "administrativo",
+  uso = "publico",
   titulo,
   className = "",
 }: {

@@ -14,7 +14,7 @@ function No({ no, nivel }: { no: NoArvoreTecnica; nivel: number }) {
     <li className="ap-arvore-no" data-arvore-nivel={nivel}>
       <div className="ap-arvore-cartao">
         <span className="ap-arvore-icone">
-          <IconeMA id={no.iconeId} apresentacao={temRealista ? "realista" : "vetor"} titulo={no.rotulo} tamanho={46} />
+          <IconeMA id={no.iconeId} uso="administrativo" apresentacao={temRealista ? "realista" : "vetor"} titulo={no.rotulo} tamanho={46} />
         </span>
         <div className="ap-arvore-texto">
           <strong>{no.rotulo}</strong>

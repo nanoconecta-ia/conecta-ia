@@ -97,6 +97,8 @@ async function verificarIdentidadeMA(page,modelo){
   const raiz=page.locator(".mobis-v2.m4[data-mobis-site=\"v3\"]");
   await raiz.waitFor();
   assert.equal(await raiz.count(),1,"uma única raiz da vitrine atual");
+  assert.equal(await raiz.locator('[data-ma-apresentacao="realista"]').count(),0,"ativos de licença interna não são renderizados na vitrine");
+  assert.ok(await raiz.locator('.ms-departamentos-lista [data-ma-icone^="sistema."] svg').count()>0,"fallback vetorial próprio na vitrine");
   assert.equal(await raiz.getAttribute("data-mobis-modelo"),modelo,"arranjo autorizado preservado");
   assert.match(await raiz.evaluate(el=>getComputedStyle(el).getPropertyValue("--ma-film-brush").trim()),/repeating-linear-gradient/,"película MA Display aplicada à raiz");
   assert.match(await raiz.locator(".ms-logo img").getAttribute("src")||"",/mobis-mstyle-v3-sem-slogan/,"logo oficial preservado");
