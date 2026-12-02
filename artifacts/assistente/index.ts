@@ -1651,6 +1651,7 @@ function fonteMcpValida(v) {
     if (typeof v !== "string") return false;
     const s = v.trim();
     if (s.length < 8 || s.length > 600 || /[\u0000-\u001f\u007f]/.test(s)) return false;
+    if (/^\/\//.test(s) || /(?:^|[^0-9])(?:\d{1,3}\.){3}\d{1,3}(?:[^0-9]|$)/.test(s)) return false;
     if (!/https?:|:\/\/|www\./i.test(s)) return !/(?:vertexaisearch|google\.com\/url|bing\.com\/ck|localhost|mercadolivre\.com\.br|bit\.ly|tinyurl\.com|\bt\.co\b)/i.test(s);
     if (!/^https:\/\/[A-Za-z0-9.-]+(?:\/[^\s\\]*)?$/i.test(s)) return false;
     try {
@@ -2542,13 +2543,29 @@ function adminPropostaMcp(admin, loja, dono, e) {
                     p_fonte_tipo: e.fonte_tipo,
                     p_fonte_data: e.fonte_data,
                     p_codigo: e.codigo_conferido,
-                    p_em_producao: e.em_producao === true
+                    p_em_producao: e.em_producao === true,
+                    p_versao: e.versao ?? null,
+                    p_regime: e.regime ?? null
                 } : args
             });
+            const codigo = String(r.data?.erro ?? "");
+            const seguros = [
+                "fonte_invalida",
+                "sem_oem_comprovado",
+                "sem_codigo_conferido",
+                "fonte_primaria_ou_base_invalida",
+                "aplicacao_individual_incompleta",
+                "aplicacao_nao_individual",
+                "anos_ou_data_invalidos",
+                "contraindicacao_ou_divergencia_fisica",
+                "seo_sem_fato_comprovado",
+                "Campo não autorizado pela concessão.",
+                "Nenhuma proposta nova persistida."
+            ];
             return r.error || r.data?.ok !== true ? {
                 data: null,
-                error: r.error ?? {
-                    message: r.data?.erro ?? "Proposta não confirmada."
+                error: {
+                    message: seguros.includes(codigo) ? codigo : "Proposta não confirmada."
                 }
             } : r;
         }
@@ -3599,6 +3616,7 @@ const FERRAMENTAS_CONECTOR = [
         marca_veiculo: txt(),
         modelo: txt(),
         motorizacao: txt(),
+        versao: txt(undefined, 80),
         ano_inicial: {
             type: "integer"
         },
@@ -4302,7 +4320,32 @@ const POR_ID = new Map(FERRAMENTAS_CONECTOR.map((f)=>[
     ]));
 const buscarDefinicao = (id)=>POR_ID.get(id);
 function ferramentasVisiveis(origem, escopos = []) {
-    return FERRAMENTAS_CONECTOR.filter((f)=>f.estado === "ativa" && f.permissao !== "executar" && (origem === "chat" ? f.exposicao.chat : f.exposicao.mcp && escopos.includes(f.permissao)));
+    const visiveis = FERRAMENTAS_CONECTOR.filter((f)=>f.estado === "ativa" && f.permissao !== "executar" && (origem === "chat" ? f.exposicao.chat : f.exposicao.mcp && escopos.includes(f.permissao)));
+    if (origem === "chat") return visiveis;
+    const propostaMcp = new Set([
+        "conecta.enriquecimento.propor",
+        "conecta.codigo.propor",
+        "conecta.aplicacao.propor"
+    ]);
+    return visiveis.map((f)=>propostaMcp.has(f.id) ? {
+            ...f,
+            entrada: {
+                ...f.entrada,
+                required: [
+                    ...new Set([
+                        ...f.entrada.required ?? [],
+                        "produto_id",
+                        "tarefa_id",
+                        "tentativa",
+                        "confianca",
+                        ...f.id === "conecta.aplicacao.propor" ? [
+                            "codigo_conferido",
+                            "ano_inicial"
+                        ] : []
+                    ])
+                ]
+            }
+        } : f);
 }
 const nomeParaLlm = (id)=>id.replaceAll(".", "__");
 const idDoNomeLlm = (nome)=>nome.replaceAll("__", ".");

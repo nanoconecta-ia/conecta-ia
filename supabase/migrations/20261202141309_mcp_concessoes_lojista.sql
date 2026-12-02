@@ -309,6 +309,7 @@ returns boolean language plpgsql immutable security invoker set search_path='' a
 declare s text:=btrim(coalesce(v,'')); h text; caminho text;
 begin
  if length(s) not between 8 and 600 or s~'[[:cntrl:]]' then return false;end if;
+ if s~'^//' or s~'(^|[^0-9])([0-9]{1,3}\.){3}[0-9]{1,3}([^0-9]|$)' then return false;end if;
  if s !~* '(https?:|://|www\.)' then
   return s !~* '(vertexaisearch|google\.com/url|bing\.com/ck|localhost|mercadolivre\.com\.br|bit\.ly|tinyurl\.com|(^|[^a-z])t\.co([^a-z]|$))';
  end if;
@@ -342,6 +343,7 @@ returns boolean language sql stable security invoker set search_path='' as $$
  or exists(select 1 from public.peca_contraindicacoes c join public.pecas_ref r on r.id=c.peca_id
    where c.status='aprovado' and r.status='aprovado' and (
    exists(select 1 from public.produto_pecas_ref pp where pp.loja_id=p_loja and pp.produto_id=p_produto and pp.peca_id=r.id and pp.status='aprovado')
+   or (p_codigo is not null and upper(btrim(r.codigo))=upper(btrim(p_codigo)))
    or exists(select 1 from public.produto_codigos k where k.loja_id=p_loja and k.produto_id=p_produto and k.status='aprovado' and k.tipo in ('oem','fabricante') and upper(btrim(k.valor))=upper(btrim(r.codigo)) and (p_codigo is null or upper(btrim(k.valor))=upper(btrim(p_codigo))))));
 $$;
 revoke all on function private.mcp_bula_bloqueia(uuid,uuid,text) from public,anon,authenticated;
@@ -422,7 +424,7 @@ begin
   codigo:=btrim(p_args->>'p_codigo');
   select c.tipo into tipo_codigo from public.produto_codigos c where c.loja_id=p_loja and c.produto_id=produto and c.tipo in ('oem','fabricante') and upper(btrim(c.valor))=upper(codigo) and (c.status='aprovado' or (c.status='a_confirmar' and c.mcp_tarefa_id=p_tarefa and c.mcp_tentativa=p_tentativa and c.mcp_agente=p_dono and private.mcp_fonte_valida(c.fonte))) order by case c.tipo when 'oem' then 0 else 1 end limit 1;
   if not found then return jsonb_build_object('erro','sem_codigo_conferido');end if;
-  motor:=upper(p_args->>'p_motorizacao');
+  motor:=upper(concat_ws(' ',p_args->>'p_motorizacao',p_args->>'p_versao'));
   if private.mcp_bula_bloqueia(p_loja,produto,codigo) then return jsonb_build_object('erro','contraindicacao_ou_divergencia_fisica');end if;
   for atributo in select e.campo,e.valor#>>'{}' as valor from public.produto_enriquecimento e where e.loja_id=p_loja and e.produto_id=produto and e.status='aprovado' and e.campo in ('espec:codigo_motor','espec:valvulas','espec:norma_euro') loop
    esperado:=upper(btrim(atributo.valor));
@@ -445,7 +447,7 @@ begin
   perform public.codigo_propor(p_loja,produto,p_args->>'p_tipo',p_args->>'p_valor',p_args->>'p_fonte',(p_args->>'p_confianca')::numeric);
  when 'aplicacao_propor' then
   insert into public.produto_aplicacoes(loja_id,produto_id,marca_veiculo_id,modelo,motorizacao,ano_inicial,ano_final,codigo_oem,fonte,coletado_em,confianca,status,mcp_evidencia)
-  values(p_loja,produto,marca_id,p_args->>'p_modelo',p_args->>'p_motorizacao',inicio,fim,codigo,p_args->>'p_fonte',now(),least(conf,0.7),'a_confirmar',jsonb_build_object('marca_veiculo',p_args->>'p_marca','tipo_ano',p_args->>'p_tipo_ano','base',p_args->>'p_base','fonte_tipo',p_args->>'p_fonte_tipo','fonte_data',data_fonte,'tipo_codigo',tipo_codigo,'em_producao',p_args->>'p_em_producao'));
+  values(p_loja,produto,marca_id,p_args->>'p_modelo',p_args->>'p_motorizacao',inicio,fim,codigo,p_args->>'p_fonte',now(),least(conf,0.7),'a_confirmar',jsonb_build_object('marca_veiculo',p_args->>'p_marca','tipo_ano',p_args->>'p_tipo_ano','base',p_args->>'p_base','fonte_tipo',p_args->>'p_fonte_tipo','fonte_data',data_fonte,'tipo_codigo',tipo_codigo,'em_producao',p_args->>'p_em_producao','versao',p_args->>'p_versao','regime',p_args->>'p_regime'));
  else raise exception 'Operação não autorizada' using errcode='42501';
  end case;
  n:=current_setting('conecta.mcp_gravacoes')::int;

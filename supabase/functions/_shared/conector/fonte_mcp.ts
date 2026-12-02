@@ -2,6 +2,7 @@
 export function fonteMcpValida(v:unknown):boolean {
  if(typeof v!=="string")return false;
  const s=v.trim();if(s.length<8||s.length>600||/[\u0000-\u001f\u007f]/.test(s))return false;
+ if(/^\/\//.test(s)||/(?:^|[^0-9])(?:\d{1,3}\.){3}\d{1,3}(?:[^0-9]|$)/.test(s))return false;
  if(!/https?:|:\/\/|www\./i.test(s))return !/(?:vertexaisearch|google\.com\/url|bing\.com\/ck|localhost|mercadolivre\.com\.br|bit\.ly|tinyurl\.com|\bt\.co\b)/i.test(s);
  if(!/^https:\/\/[A-Za-z0-9.-]+(?:\/[^\s\\]*)?$/i.test(s))return false;
  try{

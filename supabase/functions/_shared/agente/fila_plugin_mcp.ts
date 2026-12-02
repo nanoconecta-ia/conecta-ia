@@ -98,8 +98,11 @@ export function adminPropostaMcp(admin:import("../ia/escrita.ts").AdminRpc,loja:
  if(!dono && e.tarefa_id==null && e.tentativa==null)return admin;
  return {from:t=>admin.from(t),rpc:async(fn,args)=>{
   if(!dono || !["enriquecimento_propor","codigo_propor","aplicacao_propor"].includes(fn))return {data:null,error:{message:"Proposta fora do fluxo MCP autorizado."}};
-  const r=await admin.rpc("mcp_propor_reserva",{p_loja:loja,p_dono:dono,p_tarefa:e.tarefa_id??null,p_tentativa:e.tentativa??null,p_operacao:fn,p_args:fn==="aplicacao_propor"?{...args,p_marca:e.marca_veiculo,p_tipo_ano:e.tipo_ano,p_base:e.base,p_fonte_tipo:e.fonte_tipo,p_fonte_data:e.fonte_data,p_codigo:e.codigo_conferido,p_em_producao:e.em_producao===true}:args});
-  return r.error||r.data?.ok!==true?{data:null,error:r.error??{message:r.data?.erro??"Proposta não confirmada."}}:r;
+  const r=await admin.rpc("mcp_propor_reserva",{p_loja:loja,p_dono:dono,p_tarefa:e.tarefa_id??null,p_tentativa:e.tentativa??null,p_operacao:fn,p_args:fn==="aplicacao_propor"?{...args,p_marca:e.marca_veiculo,p_tipo_ano:e.tipo_ano,p_base:e.base,p_fonte_tipo:e.fonte_tipo,p_fonte_data:e.fonte_data,p_codigo:e.codigo_conferido,p_em_producao:e.em_producao===true,p_versao:e.versao??null,p_regime:e.regime??null}:args});
+  // Não propagar erro bruto de banco: só códigos/mensagens de domínio conhecidos.
+  const codigo=String(r.data?.erro??"");
+  const seguros=["fonte_invalida","sem_oem_comprovado","sem_codigo_conferido","fonte_primaria_ou_base_invalida","aplicacao_individual_incompleta","aplicacao_nao_individual","anos_ou_data_invalidos","contraindicacao_ou_divergencia_fisica","seo_sem_fato_comprovado","Campo não autorizado pela concessão.","Nenhuma proposta nova persistida."];
+  return r.error||r.data?.ok!==true?{data:null,error:{message:seguros.includes(codigo)?codigo:"Proposta não confirmada."}}:r;
  }};
 }
 

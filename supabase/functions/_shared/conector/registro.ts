@@ -69,7 +69,7 @@ export const FERRAMENTAS_CONECTOR: readonly DefinicaoFerramenta[] = [
   proposta("conecta.codigo.propor", "engenharia", "Propõe um código de referência (OEM/fabricante/cruzado) com fonte.",
     obj({ sku, produto_id:uuid, tarefa_id: uuid, tentativa: { type: "integer", minimum: 1, maximum: 3 }, tipo: txt("oem, fabricante, similar ou substituto; cruzado exige OEM vinculado", 30), valor: txt(undefined, 80), fonte: txt(undefined, 500), confianca: { type: "number", minimum: 0, maximum: 1 } }, ["sku", "tipo", "valor", "fonte"]), livre, "LOW", { estado: "ativa" }),
   proposta("conecta.aplicacao.propor", "engenharia", "Propõe a aplicação de UMA versão de veículo (marca, modelo, motor, anos com tipo_ano) com base e fonte (tipo, URL ou documento, data). Só o motor ou só o modelo é recusado; só uma pessoa aprova.",
-    obj({ sku, produto_id:uuid, tarefa_id: uuid, tentativa: { type: "integer", minimum: 1, maximum: 3 }, marca_veiculo: txt(), modelo: txt(), motorizacao: txt(), ano_inicial: { type: "integer" }, ano_final: { type: "integer" }, em_producao: { type: "boolean" },
+    obj({ sku, produto_id:uuid, tarefa_id: uuid, tentativa: { type: "integer", minimum: 1, maximum: 3 }, marca_veiculo: txt(), modelo: txt(), motorizacao: txt(), versao: txt(undefined,80), ano_inicial: { type: "integer" }, ano_final: { type: "integer" }, em_producao: { type: "boolean" },
       tipo_ano: { type: "string", enum: [...TIPOS_ANO] }, regime: { type: "string", enum: [...REGIMES] }, base: { type: "string", enum: [...BASES, "cruzamento_codigo_oem"] },
       fonte_tipo: { type: "string", enum: [...TIPOS_FONTE] }, fonte_url: txt(undefined, 600), fonte_documento: txt(undefined, 400), fonte_data: txt(undefined, 10), codigo_conferido: txt(undefined, 80),
       confianca: { type: "number", minimum: 0, maximum: 1 } }, ["sku", "marca_veiculo", "modelo", "motorizacao", "tipo_ano", "base", "fonte_tipo", "fonte_data"]), livre, "LOW", { estado: "ativa" }),
@@ -171,8 +171,11 @@ export const buscarDefinicao = (id: string) => POR_ID.get(id);
 
 /** O que cada origem pode ENXERGAR (o Policy Engine ainda decide a chamada). Planejadas aparecem só no catálogo, nunca na lista do LLM. */
 export function ferramentasVisiveis(origem: "chat" | "gateway_mcp", escopos: readonly Permissao[] = []): DefinicaoFerramenta[] {
-  return FERRAMENTAS_CONECTOR.filter((f) => f.estado === "ativa" && f.permissao !== "executar" &&
+  const visiveis=FERRAMENTAS_CONECTOR.filter((f) => f.estado === "ativa" && f.permissao !== "executar" &&
     (origem === "chat" ? f.exposicao.chat : f.exposicao.mcp && escopos.includes(f.permissao)));
+  if(origem==="chat")return visiveis;
+  const propostaMcp=new Set(["conecta.enriquecimento.propor","conecta.codigo.propor","conecta.aplicacao.propor"]);
+  return visiveis.map(f=>propostaMcp.has(f.id)?{...f,entrada:{...f.entrada,required:[...new Set([...(f.entrada.required??[]),"produto_id","tarefa_id","tentativa","confianca",...(f.id==="conecta.aplicacao.propor"?["codigo_conferido","ano_inicial"]:[])])]}}:f);
 }
 
 // Nomes para LLM: Claude/OpenAI aceitam [A-Za-z0-9_-]; trocamos "." por "__" e voltamos na chamada.
