@@ -189,13 +189,13 @@ export function App() {
           : caminho === "/" ? <InicioAprovado loja={loja} />
           : caminho === "/catalogo-aplicacao" ? <CatalogoAplicacao loja={loja} />
           : caminho === "/visao-geral" ? <VisaoGeral loja={loja} />
-          : caminho === "/catalogo-espelho" ? <Catalogo loja={loja} />
+          : caminho === "/catalogo-espelho" ? <Catalogo key={`${sessao?.user.id??"demo"}:${loja.id}`} loja={loja} usuarioId={demoAtivo?undefined:sessao?.user.id} />
           : caminho === "/ferramentas" ? <FerramentasCatalogo loja={loja} query={query} />
           : caminho === "/nanogpt" ? <NanoGPT key={loja.id} loja={loja} menu={MENU} />
           : caminho === "/estudio" ? <NanoWorkspace key={loja.id} loja={loja} menu={MENU} aoNavegar={ir} />
           : caminho === "/demonstracao-cadastro" ? <DemoCadastro />
-          : caminho === "/catalogo" ? <Catalogo loja={loja} />
-          : caminho === "/fila" ? <Fila loja={loja} />
+          : caminho === "/catalogo" ? <Catalogo key={`${sessao?.user.id??"demo"}:${loja.id}`} loja={loja} usuarioId={demoAtivo?undefined:sessao?.user.id} />
+          : caminho === "/fila" ? <Fila key={`${sessao?.user.id??"demo"}:${loja.id}`} loja={loja} usuarioId={demoAtivo?undefined:sessao?.user.id} />
           : PAIR_ATIVO && caminho === "/aprovacoes" ? <Aprovacoes loja={loja} email={sessao?.user.email ?? null} />
           : PAIR_ATIVO && caminho === "/meu-agente" ? <MeuAgente loja={loja} />
           : PAIR_ATIVO && caminho === "/conectores" ? <Conectores loja={loja} />
