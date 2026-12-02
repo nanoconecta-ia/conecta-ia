@@ -27,13 +27,14 @@ insert into public.loja_mcp_chaves(id,loja_id,nome,hash_chave,escopos,criada_por
 insert into public.pair_dispositivos(id,loja_id,usuario_id,nome,tipo) values ('$DEV','$A','$U','CI OAuth','agente_externo');
 insert into public.pair_sessoes(id,loja_id,usuario_id,dispositivo_id,token_hash,sal_hash,escopos,expira_em,limite_ate,recurso,oauth_cliente_hash) values ('${D2#oauth:}','$A','$U','$DEV',repeat('b',64),repeat('c',64),array['mcp:propor'],now()+interval '1 hour',now()+interval '2 hours','conector-mcp',repeat('d',64));
 insert into public.produtos(id,loja_id,bling_id,sku,nome,situacao) values ('$P','$A','54901','TESTE-549/','Peça sintética','A'),('$Q','$B','54902','TESTE-549/','Outra loja','A');
-insert into public.enriquecimento_tarefas(id,loja_id,produto_id,tipo) values ('$T','$A','$P','mcp:cadastro'),('$V','$B','$Q','mcp:cadastro');" >/dev/null
+insert into public.enriquecimento_tarefas(id,loja_id,produto_id,tipo,mcp_agente_autorizado,mcp_autorizado_por,mcp_autorizado_em) values ('$T','$A','$P','mcp:cadastro','$D1','$U',now()),('$V','$B','$Q','mcp:cadastro','$D2','$U',now());" >/dev/null
 
 # 1: conexões distintas disputam a mesma linha. Nenhum erro de infraestrutura é aceito.
 claim "$A" "$D1" "$T" "$P" 'TESTE-549/' > "$tmp/a" & a=$!
 claim "$A" "$D2" "$T" "$P" 'TESTE-549/' > "$tmp/b" & b=$!
 wait "$a"; wait "$b"
 afirma 'uma credencial vence' "$(grep -h -c '"ok": true' "$tmp/a" "$tmp/b" | awk '{s+=$1} END{print s}')" 1
+afirma 'credencial escolhida vence' "$(sql "select lease_por from public.enriquecimento_tarefas where id='$T'")" "$D1"
 afirma 'uma tentativa persistida' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 1
 
 # 2: repetição simultânea pelo vencedor mantém o prazo e a tentativa.
@@ -83,14 +84,18 @@ done
 echo 'ok: acesso direto sem service_role negado'
 
 # 8: lease vencida, terceira tentativa e limite absoluto.
+recusa "$A" "$D2" "$T" "$P" 'TESTE-549/'
+# Só o lojista pode escolher outro agente; a fixture representa um novo consentimento explícito.
+sql "update public.enriquecimento_tarefas set mcp_agente_autorizado='$D2' where id='$T'" >/dev/null
 sql "update public.enriquecimento_tarefas set status='reivindicada',tentativas=2,lease_por='$D1',lease_ate=now()-interval '1 minute' where id='$T'" >/dev/null
 r=$(claim "$A" "$D2" "$T" "$P" 'TESTE-549/')
 [[ "$r" == *'"ok": true'* ]]
 afirma 'retomada autorizada terceira tentativa' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 3
 sql "update public.enriquecimento_tarefas set lease_ate=now()-interval '1 minute' where id='$T'" >/dev/null
-recusa "$A" "$D1" "$T" "$P" 'TESTE-549/'
+recusa "$A" "$D2" "$T" "$P" 'TESTE-549/'
 afirma 'quarta tentativa proibida' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 3
 reset
+sql "update public.enriquecimento_tarefas set mcp_agente_autorizado='$D1' where id='$T'" >/dev/null
 # Revogação concorrente: a transação de revogação segura a linha antes da reserva.
 psql -XqAt -v ON_ERROR_STOP=1 -c "begin; update public.loja_mcp_chaves set revogada_em=now() where id='${D1#mcp:}'; select pg_sleep(2); commit;" > "$tmp/w" & w=$!
 for i in $(seq 1 100); do
@@ -101,7 +106,10 @@ done
 recusa "$A" "$D1" "$T" "$P" 'TESTE-549/'
 wait "$w"
 afirma 'chave revogada durante reserva não consome tentativa' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 0
-sql "update public.pair_sessoes set revogado_em=now() where id='${D2#oauth:}'" >/dev/null
+sql "update public.enriquecimento_tarefas set mcp_agente_autorizado='$D2' where id='$T'; update public.pair_sessoes set revogado_em=now() where id='${D2#oauth:}'" >/dev/null
 recusa "$A" "$D2" "$T" "$P" 'TESTE-549/'
 afirma 'sessão OAuth revogada não reserva' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 0
-echo 'Oito cenários e verificações de revogação executados.'
+sql "update public.enriquecimento_tarefas set mcp_agente_autorizado=null,mcp_autorizado_por=null,mcp_autorizado_em=null where id='$T'" >/dev/null
+recusa "$A" "$D2" "$T" "$P" 'TESTE-549/'
+afirma 'tarefa legada sem vínculo não reserva' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 0
+echo 'Cenários de reserva, isolamento exclusivo e revogação executados.'
