@@ -3633,7 +3633,8 @@ const metadataRecursoMcp = (recurso, emissorBase)=>({
         ],
         scopes_supported: [
             'mcp:leitura',
-            'mcp:propor'
+            'mcp:propor',
+            'offline_access'
         ],
         bearer_methods_supported: [
             'header'

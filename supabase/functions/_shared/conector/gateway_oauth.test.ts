@@ -56,10 +56,10 @@ test("OAuth: escopos da sessão limitam tools/list (leitura não vê propor)", a
   assert.ok(propor.includes("conecta__proposta__criar"));
   for (const n of [...leitura, ...propor]) assert.doesNotMatch(n, /aprovar|executar|admin/);
 });
-test("metadado do recurso: aponta o emissor do conecta-gateway e só anuncia escopos mcp:*", () => {
+test("metadado do recurso: aponta o emissor do conecta-gateway e anuncia renovação sem escopos privilegiados", () => {
   const m = metadataRecursoMcp(URL_RECURSO, "https://projeto.supabase.co/functions/v1/conecta-gateway");
   assert.equal(m.resource, URL_RECURSO);
   assert.deepEqual(m.authorization_servers, ["https://projeto.supabase.co/functions/v1/conecta-gateway/oauth"]);
-  assert.deepEqual(m.scopes_supported, ["mcp:leitura", "mcp:propor"]);
+  assert.deepEqual(m.scopes_supported, ["mcp:leitura", "mcp:propor", "offline_access"]);
   assert.deepEqual(m.bearer_methods_supported, ["header"]);
 });

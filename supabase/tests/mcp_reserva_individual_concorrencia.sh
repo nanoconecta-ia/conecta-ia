@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+# Exclusivamente no PostgreSQL descartável do CI. Sem credenciais ou dados reais.
+set -euo pipefail
+[[ "${GITHUB_ACTIONS:-}" == true && "${PGHOST:-}" == localhost && "${PGDATABASE:-}" == conecta_teste ]] || { echo "Ambiente descartável do CI obrigatório"; exit 1; }
+export PGOPTIONS='-c statement_timeout=20000 -c lock_timeout=10000'
+A=fa490000-0000-0000-0000-000000000001
+B=fa490000-0000-0000-0000-000000000002
+P=fa491000-0000-0000-0000-000000000001
+Q=fa491000-0000-0000-0000-000000000002
+T=fa492000-0000-0000-0000-000000000001
+V=fa492000-0000-0000-0000-000000000002
+D1=mcp:fa493000-0000-0000-0000-000000000001
+D2=oauth:fa493000-0000-0000-0000-000000000002
+U=fa494000-0000-0000-0000-000000000001
+DEV=fa495000-0000-0000-0000-000000000001
+tmp=$(mktemp -d)
+sql(){ psql -XqAt -v ON_ERROR_STOP=1 -c "$1"; }
+cleanup(){ sql "delete from public.lojas where id in ('$A','$B')" >/dev/null; rm -rf "$tmp"; }
+trap cleanup EXIT
+afirma(){ [[ "$2" == "$3" ]] || { echo "FALHOU: $1: esperado $3, obtido $2"; exit 1; }; echo "ok: $1"; }
+claim(){ psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select public.mcp_reservar_tarefa_individual('$1','$2','$3','$4','$5')"; }
+reset(){ sql "update public.enriquecimento_tarefas set status='na_fila',tentativas=0,lease_por=null,lease_ate=null where id in ('$T','$V')" >/dev/null; }
+recusa(){ local r; r=$(claim "$@"); [[ "$r" == *'"erro"'* ]] || { echo "FALHOU: reserva indevida $r"; exit 1; }; }
+sql "insert into public.lojas(id,nome,slug) values ('$A','Teste MCP A','teste-mcp-549-a'),('$B','Teste MCP B','teste-mcp-549-b');
+insert into public.usuarios_loja(loja_id,user_id,papel) values ('$A','$U','lojista');
+insert into public.loja_mcp_chaves(id,loja_id,nome,hash_chave,escopos,criada_por,expira_em) values ('${D1#mcp:}','$A','CI MCP',repeat('a',64),array['propor'],'$U',now()+interval '1 hour');
+insert into public.pair_dispositivos(id,loja_id,usuario_id,nome,tipo) values ('$DEV','$A','$U','CI OAuth','agente_externo');
+insert into public.pair_sessoes(id,loja_id,usuario_id,dispositivo_id,token_hash,sal_hash,escopos,expira_em,limite_ate,recurso,oauth_cliente_hash) values ('${D2#oauth:}','$A','$U','$DEV',repeat('b',64),repeat('c',64),array['mcp:propor'],now()+interval '1 hour',now()+interval '2 hours','conector-mcp',repeat('d',64));
+insert into public.produtos(id,loja_id,bling_id,sku,nome,situacao) values ('$P','$A','54901','TESTE-549/','Peça sintética','A'),('$Q','$B','54902','TESTE-549/','Outra loja','A');
+insert into public.enriquecimento_tarefas(id,loja_id,produto_id,tipo,mcp_agente_autorizado,mcp_autorizado_por,mcp_autorizado_em) values ('$T','$A','$P','mcp:cadastro','$D1','$U',now()),('$V','$B','$Q','mcp:cadastro','$D2','$U',now());" >/dev/null
+
+# 1: conexões distintas disputam a mesma linha. Nenhum erro de infraestrutura é aceito.
+claim "$A" "$D1" "$T" "$P" 'TESTE-549/' > "$tmp/a" & a=$!
+claim "$A" "$D2" "$T" "$P" 'TESTE-549/' > "$tmp/b" & b=$!
+wait "$a"; wait "$b"
+afirma 'uma credencial vence' "$(grep -h -c '"ok": true' "$tmp/a" "$tmp/b" | awk '{s+=$1} END{print s}')" 1
+afirma 'credencial escolhida vence' "$(sql "select lease_por from public.enriquecimento_tarefas where id='$T'")" "$D1"
+afirma 'uma tentativa persistida' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 1
+
+# 2: repetição simultânea pelo vencedor mantém o prazo e a tentativa.
+dono=$(sql "select lease_por from public.enriquecimento_tarefas where id='$T'")
+prazo=$(sql "select lease_ate from public.enriquecimento_tarefas where id='$T'")
+claim "$A" "$dono" "$T" "$P" 'TESTE-549/' > "$tmp/a" & a=$!
+claim "$A" "$dono" "$T" "$P" 'TESTE-549/' > "$tmp/b" & b=$!
+wait "$a"; wait "$b"
+afirma 'retry mantém mesma resposta' "$(cmp -s "$tmp/a" "$tmp/b" && echo sim)" sim
+afirma 'retry mantém tentativa' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 1
+afirma 'retry mantém prazo' "$(sql "select lease_ate from public.enriquecimento_tarefas where id='$T'")" "$prazo"
+reset
+
+# 3 e 4: isolamento e identidade; não consome outro item.
+recusa "$A" "$D1" "$V" "$Q" 'TESTE-549/'
+recusa "$A" "$D1" "$T" "$Q" 'TESTE-549/'
+recusa "$A" "$D1" "$T" "$P" 'TESTE-549'
+afirma 'isolamento e identidade não alteram fila' "$(sql "select sum(tentativas) from public.enriquecimento_tarefas where id in ('$T','$V')")" 0
+
+# 5: pausa ainda não confirmada segura a reserva concorrente até commit.
+# A conexão escritora mantém ROW EXCLUSIVE enquanto a reserva espera SHARE.
+psql -XqAt -v ON_ERROR_STOP=1 -c "begin; insert into public.produto_automacao(loja_id,produto_id,pausado) values ('$A','$P',true); select pg_sleep(2); commit;" > "$tmp/w" & w=$!
+# Confirma que a escritora adquiriu lock antes de iniciar a reserva.
+for i in $(seq 1 100); do
+  [[ "$(sql "select count(*) from pg_locks where relation='public.produto_automacao'::regclass and mode='RowExclusiveLock' and granted")" != 0 ]] && break
+  sleep 0.02
+done
+[[ "$(sql "select count(*) from pg_locks where relation='public.produto_automacao'::regclass and mode='RowExclusiveLock' and granted")" != 0 ]]
+recusa "$A" "$D1" "$T" "$P" 'TESTE-549/'
+wait "$w"
+sql "delete from public.produto_automacao where loja_id='$A' and produto_id='$P'; insert into public.produto_travas(loja_id,produto_id,estado) values ('$A','$P','bloqueado')" >/dev/null
+recusa "$A" "$D1" "$T" "$P" 'TESTE-549/'
+sql "delete from public.produto_travas where loja_id='$A' and produto_id='$P'" >/dev/null
+afirma 'pausa e trava não consomem tentativa' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 0
+
+# 6: tipo integrado não representa clique persistente.
+sql "update public.enriquecimento_tarefas set tipo='bomba-oleo' where id='$T'" >/dev/null
+recusa "$A" "$D1" "$T" "$P" 'TESTE-549/'
+sql "update public.enriquecimento_tarefas set tipo='mcp:cadastro' where id='$T'" >/dev/null
+afirma 'sem autorização não reserva' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 0
+
+# 7: permissão SQL insuficiente, inclusive authenticated e anon.
+for role in authenticated anon; do
+ if psql -XqAt -v ON_ERROR_STOP=1 -c "set role $role" -c "select public.mcp_reservar_tarefa_individual('$A','$D1','$T','$P','TESTE-549/')" > "$tmp/denied" 2>&1; then echo "FALHOU: $role executou RPC"; exit 1; fi
+ grep -qi 'permission denied' "$tmp/denied"
+done
+echo 'ok: acesso direto sem service_role negado'
+
+# 8: lease vencida, terceira tentativa e limite absoluto.
+recusa "$A" "$D2" "$T" "$P" 'TESTE-549/'
+# Só o lojista pode escolher outro agente; a fixture representa um novo consentimento explícito.
+sql "update public.enriquecimento_tarefas set mcp_agente_autorizado='$D2' where id='$T'" >/dev/null
+sql "update public.enriquecimento_tarefas set status='reivindicada',tentativas=2,lease_por='$D1',lease_ate=now()-interval '1 minute' where id='$T'" >/dev/null
+r=$(claim "$A" "$D2" "$T" "$P" 'TESTE-549/')
+[[ "$r" == *'"ok": true'* ]]
+afirma 'retomada autorizada terceira tentativa' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 3
+sql "update public.enriquecimento_tarefas set lease_ate=now()-interval '1 minute' where id='$T'" >/dev/null
+recusa "$A" "$D2" "$T" "$P" 'TESTE-549/'
+afirma 'quarta tentativa proibida' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 3
+reset
+sql "update public.enriquecimento_tarefas set mcp_agente_autorizado='$D1' where id='$T'" >/dev/null
+# 9: proposta recente avulsa não é evidência; só a credencial/tentativa vigentes.
+concluir(){ psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select public.mcp_concluir_reserva('$A','$1','$T',$2,'$3')"; }
+propor(){ psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select public.mcp_propor_reserva('$A','$1','$T',$2,'codigo_propor',jsonb_build_object('p_loja','$A','p_produto','$P','p_tipo','oem','p_valor','TESTE549-OEM','p_fonte','catálogo sintético','p_confianca',0.8))"; }
+erro_json(){ [[ "$1" == *'"erro"'* ]] || { echo "FALHOU: esperava recusa: $1"; exit 1; }; }
+ok_json(){ [[ "$1" == *'"ok": true'* ]] || { echo "FALHOU: esperava sucesso: $1"; exit 1; }; }
+ok_json "$(claim "$A" "$D1" "$T" "$P" 'TESTE-549/')"
+sql "select public.enriquecimento_propor('$A','$P','peso_kg','1'::jsonb,'documento avulso',0.8)" >/dev/null
+erro_json "$(concluir "$D1" 1 propostas)"
+erro_json "$(propor "$D2" 1)"
+erro_json "$(propor "$D1" 2)"
+sql "update public.produtos set sku='TESTE-549-MUDOU' where id='$P'" >/dev/null
+erro_json "$(propor "$D1" 1)"
+sql "update public.produtos set sku='TESTE-549/' where id='$P'" >/dev/null
+ok_json "$(propor "$D1" 1)"
+erro_json "$(propor "$D1" 1)"
+afirma 'proposta vinculada à tentativa' "$(sql "select count(*) from public.produto_codigos where produto_id='$P' and mcp_tarefa_id='$T' and mcp_tentativa=1 and mcp_agente='$D1'")" 1
+erro_json "$(concluir "$D2" 1 propostas)"
+ok_json "$(concluir "$D1" 1 propostas)"
+afirma 'conclusão com evidência real' "$(sql "select status from public.enriquecimento_tarefas where id='$T'")" concluida
+reset
+# 10: recuperação administrativa não permite roubar reserva ativa nem outra loja.
+encerrar(){ psql -XqAt -v ON_ERROR_STOP=1 -c "set role authenticated; select set_config('request.jwt.claims',jsonb_build_object('sub','$U','role','authenticated')::text,false); select public.mcp_encerrar_tarefa('$1','$2','$3');" | tail -1; }
+ok_json "$(claim "$A" "$D1" "$T" "$P" 'TESTE-549/')"
+erro_json "$(encerrar "$A" "$T" "$P")"
+erro_json "$(encerrar "$A" "$V" "$Q")"
+sql "update public.enriquecimento_tarefas set lease_ate=now()-interval '1 minute' where id='$T'" >/dev/null
+ok_json "$(encerrar "$A" "$T" "$P")"
+afirma 'recuperação preserva vínculo antigo' "$(sql "select status||':'||mcp_agente_autorizado from public.enriquecimento_tarefas where id='$T'")" "falhou:$D1"
+reset
+# Revogação concorrente: a transação de revogação segura a linha antes da reserva.
+psql -XqAt -v ON_ERROR_STOP=1 -c "begin; update public.loja_mcp_chaves set revogada_em=now() where id='${D1#mcp:}'; select pg_sleep(2); commit;" > "$tmp/w" & w=$!
+for i in $(seq 1 100); do
+ [[ "$(sql "select count(*) from pg_locks where relation='public.loja_mcp_chaves'::regclass and mode='RowExclusiveLock' and granted")" != 0 ]] && break
+ sleep 0.02
+done
+[[ "$(sql "select count(*) from pg_locks where relation='public.loja_mcp_chaves'::regclass and mode='RowExclusiveLock' and granted")" != 0 ]]
+recusa "$A" "$D1" "$T" "$P" 'TESTE-549/'
+wait "$w"
+afirma 'chave revogada durante reserva não consome tentativa' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 0
+sql "update public.enriquecimento_tarefas set mcp_agente_autorizado='$D2' where id='$T'; update public.pair_sessoes set revogado_em=now() where id='${D2#oauth:}'" >/dev/null
+recusa "$A" "$D2" "$T" "$P" 'TESTE-549/'
+afirma 'sessão OAuth revogada não reserva' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 0
+sql "update public.enriquecimento_tarefas set mcp_agente_autorizado=null,mcp_autorizado_por=null,mcp_autorizado_em=null where id='$T'" >/dev/null
+recusa "$A" "$D2" "$T" "$P" 'TESTE-549/'
+afirma 'tarefa legada sem vínculo não reserva' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 0
+echo 'Cenários de reserva, isolamento exclusivo e revogação executados.'

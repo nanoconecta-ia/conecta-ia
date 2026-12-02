@@ -44,7 +44,11 @@ Deno.serve(async (req) => {
   if (acao === "enfileirar_mcp") {
     if (escopo !== "selecionados" || corpo?.confirmar !== true || ids.length > 50 || ![1,10,25,50].includes(corpo?.limite) || ids.length > corpo.limite)
       return json({erro:"Confirme a seleção explícita de até 1, 10, 25 ou 50 produtos para o plugin MCP."},400);
-    try { return json(await enfileirarPluginMcp(sb,lojaId,ids)); }
+    const agente=corpo?.agente_mcp;
+    if(typeof agente!=="string"||! /^(mcp|oauth):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(agente))return json({erro:"Selecione explicitamente o agente MCP autorizado."},400);
+    const {data:agentes,error:erroAgentes}=await usuario.rpc("mcp_agentes_enriquecimento",{p_loja:lojaId});
+    if(erroAgentes||!Array.isArray(agentes)||!agentes.some((a:{agente:string})=>a.agente===agente))return json({erro:"Agente indisponível ou não autorizado nesta loja."},403);
+    try { return json(await enfileirarPluginMcp(sb,lojaId,ids,{agente,usuario:u.user.id})); }
     catch { return json({erro:"Enfileiramento MCP não confirmado. Confira as tarefas existentes antes de repetir."},503); }
   }
   const produtos: ProdutoParaFila[] = [];

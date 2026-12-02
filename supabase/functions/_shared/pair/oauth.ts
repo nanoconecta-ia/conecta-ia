@@ -33,7 +33,7 @@ async function lerCliente(v:unknown,s:string):Promise<Cliente|null>{
     const c=JSON.parse(dec.decode(unb64u(b)));return typeof c.nome==='string'&&Array.isArray(c.uris)&&c.uris.every(redirectValido)?c:null;
   }catch{return null}
 }
-export const metadataRecursoMcp=(recurso:string,emissorBase:string)=>({resource:recurso,authorization_servers:[emissorBase+'/oauth'],scopes_supported:['mcp:leitura','mcp:propor'],bearer_methods_supported:['header'],resource_name:'Conecta IA — agente externo (MCP)'});
+export const metadataRecursoMcp=(recurso:string,emissorBase:string)=>({resource:recurso,authorization_servers:[emissorBase+'/oauth'],scopes_supported:['mcp:leitura','mcp:propor','offline_access'],bearer_methods_supported:['header'],resource_name:'Conecta IA — agente externo (MCP)'});
 export const metadataRecurso=(base:string)=>({resource:base,authorization_servers:[base+'/oauth'],scopes_supported:[...ESCOPOS.filter(x=>!x.startsWith('mcp:')),'offline_access'],bearer_methods_supported:['header'],resource_name:'Conecta IA — loja autorizada'});
 export const desafioOAuth=(base:string)=>`Bearer resource_metadata="${base}/.well-known/oauth-protected-resource"`;
 export async function tratarOAuth(req:Request,p:OAuthPortas):Promise<Response|null>{
