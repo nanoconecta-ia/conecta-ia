@@ -2305,7 +2305,7 @@ const TIPO_MCP = "mcp:cadastro";
 const ehTipoMcp = (tipo)=>tipo === TIPO_MCP || tipo.startsWith(TIPO_MCP + ":");
 const LEASE_MS = 30 * 60 * 1000;
 const MAX_TENTATIVAS = 3;
-const COLS = "id,produto_id,tipo,provedor_preferido,status,tentativas,lease_ate,lease_por,criado_em";
+const COLS = "id,produto_id,tipo,provedor_preferido,status,tentativas,lease_ate,lease_por,criado_em,mcp_agente_autorizado";
 const PROD = "id,bling_id,sku,nome,situacao,taxonomia_no_id,sincronizado_em";
 const abertas = (t)=>t.status === "na_fila" || t.status === "reivindicada";
 const okProduto = (p)=>!!p && p.situacao === "A" && !!p.sku?.trim() && !!p.bling_id;
@@ -2349,13 +2349,18 @@ async function consultarProdutos(c, loja, ids) {
         travados
     };
 }
-async function enfileirarPluginMcp(c, loja, ids) {
+async function enfileirarPluginMcp(c, loja, ids, autorizacao) {
     if (ids.length < 1 || ids.length > 50 || new Set(ids).size !== ids.length) throw new Error("Seleção inválida: 1 a 50 IDs distintos.");
     const { prods, pausados, travados } = await consultarProdutos(c, loja, ids);
     const antigas = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).in("produto_id", ids).order("criado_em", {
         ascending: false
     }).order("id").limit(1000));
     if (antigas.length >= 1000) throw new Error("Histórico de tarefas truncado; divida o lote.");
+    const vinculo = autorizacao ? {
+        mcp_agente_autorizado: autorizacao.agente,
+        mcp_autorizado_por: autorizacao.usuario,
+        mcp_autorizado_em: new Date().toISOString()
+    } : {};
     const novas = [];
     const ignoradas = [];
     const jaExistentes = [];
@@ -2371,16 +2376,32 @@ async function enfileirarPluginMcp(c, loja, ids) {
         const abertasProduto = antigas.filter((t)=>t.produto_id === id && abertas(t));
         if (abertasProduto.length) {
             const m = abertasProduto.find((t)=>ehTipoMcp(t.tipo));
-            if (m) jaExistentes.push({
-                produto_id: id,
-                tarefa_id: m.id
-            });
-            else if (abertasProduto.length === 1 && abertasProduto[0].status === "na_fila" && abertasProduto[0].provedor_preferido === "integrado" && abertasProduto[0].tentativas === 0 && !abertasProduto[0].lease_por && !abertasProduto[0].lease_ate && /^[a-z0-9-]{1,80}$/.test(abertasProduto[0].tipo)) {
+            if (m) {
+                if (!autorizacao || m.mcp_agente_autorizado === autorizacao.agente) jaExistentes.push({
+                    produto_id: id,
+                    tarefa_id: m.id
+                });
+                else if (!m.mcp_agente_autorizado && m.status === "na_fila" && m.tentativas === 0 && !m.lease_por && !m.lease_ate) {
+                    const r = lista(await c.from("enriquecimento_tarefas").update(vinculo).eq("loja_id", loja).eq("id", m.id).eq("produto_id", id).eq("status", "na_fila").eq("tentativas", 0).is("lease_por", null).is("lease_ate", null).is("mcp_agente_autorizado", null).select(COLS));
+                    if (r.length === 1) jaExistentes.push({
+                        produto_id: id,
+                        tarefa_id: m.id
+                    });
+                    else ignoradas.push({
+                        produto_id: id,
+                        motivo: "autorizacao_alterada"
+                    });
+                } else ignoradas.push({
+                    produto_id: id,
+                    motivo: "tarefa_vinculada_a_outro_agente_ou_em_execucao"
+                });
+            } else if (abertasProduto.length === 1 && abertasProduto[0].status === "na_fila" && abertasProduto[0].provedor_preferido === "integrado" && abertasProduto[0].tentativas === 0 && !abertasProduto[0].lease_por && !abertasProduto[0].lease_ate && /^[a-z0-9-]{1,80}$/.test(abertasProduto[0].tipo)) {
                 const antiga = abertasProduto[0];
                 const novoTipo = TIPO_MCP + ":" + antiga.tipo;
                 const r = lista(await c.from("enriquecimento_tarefas").update({
                     tipo: novoTipo,
-                    provedor_preferido: "automatico"
+                    provedor_preferido: "automatico",
+                    ...vinculo
                 }).eq("loja_id", loja).eq("id", antiga.id).eq("produto_id", id).eq("tipo", antiga.tipo).eq("provedor_preferido", "integrado").eq("status", "na_fila").eq("tentativas", 0).is("lease_ate", null).is("lease_por", null).select(COLS));
                 if (r.length === 1) jaExistentes.push({
                     produto_id: id,
@@ -2402,7 +2423,8 @@ async function enfileirarPluginMcp(c, loja, ids) {
             loja_id: loja,
             produto_id: id,
             tipo: TIPO_MCP,
-            provedor_preferido: "automatico"
+            provedor_preferido: "automatico",
+            ...vinculo
         });
     }
     if (!novas.length) return {
@@ -2416,7 +2438,7 @@ async function enfileirarPluginMcp(c, loja, ids) {
         ignoreDuplicates: true
     }).select("id,produto_id"));
     const lidas = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).like("tipo", TIPO_MCP + "%").in("id", novas.map((n)=>n.id)));
-    if (novas.some((n)=>!lidas.some((t)=>t.id === n.id && t.produto_id === n.produto_id))) throw new Error("Enfileiramento não confirmado; confira antes de repetir.");
+    if (novas.some((n)=>!lidas.some((t)=>t.id === n.id && t.produto_id === n.produto_id && (!autorizacao || t.mcp_agente_autorizado === autorizacao.agente)))) throw new Error("Enfileiramento não confirmado; confira antes de repetir.");
     return {
         ok: true,
         criadas: inseridas.length,
