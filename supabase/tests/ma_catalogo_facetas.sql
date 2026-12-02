@@ -20,15 +20,15 @@ insert into public.produto_aplicacoes(loja_id,produto_id,modelo,montadora_origem
 ('aa100000-0000-0000-0000-000000000001','aa100000-0000-0000-0000-000000000007','Modelo fixture','aa100000-0000-0000-0000-000000000010','OEM-FIX-106','aprovado','fixture',now());
 insert into public.produto_aplicacoes(loja_id,produto_id,modelo,montadora_origem_id,status) values
 ('aa100000-0000-0000-0000-000000000001','aa100000-0000-0000-0000-000000000007','Modelo candidato','aa100000-0000-0000-0000-000000000011','a_confirmar');
--- Contratos opcionais ainda não versionados: fixture mínima para testar a leitura
--- autorizada sem mudar grants ou criar tabelas de produção.
-create table if not exists public.marca_identidade_publica(marca_id uuid,loja_id uuid,logo_png_url text,logo_fonte text,logo_direitos text,status text);
-create table if not exists public.veiculo_midias(loja_id uuid,montadora_id uuid,logo_png_url text,logo_fonte text,logo_direito_uso text,logo_aprovado boolean,status text);
+-- As tabelas são reais do bootstrap; não criar fixtures de schema simplificado.
+select public.afirma(to_regclass('public.marca_aliases') is not null and to_regclass('public.marca_identidade_publica') is not null and to_regclass('public.veiculo_midias') is not null,'schema de identidade versionado');
+select public.afirma(not has_table_privilege('authenticated','public.marca_aliases','select') and not has_table_privilege('anon','public.veiculo_midias','select') and not has_table_privilege('authenticated','public.marca_identidade_publica','select'),'ACL de identidade preservada');
 insert into public.marca_identidade_publica(marca_id,loja_id,logo_png_url,logo_fonte,logo_direitos,status) values
 ('aa100000-0000-0000-0000-000000000012','aa100000-0000-0000-0000-000000000001','https://fixture.invalid/marca.png','fixture','autorização fixture','aprovado');
 insert into public.montadoras(id,nome) values ('aa100000-0000-0000-0000-000000000013','Montadora fixture');
-insert into public.veiculo_midias(loja_id,montadora_id,logo_png_url,logo_fonte,logo_direito_uso,logo_aprovado,status) values
-('aa100000-0000-0000-0000-000000000001','aa100000-0000-0000-0000-000000000013','https://fixture.invalid/montadora.png','fixture','autorização fixture',true,'aprovado');
+insert into public.modelos(id,montadora_id,nome,categoria) values ('aa100000-0000-0000-0000-000000000014','aa100000-0000-0000-0000-000000000013','Modelo fixture','van');
+insert into public.veiculo_midias(loja_id,modelo_id,montadora_id,logo_png_url,logo_fonte,logo_direito_uso,logo_aprovado,status) values
+('aa100000-0000-0000-0000-000000000001','aa100000-0000-0000-0000-000000000014','aa100000-0000-0000-0000-000000000013','https://fixture.invalid/montadora.png','fixture','autorização fixture',true,'aprovado');
 select public.afirma(not has_function_privilege('anon','public.ma_catalogo_facetas(uuid,text,text,text,uuid,uuid,integer)','execute'),'anon não acessa facetas');
 select public.afirma(not (select prosecdef from pg_proc where oid='public.ma_catalogo_facetas(uuid,text,text,text,uuid,uuid,integer)'::regprocedure),'consulta preserva RLS');
 set local role authenticated;
