@@ -2539,8 +2539,23 @@ async function concluirPluginMcp(c, loja, dono, o, agora = new Date()) {
         aviso: "Pesquisa encerrada; propostas continuam a confirmar. Não equivale a cadastro completo nem publicação."
     };
 }
+async function reivindicarPluginMcpIndividual(c, loja, dono, o) {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuid.test(o.tarefa_id) || !uuid.test(o.produto_id) || typeof o.sku !== "string" || !o.sku.trim() || o.sku.length > 80 || !dono) return {
+        erro: "Identificadores obrigatórios ou inválidos."
+    };
+    const r = await c.rpc("mcp_reservar_tarefa_individual", {
+        p_loja: loja,
+        p_dono: dono,
+        p_tarefa: o.tarefa_id,
+        p_produto: o.produto_id,
+        p_sku: o.sku
+    });
+    if (r.error || !r.data || typeof r.data !== "object") throw new Error("Reserva individual não confirmada; consulte a fila.");
+    return r.data;
+}
 
-return { TIPO_MCP: TIPO_MCP, ehTipoMcp: ehTipoMcp, LEASE_MS: LEASE_MS, MAX_TENTATIVAS: MAX_TENTATIVAS, idDoCiclo: idDoCiclo, donoMcp: donoMcp, enfileirarPluginMcp: enfileirarPluginMcp, podeReservar: podeReservar, reivindicarPluginMcp: reivindicarPluginMcp, concluirPluginMcp: concluirPluginMcp };
+return { TIPO_MCP: TIPO_MCP, ehTipoMcp: ehTipoMcp, LEASE_MS: LEASE_MS, MAX_TENTATIVAS: MAX_TENTATIVAS, idDoCiclo: idDoCiclo, donoMcp: donoMcp, enfileirarPluginMcp: enfileirarPluginMcp, podeReservar: podeReservar, reivindicarPluginMcp: reivindicarPluginMcp, concluirPluginMcp: concluirPluginMcp, reivindicarPluginMcpIndividual: reivindicarPluginMcpIndividual };
 })();
 
 // ---------- supabase/functions/_shared/conector/atividade.ts ----------
@@ -3416,7 +3431,15 @@ const FERRAMENTAS_CONECTOR = [
     }), lista(livre, 50), "Leitura da fila por loja, sem execução.", {
         estado: "ativa"
     }),
-    proposta("conecta.enriquecimento.reivindicar", "conecta", "Consome uma solicitação de enriquecimento criada pelo clique do lojista. Chame ao iniciar trabalho pela fila MCP. Retorna ID da tarefa, tentativa, prazo e identidade do produto. Pesquise e proponha com ferramentas existentes; nunca aprove ou publique.", obj({}), livre, "LOW", {
+    proposta("conecta.enriquecimento.reivindicar", "conecta", "Reserva exclusivamente a tarefa autorizada identificada por tarefa_id, produto_id e SKU; nunca escolhe outra. Retorna ID da tarefa, tentativa, prazo e identidade do produto. Pesquise e proponha com ferramentas existentes; nunca aprove ou publique.", obj({
+        tarefa_id: uuid,
+        produto_id: uuid,
+        sku
+    }, [
+        "tarefa_id",
+        "produto_id",
+        "sku"
+    ]), livre, "LOW", {
         estado: "ativa",
         exposicao: {
             chat: false,
@@ -6165,7 +6188,7 @@ return { resolverDestino: resolverDestino, montarItensCategoria: montarItensCate
 // ---------- supabase/functions/_shared/conector/handlers.ts ----------
 const __m21 = (() => {
 const { auditarIdentidadeBling: auditarIdentidadeBling } = __m22;
-const { donoMcp: donoMcp, reivindicarPluginMcp: reivindicarPluginMcp, concluirPluginMcp: concluirPluginMcp } = __m23;
+const { donoMcp: donoMcp, reivindicarPluginMcpIndividual: reivindicarPluginMcpIndividual, concluirPluginMcp: concluirPluginMcp } = __m23;
 const { registrarResumo: registrarResumo } = __m24;
 const { projetarDiagnosticoCronologicoDoSku: projetarDiagnosticoCronologicoDoSku } = __m25;
 const { lerContextoDaLoja: lerContextoDaLoja } = __m27;
@@ -6528,12 +6551,16 @@ const HANDLERS = {
             p_cep: e.cep ?? null
         }),
     "conecta.enriquecimento.pendentes": (e, c)=>c.dados.itensPendentes(e.limite, e.modo),
-    "conecta.enriquecimento.reivindicar": async (_e, c)=>{
+    "conecta.enriquecimento.reivindicar": async (e, c)=>{
         const dono = donoMcp(c);
         if (!dono) return {
             erro: "Reserva exige credencial de plugin MCP autenticada."
         };
-        return reivindicarPluginMcp(c.admin, c.lojaId, dono);
+        return reivindicarPluginMcpIndividual(c.admin, c.lojaId, dono, {
+            tarefa_id: e.tarefa_id,
+            produto_id: e.produto_id,
+            sku: e.sku
+        });
     },
     "conecta.enriquecimento.concluir": async (e, c)=>{
         const dono = donoMcp(c);
