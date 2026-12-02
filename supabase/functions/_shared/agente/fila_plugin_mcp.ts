@@ -128,3 +128,12 @@ export async function concluirPluginMcp(c:Cliente,loja:string,dono:string,o:{tar
  if(r.length!==1)return {erro:"Reserva mudou; conclusão não confirmada."};
  return {ok:true,tarefa_id:t.id,status:estado,propostas_registradas:total,cadastro_homologado:false,aviso:"Pesquisa encerrada; propostas continuam a confirmar. Não equivale a cadastro completo nem publicação."};
 }
+
+/** Reserva dirigida: somente uma RPC transacional, sem fallback para a fila genérica. */
+export async function reivindicarPluginMcpIndividual(c:{rpc(fn:string,args:Record<string,unknown>):PromiseLike<{data:unknown;error:unknown}>},loja:string,dono:string,o:{tarefa_id:string;produto_id:string;sku:string}){
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ if(!uuid.test(o.tarefa_id)||!uuid.test(o.produto_id)||typeof o.sku!=="string"||!o.sku.trim()||o.sku.length>80||!dono)return {erro:"Identificadores obrigatórios ou inválidos."};
+ const r=await c.rpc("mcp_reservar_tarefa_individual",{p_loja:loja,p_dono:dono,p_tarefa:o.tarefa_id,p_produto:o.produto_id,p_sku:o.sku});
+ if(r.error||!r.data||typeof r.data!=="object")throw new Error("Reserva individual não confirmada; consulte a fila.");
+ return r.data;
+}
