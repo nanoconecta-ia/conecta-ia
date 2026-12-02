@@ -1,3 +1,4 @@
+import { SeletorAgenteMcp } from "../componentes/SeletorAgenteMcp.tsx";
 import { useEffect, useState } from "react";
 import { supabase } from "../supabase.ts";
 import type { Loja } from "../lib/dados.ts";
@@ -74,6 +75,7 @@ function resumo(p:Produto,d:Dados){
 }
 export function Fila({loja}:{loja:Loja}){
  const [dados,setDados]=useState<Dados|null>(null),[erro,setErro]=useState(""),[ciclo,setCiclo]=useState(0),[aberto,setAberto]=useState<string|null>(null),[ocupado,setOcupado]=useState(""),[pode,setPode]=useState(false),[selecionados,setSelecionados]=useState<string[]>([]),[lote,setLote]=useState(10),[busca,setBusca]=useState("");
+ const [agenteMcp,setAgenteMcp]=useState("");
  const [envio,setEnvio]=useState(false),[avisoMcp,setAvisoMcp]=useState("");
  const recarregar=()=>setCiclo(c=>c+1);
  useEffect(()=>{setAvisoMcp("");},[loja.id]);
@@ -95,10 +97,10 @@ export function Fila({loja}:{loja:Loja}){
  }
  async function compartilharMcp(id?:string){
   const alvos=grupos.filter(g=>g.p.situacao==="A"&&!!g.p.sku&&(id?g.p.id===id:idsValidos.includes(g.p.id))).slice(0,id?1:lote);
-  if(!pode||envio||!alvos.length)return;
+  if(!pode||envio||!alvos.length||!agenteMcp)return;
   setEnvio(true);setAvisoMcp("");
   try{
-   const r=await supabase.functions.invoke("enriquecimento-fila",{body:{loja_id:loja.id,acao:"enfileirar_mcp",escopo:"selecionados",produto_ids:alvos.map(g=>g.p.id),confirmar:true,limite:id?1:lote}});
+   const r=await supabase.functions.invoke("enriquecimento-fila",{body:{loja_id:loja.id,acao:"enfileirar_mcp",escopo:"selecionados",produto_ids:alvos.map(g=>g.p.id),confirmar:true,agente_mcp:agenteMcp,limite:id?1:lote}});
    if(r.error||r.data?.ok!==true||!Array.isArray(r.data.tarefas)||!Array.isArray(r.data.ignoradas)){setAvisoMcp("Solicitação não confirmada. Confira a fila antes de repetir.");return;}
    setAvisoMcp(r.data.tarefas.length+" produto(s) com tarefa registrada ("+r.data.criadas+" nova(s)); "+r.data.ignoradas.length+" não elegível(is). Aguardando consumo pelo plugin.");
    recarregar();
@@ -110,7 +112,7 @@ export function Fila({loja}:{loja:Loja}){
   <div className="ap-metricas">{[["Produtos na fila",grupos.length],["Campos, códigos, aplicações e fotos",grupos.reduce((n,g)=>n+g.total,0)],["Baixa qualidade / bloqueados",grupos.filter(g=>g.qualidade.nivel==="vermelho").length],["Incompletos",grupos.filter(g=>g.qualidade.nivel==="amarelo").length],["Completos nos critérios",grupos.filter(g=>g.qualidade.nivel==="verde").length]].map(([r,n])=><article key={r}><span>{r}</span><strong>{dados?n:"—"}</strong></article>)}</div>
   <p className="suave">Índice de completude: dez critérios observáveis, pesos iguais. Vermelho abaixo de 60% ou não ativo, amarelo de 60 a 99%, verde 100%. Não equivale a homologação; publicação depende do porteiro. Propostas pendentes não aumentam a nota.</p>
   <div className="linha"><label>Buscar SKU ou produto <input value={busca} onChange={e=>setBusca(e.target.value)}/></label><label>Produtos por lote <select value={lote} onChange={e=>setLote(Number(e.target.value))}>{[1,10,25,50].map(n=><option key={n}>{n}</option>)}</select></label><button className="sec" disabled={!dados||!pode} onClick={()=>setSelecionados(visiveis.filter(g=>g.p.situacao==="A").slice(0,lote).map(g=>g.p.id))}>Selecionar até {lote} ativos</button></div>
-  <div className="linha"><button disabled={!pode||envio||!idsValidos.length} onClick={()=>void compartilharMcp()}>{envio?"Registrando…":"Enriquecer via plugin MCP"}</button></div>
+  <div className="linha"><SeletorAgenteMcp key={loja.id} lojaId={loja.id} valor={agenteMcp} aoMudar={setAgenteMcp} desabilitado={!pode||envio}/><button disabled={!pode||envio||!idsValidos.length||!agenteMcp} onClick={()=>void compartilharMcp()}>{envio?"Registrando…":"Enriquecer via plugin MCP"}</button></div>
   {avisoMcp&&<p role="status">{avisoMcp}</p>}
   <p className="suave">O clique registra tarefas persistentes. Um cliente MCP em execução as reivindica e devolve propostas. Conexão do plugin não garante que o agente esteja executando; consulte o estado real da fila. Sem QR Code ou chave LLM do Conecta.</p>
   {dados&&<div className="ap-metricas">{[["Aguardando agente","na_fila"],["Reservadas pelo agente","reivindicada"],["Pesquisa encerrada","concluida"],["Bloqueadas/falhas","falhou"]].map(([nome,estado])=><article key={estado}><span>{nome}</span><strong>{dados.tarefas.filter(t=>t.status===estado).length}</strong></article>)}</div>}
@@ -123,7 +125,7 @@ export function Fila({loja}:{loja:Loja}){
    <h2>{ficha.p.nome}</h2><p>SKU: {ficha.p.sku??"Pendente"} · ID Bling: {ficha.p.bling_id??"Pendente"}</p>
    <p style={{color:cores[ficha.qualidade.nivel]}}><strong>{ficha.qualidade.nota}% · {rotulos[ficha.qualidade.nivel]}</strong></p>
    <ul>{ficha.qualidade.criterios.map(([n,ok])=><li key={n}>{ok?"✓":"○"} {n}</li>)}</ul>
-   <button disabled={!pode||envio||ficha.p.situacao!=="A"||!ficha.p.sku} onClick={()=>void compartilharMcp(ficha.p.id)}>Enriquecer este produto via plugin MCP</button><h3>Dados atuais no espelho</h3><dl className="catalogo-ficha-campos">{[["Marca",ficha.p.marca],["GTIN/EAN",ficha.p.gtin],["Categoria Bling",ficha.p.categoria_bling_id],["Taxonomia",ficha.nos.map(n=>n.nome).join(" › ")],["Peso (kg)",ficha.p.peso_kg],["Largura (cm)",ficha.p.largura_cm],["Altura (cm)",ficha.p.altura_cm],["Profundidade (cm)",ficha.p.profundidade_cm],["Saldo espelhado",ficha.p.estoque],["Última sincronização",ficha.p.sincronizado_em]].map(([n,v])=><div key={n}><dt>{n}</dt><dd>{texto(v)}</dd></div>)}</dl>
+   <button disabled={!pode||envio||!agenteMcp||ficha.p.situacao!=="A"||!ficha.p.sku} onClick={()=>void compartilharMcp(ficha.p.id)}>Enriquecer este produto via plugin MCP</button><h3>Dados atuais no espelho</h3><dl className="catalogo-ficha-campos">{[["Marca",ficha.p.marca],["GTIN/EAN",ficha.p.gtin],["Categoria Bling",ficha.p.categoria_bling_id],["Taxonomia",ficha.nos.map(n=>n.nome).join(" › ")],["Peso (kg)",ficha.p.peso_kg],["Largura (cm)",ficha.p.largura_cm],["Altura (cm)",ficha.p.altura_cm],["Profundidade (cm)",ficha.p.profundidade_cm],["Saldo espelhado",ficha.p.estoque],["Última sincronização",ficha.p.sincronizado_em]].map(([n,v])=><div key={n}><dt>{n}</dt><dd>{texto(v)}</dd></div>)}</dl>
    <h4>Descrição curta</h4><p>{txt(ficha.p.descricao_curta)}</p><h4>Descrição complementar</h4><p>{txt(ficha.p.descricao_complementar)}</p>
    <h3>Propostas de campos — antes e depois</h3><div className="rolagem"><table><thead><tr><th>Campo</th><th>Atual</th><th>Proposto</th><th>Fonte / confiança</th><th>Decisão</th></tr></thead><tbody>{ficha.itens.filter(i=>i.status==="a_confirmar").map(i=><tr key={i.id}><td>{i.campo}</td><td>{txt((ficha.p as unknown as Record<string,unknown>)[({marca_peca:"marca",descricao_longa:"descricao_complementar",categoria_sugerida:"categoria_bling_id"} as Record<string,string>)[i.campo]??i.campo])}</td><td>{txt(i.valor)}</td><td>{i.fonte??"Sem fonte"} · {i.confianca==null?"—":Math.round(i.confianca*100)+"%"}</td><td><button disabled={!pode||!!ocupado||!i.fonte} onClick={()=>void decidir(i.id,"aprovar")}>Aprovar</button><button className="perigo" disabled={!pode||!!ocupado} onClick={()=>void decidir(i.id,"rejeitar")}>Rejeitar</button></td></tr>)}</tbody></table></div>
    <h3>Códigos e intercâmbios</h3>{ficha.codigos.length?ficha.codigos.map(c=><p key={c.id}><strong>{c.tipo}: {c.valor}</strong> · {c.status} · {c.fonte??"Sem fonte"}</p>):<p>Nenhum código registrado.</p>}
