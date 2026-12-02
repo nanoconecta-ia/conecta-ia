@@ -4,22 +4,34 @@ import {ROTULOS_ESCOPO} from '../lib/pair.ts';
 type Pedido={nome:string;redirect_uri:string;state:string;escopos:string[];offline:boolean;recurso?:string;lojas:{id:string;nome:string}[];duracao_min:number};
 const DURACOES_PAIR: [number,string][] = [[5,'5 minutos'],[15,'15 minutos'],[30,'30 minutos'],[60,'1 hora']];
 const DURACOES_MCP: [number,string][] = [...DURACOES_PAIR,[240,'4 horas'],[480,'8 horas'],[1440,'24 horas']];
+const limiteDuracao=(p:Pedido,renovar:boolean)=>p.recurso==='conector-mcp'&&!renovar?Math.min(15,p.duracao_min):p.duracao_min;
 export function AutorizarAgente({codigo}:{codigo:string}) {
   const [pedido,setPedido]=useState<Pedido|null>(null),[erro,setErro]=useState(''),[loja,setLoja]=useState('');
-  const [escopos,setEscopos]=useState<string[]>([]),[duracao,setDuracao]=useState(15),[offline,setOffline]=useState(false),[ocupado,setOcupado]=useState(false),[reentrar,setReentrar]=useState(false);
-  useEffect(()=>{let vivo=true;setPedido(null);setErro('');
+  const [escopos,setEscopos]=useState<string[]>([]),[duracao,setDuracao]=useState(15),[offline,setOffline]=useState(false),[ocupado,setOcupado]=useState(false),[reentrar,setReentrar]=useState(false),[senha,setSenha]=useState('');
+  useEffect(()=>{let vivo=true;setPedido(null);setErro('');setReentrar(false);setSenha('');
     if(!/^[A-Za-z0-9_-]{43}$/.test(codigo)){setErro('Pedido de autorização inválido. Reinicie a conexão no cliente do agente.');return}
     void supabase.rpc('oauth_pair_detalhe',{p_codigo:codigo}).then(({data,error})=>{
       if(!vivo)return;if(error||!data){setErro('Pedido expirado ou indisponível. Reinicie a conexão no cliente do agente.');return}
-      const d=data as Pedido;setPedido(d);setEscopos(d.escopos);setOffline(d.offline);setDuracao(d.recurso==='conector-mcp'&&d.duracao_min>=1440?1440:Math.min(15,d.duracao_min));if(d.lojas.length===1)setLoja(d.lojas[0].id);
+      const d=data as Pedido;setPedido(d);setEscopos(d.escopos);setOffline(d.offline);setDuracao(d.recurso==='conector-mcp'&&d.offline?limiteDuracao(d,true):Math.min(15,d.duracao_min));if(d.lojas.length===1)setLoja(d.lojas[0].id);
     });return()=>{vivo=false};
   },[codigo]);
   async function decidir(aprovar:boolean){
     if(!pedido)return;setOcupado(true);setErro('');
-    const {data,error}=aprovar?await supabase.rpc('oauth_pair_aprovar',{p_codigo:codigo,p_loja:loja,p_escopos:escopos,p_duracao:duracao,p_offline:offline}):await supabase.rpc('pair_recusar',{p_codigo:codigo});
+    try {
+    if(aprovar&&reentrar){
+      const {data:identidade,error:erroIdentidade}=await supabase.auth.getUser();
+      const atual=identidade.user;
+      if(erroIdentidade||!atual?.email||!senha){setErro('Confirme sua identidade com a senha da sua conta.');return;}
+      const {data:login,error:erroLogin}=await supabase.auth.signInWithPassword({email:atual.email,password:senha});
+      setSenha('');
+      if(erroLogin||login.user?.id!==atual.id){setErro('Não foi possível confirmar a identidade. Confira sua senha.');return;}
+      setReentrar(false);
+    }
+    const {data,error}=aprovar?await supabase.rpc('oauth_pair_aprovar',{p_codigo:codigo,p_loja:loja,p_escopos:escopos,p_duracao:Math.min(duracao,limiteDuracao(pedido,offline)),p_offline:offline}):await supabase.rpc('pair_recusar',{p_codigo:codigo});
     if(error||data?.ok!==true){setOcupado(false);if(data?.motivo==='reconfirmacao_necessaria'){setReentrar(true);setErro('Confirme seu login novamente para autorizar este agente.')}else setErro('Não foi possível concluir. O pedido pode ter expirado; nenhuma permissão adicional foi concedida.');return}
     const destino=new URL(aprovar?data.redirect_uri:pedido.redirect_uri);destino.searchParams.set('state',aprovar?data.state:pedido.state);
     destino.searchParams.set(aprovar?'code':'error',aprovar?codigo:'access_denied');window.location.assign(destino.toString());
+    }catch{setErro('Não foi possível concluir a autorização. Confira a conexão e o pedido antes de tentar novamente.');}finally{setOcupado(false);}
   }
   return <main className="entrar" style={{maxWidth:600}}>
     <h1>Autorizar agente</h1>
@@ -32,13 +44,13 @@ export function AutorizarAgente({codigo}:{codigo:string}) {
       <label>Empresa<select value={loja} onChange={e=>setLoja(e.target.value)} disabled={ocupado}><option value="">Selecione a empresa</option>{pedido.lojas.map(l=><option key={l.id} value={l.id}>{l.nome}</option>)}</select></label>
       {!pedido.lojas.length&&<p>Seu usuário não administra uma empresa disponível para este pedido.</p>}
       <fieldset disabled={ocupado}><legend>Permissões solicitadas</legend>{pedido.escopos.map(e=><label className="marcar" key={e}><input type="checkbox" checked={escopos.includes(e)} onChange={()=>setEscopos(v=>v.includes(e)?v.filter(x=>x!==e):[...v,e])}/>{ROTULOS_ESCOPO[e]??e}</label>)}</fieldset>
-      <label>Duração da sessão<select value={duracao} onChange={e=>setDuracao(Number(e.target.value))} disabled={ocupado}>{(pedido.recurso==='conector-mcp'?DURACOES_MCP:DURACOES_PAIR).filter(([v])=>v<=pedido.duracao_min).map(([v,rotulo])=><option value={v} key={v}>{rotulo}</option>)}</select></label>
-      {pedido.offline&&<label className="marcar"><input type="checkbox" checked={offline} disabled={ocupado} onChange={e=>setOffline(e.target.checked)}/>Permitir renovação do token somente dentro desse prazo.</label>}
-      {pedido.recurso==='conector-mcp'&&!pedido.offline&&<p className="suave" role="status">Este cliente não solicitou renovação automática. Mesmo autorizando 24 horas, o token poderá vencer após 15 minutos. Para manter a conexão, reconecte com a permissão de renovação solicitada pelo cliente.</p>}
+      <label>Duração da sessão<select value={duracao} onChange={e=>setDuracao(Number(e.target.value))} disabled={ocupado}>{(pedido.recurso==='conector-mcp'?DURACOES_MCP:DURACOES_PAIR).filter(([v])=>v<=limiteDuracao(pedido,offline)).map(([v,rotulo])=><option value={v} key={v}>{rotulo}</option>)}</select></label>
+      {pedido.offline&&<label className="marcar"><input type="checkbox" checked={offline} disabled={ocupado} onChange={e=>{const renovar=e.target.checked;setOffline(renovar);setDuracao(d=>Math.min(d,limiteDuracao(pedido,renovar)));}}/>Permitir renovação do token somente dentro desse prazo.</label>}
+      {pedido.recurso==='conector-mcp'&&!pedido.offline&&<p className="suave" role="status">O cliente não solicitou renovação automática. Neste pedido, o acesso termina em até 15 minutos. Para uma conexão mais longa, o cliente precisa solicitar renovação.</p>}
       <p>O agente não recebe senha, JWT do sistema ou credencial Bling. Ele não aprova propostas nem grava produtos no ERP.</p>
-      <button disabled={ocupado||!loja||!escopos.length||reentrar} onClick={()=>void decidir(true)}>Autorizar acesso</button>
+      {reentrar&&<label>Confirme a senha da sua conta<input type="password" autoComplete="current-password" value={senha} disabled={ocupado} onChange={e=>setSenha(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&senha&&!ocupado)void decidir(true);}}/></label>}
+      <button disabled={ocupado||!loja||!escopos.length||(reentrar&&!senha)} onClick={()=>void decidir(true)}>{reentrar?'Confirmar identidade e autorizar':'Autorizar acesso'}</button>
       <button className="sec" disabled={ocupado} onClick={()=>void decidir(false)}>Recusar</button>
-      {reentrar&&<button className="sec" onClick={()=>void supabase.auth.signOut()}>Entrar novamente</button>}
     </>}
   </main>;
 }
