@@ -3,7 +3,7 @@
 // Variante "realista" consulta mapa lateral maIconesRealistas; imagem sempre ILUSTRATIVA.
 // Nunca usa atlas histórico nem substitui ícone ausente por outra peça.
 import { iconeMA, PALETA_MA, type VarianteMA } from "../lib/maIcones.ts";
-import { realistaMA, ROTULO_ILUSTRATIVO } from "../lib/maIconesRealistas.ts";
+import { realistaMA, realistaMAPublico, ROTULO_ILUSTRATIVO } from "../lib/maIconesRealistas.ts";
 
 const COR_TRACO: Record<VarianteMA, string> = {
   grafite: PALETA_MA.grafite,
@@ -24,6 +24,7 @@ export function IconeMA({
   tamanho = 24,
   variante = "aco",
   apresentacao = "vetor",
+  uso = "administrativo",
   titulo,
   className = "",
 }: {
@@ -31,11 +32,12 @@ export function IconeMA({
   tamanho?: number;
   variante?: VarianteMA;
   apresentacao?: ApresentacaoMA;
+  uso?: "administrativo" | "publico";
   titulo?: string;
   className?: string;
 }) {
   const ic = id ? iconeMA(id) : undefined;
-  const realista = apresentacao === "realista" ? realistaMA(id) : undefined;
+  const realista = apresentacao === "realista" ? (uso === "publico" ? realistaMAPublico(id) : realistaMA(id)) : undefined;
   if (realista && ic && ic.estado !== "revogado") {
     const rotulo = titulo ?? ic.rotulo;
     return (

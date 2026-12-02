@@ -4,7 +4,7 @@ import logo from "../assets/marcas/mobis-mstyle-v3-sem-slogan.svg";
 import { IconeRedeMobis } from "./IconeRedeMobis.tsx";
 import { IconeMA } from "./IconeMA.tsx";
 import { ControleMA } from "./ControleMA.tsx";
-import { realistaMA } from "../lib/maIconesRealistas.ts";
+import { realistaMAPublico } from "../lib/maIconesRealistas.ts";
 
 /** Vitrine comercial Mobis 2026. Imagens de veículos são referências de LINHA,
  * não evidência de aplicação de uma peça. O catálogo permanece 100% na API pública.
@@ -61,14 +61,14 @@ export function DepartamentosMobisV3({categorias,selecionarDepartamento,departam
       <div className="ms-container ms-departamentos-lista">
         {SETORES_MOBIS_V3.map(s=>{
           const categoria=setorComCategoria(s,categorias);
-          const temRealista=s.maId&&realistaMA(s.maId);
+          const temRealista=s.maId&&realistaMAPublico(s.maId);
           return <button key={s.chave} type="button" className={departamentoAtivo===s.chave?"ms-departamento-ativo":undefined}
             title={"Filtrar peças do departamento "+s.nome}
             aria-label={"Filtrar produtos de "+s.nome} aria-pressed={departamentoAtivo===s.chave}
             onClick={()=>selecionarDepartamento(s.chave,s.nome)}>
             {temRealista
-              ? <span style={{width:66,height:66,display:"inline-flex"}}><IconeMA id={s.maId} apresentacao="realista" titulo={s.nome} tamanho={66}/></span>
-              : <img src={s.icone} width={66} height={66} alt="" aria-hidden="true"/>}
+              ? <span style={{width:66,height:66,display:"inline-flex"}}><IconeMA id={s.maId} apresentacao="realista" uso="publico" titulo={s.nome} tamanho={66}/></span>
+              : <IconeMA id={s.maId} apresentacao="vetor" uso="publico" titulo={s.nome} tamanho={66}/>}
             <span>{s.nome}</span><small>{categoria?"Ver peças":"Filtrar peças"}</small>
           </button>;
         })}

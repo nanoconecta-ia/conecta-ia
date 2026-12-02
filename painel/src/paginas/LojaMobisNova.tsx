@@ -1,3 +1,4 @@
+import { IconeMA } from "../componentes/IconeMA.tsx";
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { CascataCategoriasMobis, type RamoCategoriaMobis } from "../componentes/CascataCategoriasMobis.tsx";
 import { ControleMA } from "../componentes/ControleMA.tsx";
@@ -258,7 +259,7 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
       <div className="m2-modulo-sistemas-grid">{SETORES_MOBIS_V3.map(s=><button key={s.chave} type="button"
         aria-pressed={departamentoAtivo===s.chave} onClick={()=>selecionarDepartamento(s.chave,s.nome)}
         aria-label={"Filtrar peças de "+s.nome}>
-        <img src={s.icone} width={58} height={58} alt="" aria-hidden="true"/>
+        <IconeMA id={s.maId} apresentacao="vetor" uso="publico" titulo={s.nome} tamanho={58}/>
         <span>{s.nome}</span>
         <span className="pelicula pelicula-brush" aria-hidden="true"/>
       </button>)}</div>
