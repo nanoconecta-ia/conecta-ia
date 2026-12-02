@@ -15,7 +15,7 @@ insert into public.produtos(id,loja_id,bling_id,sku,nome,situacao) values
 ('fa600000-0000-0000-0000-000000000008','fa600000-0000-0000-0000-000000000001','60003','CI-AUS','Ausente','ausente'),
 ('fa600000-0000-0000-0000-000000000009','fa600000-0000-0000-0000-000000000001','60004','CI-PAUSA','Pausado','A'),
 ('fa600000-0000-0000-0000-000000000010','fa600000-0000-0000-0000-000000000001','60005','CI-DUP','Duplicado','A'),
-('fa600000-0000-0000-0000-000000000011','fa600000-0000-0000-0000-000000000001','60006','ci-dup','Duplicado histórico','E'),
+('fa600000-0000-0000-0000-000000000011','fa600000-0000-0000-0000-000000000001','60006','ci-dup','Duplicado ativo','A'),
 ('fa600000-0000-0000-0000-000000000012','fa600000-0000-0000-0000-000000000002','60007','CI-OUTRO','Outra loja','A');
 insert into public.produto_automacao(loja_id,produto_id,pausado) values ('fa600000-0000-0000-0000-000000000001','fa600000-0000-0000-0000-000000000009',true);
 insert into public.enriquecimento_tarefas(id,loja_id,produto_id,tipo,mcp_agente_autorizado,mcp_autorizado_por,mcp_autorizado_em) values ('fa600000-0000-0000-0000-000000000013','fa600000-0000-0000-0000-000000000001','fa600000-0000-0000-0000-000000000006','mcp:cadastro','mcp:fa600000-0000-0000-0000-000000000004','fa600000-0000-0000-0000-000000000003',now());
@@ -24,6 +24,9 @@ select public.afirma(public.mcp_reservar_tarefa_individual('fa600000-0000-0000-0
 select set_config('teste.prev',public.mcp_concessao_previa('fa600000-0000-0000-0000-000000000001','fa600000-0000-0000-0000-000000000003','mcp:fa600000-0000-0000-0000-000000000004',array['fa600000-0000-0000-0000-000000000006','fa600000-0000-0000-0000-000000000007','fa600000-0000-0000-0000-000000000008','fa600000-0000-0000-0000-000000000009','fa600000-0000-0000-0000-000000000010']::uuid[])::text,true);
 select public.afirma(jsonb_array_length(current_setting('teste.prev')::jsonb->'tarefas')=1 and jsonb_array_length(current_setting('teste.prev')::jsonb->'ignoradas')=4,'excluído ausente pausado duplicado não entram');
 select public.afirma((select count(*) from private.mcp_concessoes)=0,'prévia não grava');
+update public.produtos set situacao='E' where id='fa600000-0000-0000-0000-000000000011';
+select public.afirma(jsonb_array_length(public.mcp_concessao_previa('fa600000-0000-0000-0000-000000000001','fa600000-0000-0000-0000-000000000003','mcp:fa600000-0000-0000-0000-000000000004',array['fa600000-0000-0000-0000-000000000010']::uuid[])->'tarefas')=1,'histórico excluído não conflita com único ativo');
+select public.afirma(private.mcp_gtin_valido('7891000053508') and not private.mcp_gtin_valido('7891000053509'),'GTIN valida dígito verificador');
 select set_config('teste.concessao',public.mcp_concessao_confirmar('fa600000-0000-0000-0000-000000000001','fa600000-0000-0000-0000-000000000003','mcp:fa600000-0000-0000-0000-000000000004',current_setting('teste.prev')::jsonb->'tarefas',array['codigo:oem'],1,15)::text,true);
 select public.afirma(current_setting('teste.concessao')::jsonb->>'ok'='true','concessão explícita');
 select public.afirma(public.mcp_reservar_tarefa_individual('fa600000-0000-0000-0000-000000000001','mcp:fa600000-0000-0000-0000-000000000005','fa600000-0000-0000-0000-000000000013','fa600000-0000-0000-0000-000000000006','CI-ATIVO')->>'ok' is distinct from 'true','segundo agente não reivindica tarefa alheia');

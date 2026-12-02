@@ -31,8 +31,10 @@ export interface AdminRpc { rpc: (fn: string, args: Record<string, unknown>) => 
 const txt = (v: unknown, max = 500) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const conf = (v: unknown) => (typeof v === "number" && v >= 0 && v <= 1 ? v : null);
 
-async function idDoSku(admin: AdminRpc, lojaId: string, sku: string): Promise<string | null> {
-  const { data } = await admin.from("produtos").select("id").eq("loja_id", lojaId).eq("sku", sku).maybeSingle();
+async function idDoSku(admin: AdminRpc, lojaId: string, sku: string, alvo?:unknown): Promise<string | null> {
+  let q=admin.from("produtos").select("id").eq("loja_id", lojaId).eq("sku", sku);
+  if(typeof alvo==="string")q=q.eq("id",alvo).eq("situacao","A");
+  const { data } = await q.maybeSingle();
   return data?.id ?? null;
 }
 
@@ -44,7 +46,7 @@ export async function proporEnriquecimento(admin: AdminRpc, lojaId: string, e: R
   if (e.valor == null || e.valor === "") return { erro: "Informe o valor proposto." };
   const problema = problemaNoValor(campo, e.valor);
   if (problema) return { erro: problema };
-  const produtoId = await idDoSku(admin, lojaId, sku);
+  const produtoId = await idDoSku(admin, lojaId, sku, e.produto_id);
   if (!produtoId) return { erro: "Produto não encontrado nesta loja." };
   if (CAMPOS_TEXTO_SEO.has(campo)) {
     // Texto que vai ao site só pode citar aplicações e códigos já APROVADOS deste produto; "original/genuína/homologada" nunca, sem prova.
@@ -66,7 +68,7 @@ export async function proporCodigo(admin: AdminRpc, lojaId: string, e: Record<st
   if (!sku || !valor) return { erro: "Informe o SKU e o código." };
   if (!(TIPOS_CODIGO as readonly string[]).includes(tipo)) return { erro: `Tipo não reconhecido. Use um de: ${TIPOS_CODIGO.join(", ")}.` };
   if (!fonte) return { erro: "Informe a fonte de onde veio o código." };
-  const produtoId = await idDoSku(admin, lojaId, sku);
+  const produtoId = await idDoSku(admin, lojaId, sku, e.produto_id);
   if (!produtoId) return { erro: "Produto não encontrado nesta loja." };
   const { error } = await admin.rpc("codigo_propor", { p_loja: lojaId, p_produto: produtoId, p_tipo: tipo, p_valor: valor, p_fonte: fonte, p_confianca: conf(e.confianca) });
   if (error) return { erro: "Não foi possível registrar o código (talvez já exista)." };
@@ -88,7 +90,7 @@ async function listar(consulta: any): Promise<any[]> { try { const r = await con
 export async function proporAplicacao(admin: AdminRpc, lojaId: string, e: Record<string, unknown>): Promise<unknown> {
   const sku = txt(e.sku, 80);
   if (!sku) return { erro: "Informe o SKU." };
-  const produtoId = await idDoSku(admin, lojaId, sku);
+  const produtoId = await idDoSku(admin, lojaId, sku, e.produto_id);
   if (!produtoId) return { erro: "Produto não encontrado nesta loja." };
   // A pausa e uma trava de seguranca: nem mesmo a proposta pode contornar o porteiro.
   const { data: automacao, error: falhaAutomacao } = await admin.from("produto_automacao")
@@ -150,7 +152,7 @@ export async function proporImagem(admin: AdminRpc, lojaId: string, e: Record<st
   if (!/^https:\/\//i.test(url)) return { erro: "A imagem precisa ser um endereço https." };
   const segura = urlImagemSegura(url);
   if (!segura.ok) return { erro: segura.erro };
-  const produtoId = await idDoSku(admin, lojaId, sku);
+  const produtoId = await idDoSku(admin, lojaId, sku, e.produto_id);
   if (!produtoId) return { erro: "Produto não encontrado nesta loja." };
   let conferida: ImagemInspecionada | null = null;
   if (verificar) {

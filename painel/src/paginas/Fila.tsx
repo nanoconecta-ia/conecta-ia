@@ -99,7 +99,7 @@ export function Fila({loja,usuarioId}:{loja:Loja;usuarioId?:string}){
  const idsValidos=selecionados.filter(id=>grupos.some(g=>g.p.id===id&&g.p.situacao==="A"));
  function salvarContexto(ids=idsValidos,fichaId=aberto,termo=busca,max=lote){
   if(!dados||!pode)return;
-  contexto.salvar({busca:termo,filtro:"todos",modo:"texto",lote:max as ContextoRecuperavel["lote"],produtos:ids,ficha:fichaId,tarefas:dados.tarefas.filter(t=>ids.includes(t.produto_id)||t.produto_id===fichaId).map(t=>({produto:t.produto_id,id:t.id}))});
+  contexto.salvar({busca:termo,filtro:"todos",modo:"texto",lote:(max<=1?1:max<=10?10:25) as ContextoRecuperavel["lote"],produtos:ids,ficha:fichaId,tarefas:dados.tarefas.filter(t=>ids.includes(t.produto_id)||t.produto_id===fichaId).map(t=>({produto:t.produto_id,id:t.id}))});
  }
  async function recuperarContexto(){
   if(!contexto.salvo||!pode||recuperandoContexto)return;
@@ -110,7 +110,7 @@ export function Fila({loja,usuarioId}:{loja:Loja;usuarioId?:string}){
    if(acesso.error||acesso.data!==true)throw Error("sem acesso");
    const validos=atual.produtos.map(p=>({id:p.id,situacao:p.situacao,tarefa:atual.tarefas.find(t=>t.produto_id===p.id)?.id}));
    const r=reconciliarContexto(c,validos);
-   setVersaoContexto(v=>v+1);setDados(atual);setSelecionados(r.produtos);setAberto(r.ficha);setBusca(c.busca);setLote(c.lote);
+   setVersaoContexto(v=>v+1);setDados(atual);setSelecionados(r.produtos);setAberto(r.ficha);setBusca(c.busca);setLote(Math.min(20,c.lote));
    setResultadoContexto(`${r.produtos.length} produto(s) conferido(s). ${r.omitidos} indisponível(is) · ${r.tarefasAlteradas} tarefa(s) alterada(s). Confira o estado atual e escolha um agente novamente. Nenhum envio realizado.`);
   }catch{setResultadoContexto("Contexto não recuperado: não foi possível confirmar a fila e o acesso.");}finally{setRecuperandoContexto(false);}
  }
@@ -135,7 +135,7 @@ export function Fila({loja,usuarioId}:{loja:Loja;usuarioId?:string}){
   <div className="ap-metricas">{[["Produtos na fila",grupos.length],["Campos, códigos, aplicações e fotos",grupos.reduce((n,g)=>n+g.total,0)],["Baixa qualidade / bloqueados",grupos.filter(g=>g.qualidade.nivel==="vermelho").length],["Incompletos",grupos.filter(g=>g.qualidade.nivel==="amarelo").length],["Completos nos critérios",grupos.filter(g=>g.qualidade.nivel==="verde").length]].map(([r,n])=><article key={r}><span>{r}</span><strong>{dados?n:"—"}</strong></article>)}</div>
   <p className="suave">Índice de completude: dez critérios observáveis, pesos iguais. Vermelho abaixo de 60% ou não ativo, amarelo de 60 a 99%, verde 100%. Não equivale a homologação; publicação depende do porteiro. Propostas pendentes não aumentam a nota.</p>
   <ContextoMcpLocal contexto={contexto} ocupado={!dados||!pode||envio||!!ocupado||recuperandoContexto} aoRecuperar={()=>void recuperarContexto()} aoSalvar={()=>salvarContexto()} resultado={resultadoContexto}/>
-  <div className="linha"><label>Buscar SKU ou produto <input value={busca} onChange={e=>{setBusca(e.target.value);salvarContexto(idsValidos,aberto,e.target.value);}}/></label><label>Produtos por lote <select value={lote} onChange={e=>{setLote(Number(e.target.value));salvarContexto(idsValidos,aberto,busca,Number(e.target.value));}}>{[1,10,25,50].map(n=><option key={n}>{n}</option>)}</select></label><button className="sec" disabled={!dados||!pode} onClick={()=>{const ids=visiveis.filter(g=>g.p.situacao==="A").slice(0,lote).map(g=>g.p.id);setSelecionados(ids);salvarContexto(ids);}}>Selecionar até {lote} ativos</button></div>
+  <div className="linha"><label>Buscar SKU ou produto <input value={busca} onChange={e=>{setBusca(e.target.value);salvarContexto(idsValidos,aberto,e.target.value);}}/></label><label>Produtos por lote <select value={lote} onChange={e=>{setLote(Number(e.target.value));salvarContexto(idsValidos,aberto,busca,Number(e.target.value));}}>{[1,10,20].map(n=><option key={n}>{n}</option>)}</select></label><button className="sec" disabled={!dados||!pode} onClick={()=>{const ids=visiveis.filter(g=>g.p.situacao==="A").slice(0,lote).map(g=>g.p.id);setSelecionados(ids);salvarContexto(ids);}}>Selecionar até {lote} ativos</button></div>
   <ConcessaoMcp key={loja.id+":"+versaoContexto} lojaId={loja.id} ids={idsValidos} desabilitado={!pode||envio||recuperandoContexto} aoConfirmar={recarregar}/>
   {avisoMcp&&<p role="status">{avisoMcp}</p>}
   <p className="suave">O clique registra tarefas persistentes. Um cliente MCP em execução as reivindica e devolve propostas. Conexão do plugin não garante que o agente esteja executando; consulte o estado real da fila. Sem QR Code ou chave LLM do Conecta.</p>

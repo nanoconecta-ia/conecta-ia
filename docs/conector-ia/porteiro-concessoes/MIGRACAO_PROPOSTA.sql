@@ -1,4 +1,5 @@
--- CANDIDATA DE MIGRAÇÃO. NÃO EXECUTAR sem revisão explícita do lojista.
+-- PR #555: candidato versionável; somente CI descartável autorizado.
+-- Produção proibida. B2: lock por loja compartilhado com escritores; validar concorrência no CI.
 -- Adição restritiva ao Porteiro: nenhuma permissão existente é ampliada.
 -- Tarefa 2: peso, dimensões, OEM candidato. Aplicações, cruzamentos, SEO,
 -- mídias e classificação dependem das tarefas seguintes. Nenhuma aprovação automática.
@@ -8,8 +9,8 @@ create table if not exists private.mcp_concessoes (
  agente text not null check(agente ~ '^(mcp|oauth):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'),
  escopo text not null check(escopo in ('produto','lote')),
  tipos text[] not null check(cardinality(tipos)>0),
- campos text[] not null check(cardinality(campos)>0 and campos <@ array['campo:peso_kg','campo:dimensoes','codigo:oem']),
- limite_dia int not null check(limite_dia between 1 and 50),
+ campos text[] not null check(cardinality(campos)>0 and campos <@ array['campo:peso_kg','campo:dimensoes','campo:marca_peca','campo:categoria_sugerida','campo:descricao_curta','campo:descricao_longa','codigo:oem','codigo:fabricante','codigo:cruzado','aplicacao:individual','seo:catalogo']),
+ limite_dia int not null check(limite_dia between 1 and 100),
  valido_ate timestamptz not null,
  autorizado_por uuid not null,
  autorizado_em timestamptz not null default clock_timestamp(),
@@ -17,7 +18,8 @@ create table if not exists private.mcp_concessoes (
  motivo text not null check(length(btrim(motivo)) between 1 and 200),
  check(valido_ate>autorizado_em and valido_ate<=autorizado_em+interval '60 minutes')
 );
-create unique index if not exists mcp_concessao_uma_ativa on private.mcp_concessoes(loja_id,agente) where revogado_em is null;
+-- Unicidade temporal sob lock por loja; expiração não é revogação.
+create index if not exists mcp_concessao_por_agente on private.mcp_concessoes(loja_id,agente,valido_ate) where revogado_em is null;
 create table if not exists private.mcp_concessao_alvos (
  concessao_id uuid not null references private.mcp_concessoes(id) on delete cascade,
  tarefa_id uuid not null references public.enriquecimento_tarefas(id) on delete cascade,
@@ -48,18 +50,59 @@ returns boolean language sql stable security invoker set search_path='' as $$
  or exists(select 1 from public.pair_sessoes s join public.pair_dispositivos d on d.id=s.dispositivo_id and d.loja_id=s.loja_id where 'oauth:'||s.id::text=p_agente and s.loja_id=p_loja and s.usuario_id=p_usuario and s.recurso='conector-mcp' and s.oauth_cliente_hash is not null and s.revogado_em is null and d.revogado_em is null and s.expira_em>now() and s.limite_ate>now() and 'mcp:propor'=any(s.escopos)));
 $$;
 
+-- GTIN válido: comprimento e dígito verificador GS1.
+create or replace function private.mcp_gtin_valido(v text)
+returns boolean language plpgsql immutable security invoker set search_path='' as $$
+declare s text:=btrim(coalesce(v,'')); n int:=0; i int;
+begin
+ if s !~ '^([0-9]{8}|[0-9]{12}|[0-9]{13}|[0-9]{14})$' then return false;end if;
+ for i in 1..length(s)-1 loop
+  n:=n+substring(s from length(s)-i for 1)::int*(case when i%2=1 then 3 else 1 end);
+ end loop;
+ return (10-n%10)%10=right(s,1)::int;
+end $$;
+revoke all on function private.mcp_gtin_valido(text) from public,anon,authenticated;
+grant execute on function private.mcp_gtin_valido(text) to service_role;
+
+-- Serialização por loja: o mesmo lock cobre os escritores de identidade,
+-- pausa, trava e fila. Sem isto, FOR SHARE não protege contra novas linhas.
+-- NOWAIT nas linhas lidas evita ciclo com UPDATE que já bloqueou linha
+-- antes do BEFORE ROW. Falha de lock = transação recusada (sem reserva).
+create or replace function private.mcp_serializar_escritor_loja()
+returns trigger language plpgsql security invoker set search_path='' as $$
+declare a uuid; b uuid; alvo uuid;
+begin
+ if tg_op<>'INSERT' then a:=old.loja_id;end if;
+ if tg_op<>'DELETE' then b:=new.loja_id;end if;
+ for alvo in select distinct x from unnest(array[a,b]) x where x is not null order by x loop
+  perform pg_advisory_xact_lock(hashtextextended('mcp-concessao:'||alvo::text,0));
+ end loop;
+ if tg_op='DELETE' then return old;end if;
+ return new;
+end $$;
+revoke all on function private.mcp_serializar_escritor_loja() from public,anon,authenticated;
+grant execute on function private.mcp_serializar_escritor_loja() to service_role;
+drop trigger if exists mcp_concessao_serializa_identidade on public.produtos;
+create trigger mcp_concessao_serializa_identidade before insert or delete or update of loja_id,sku,bling_id,gtin,situacao on public.produtos for each row execute function private.mcp_serializar_escritor_loja();
+drop trigger if exists mcp_concessao_serializa_pausa on public.produto_automacao;
+create trigger mcp_concessao_serializa_pausa before insert or update or delete on public.produto_automacao for each row execute function private.mcp_serializar_escritor_loja();
+drop trigger if exists mcp_concessao_serializa_trava on public.produto_travas;
+create trigger mcp_concessao_serializa_trava before insert or update or delete on public.produto_travas for each row execute function private.mcp_serializar_escritor_loja();
+drop trigger if exists mcp_concessao_serializa_fila on public.enriquecimento_tarefas;
+create trigger mcp_concessao_serializa_fila before insert or update or delete on public.enriquecimento_tarefas for each row execute function private.mcp_serializar_escritor_loja();
+
 -- Prévia sem escrita; lote curto para permitir auditoria viva do Bling.
 create or replace function public.mcp_concessao_previa(p_loja uuid,p_usuario uuid,p_agente text,p_produtos uuid[])
 returns jsonb language plpgsql stable security invoker set search_path='' as $$
 declare p public.produtos%rowtype; t public.enriquecimento_tarefas%rowtype; v_id uuid; ant uuid; qtd int; tipo text; motivo text; alvos jsonb:='[]'; recusas jsonb:='[]'; tarefa uuid;
 begin
  if private.mcp_concessao_credencial(p_loja,p_usuario,p_agente) is distinct from true then raise exception 'Lojista ou agente não autorizado' using errcode='42501';end if;
- if p_produtos is null or cardinality(p_produtos) not between 1 and 5 or (select count(distinct x) from unnest(p_produtos) x)<>cardinality(p_produtos) then raise exception 'Seleção de 1 a 5 IDs distintos obrigatória' using errcode='22023';end if;
+ if p_produtos is null or cardinality(p_produtos) not between 1 and 20 or (select count(distinct x) from unnest(p_produtos) x)<>cardinality(p_produtos) then raise exception 'Seleção de 1 a 20 IDs distintos obrigatória' using errcode='22023';end if;
  for v_id in select unnest(p_produtos) order by 1 loop
   motivo:=null; tarefa:=null; tipo:=null; ant:=null;
   select * into p from public.produtos q where q.loja_id=p_loja and q.id=v_id;
   if not found or p.situacao is distinct from 'A' or nullif(btrim(p.sku),'') is null or nullif(btrim(p.bling_id::text),'') is null then motivo:='identidade_ou_situacao';
-  elsif exists(select 1 from public.produtos q where q.loja_id=p_loja and q.id<>p.id and (upper(btrim(q.sku))=upper(btrim(p.sku)) or q.bling_id=p.bling_id)) then motivo:='sku_ou_bling_id_duplicado';
+  elsif exists(select 1 from public.produtos q where q.loja_id=p_loja and q.id<>p.id and (q.bling_id=p.bling_id or (q.situacao='A' and (upper(btrim(q.sku))=upper(btrim(p.sku)) or (private.mcp_gtin_valido(p.gtin) and btrim(q.gtin)=btrim(p.gtin)))))) then motivo:='sku_ou_bling_id_duplicado';
   elsif exists(select 1 from public.produto_automacao a where a.loja_id=p_loja and a.produto_id=p.id and a.pausado)
     or exists(select 1 from public.produto_travas a where a.loja_id=p_loja and a.produto_id=p.id and a.estado is distinct from 'liberado_propostas') then motivo:='pausado_ou_travado';
   else
@@ -86,17 +129,18 @@ create or replace function public.mcp_concessao_confirmar(p_loja uuid,p_usuario 
 returns jsonb language plpgsql security invoker set search_path='' set lock_timeout='3s' as $$
 declare ids uuid[]; atual jsonb; x jsonb; cid uuid; instante timestamptz; tipos text[];
 begin
- if p_prev is null or jsonb_typeof(p_prev)<>'array' or jsonb_array_length(p_prev) not between 1 and 5 or p_campos is null or cardinality(p_campos)<1 or not(p_campos <@ array['campo:peso_kg','campo:dimensoes','codigo:oem']) or p_limite is null or p_limite not between 1 and 50 or p_minutos is null or p_minutos not in (15,30,60) then raise exception 'Concessão inválida' using errcode='22023';end if;
+ if p_prev is null or jsonb_typeof(p_prev)<>'array' or jsonb_array_length(p_prev) not between 1 and 20 or p_campos is null or cardinality(p_campos)<1 or not(p_campos <@ array['campo:peso_kg','campo:dimensoes','campo:marca_peca','campo:categoria_sugerida','campo:descricao_curta','campo:descricao_longa','codigo:oem','codigo:fabricante','codigo:cruzado','aplicacao:individual','seo:catalogo']) or p_limite is null or p_limite not between 1 and 100 or p_minutos is null or p_minutos not in (15,30,60) then raise exception 'Concessão inválida' using errcode='22023';end if;
  perform pg_advisory_xact_lock(hashtextextended('mcp-concessao:'||p_loja::text,0));
- lock table public.produtos,public.produto_automacao,public.produto_travas in share mode;
- lock table public.enriquecimento_tarefas in share row exclusive mode;
  select array_agg((v->>'produto_id')::uuid order by v->>'produto_id'),array_agg(distinct v->>'tipo') into ids,tipos from jsonb_array_elements(p_prev) v;
+ perform 1 from public.produtos p where p.loja_id=p_loja and p.id=any(ids) order by p.id for share nowait;
+ perform 1 from public.produto_automacao p where p.loja_id=p_loja and p.produto_id=any(ids) for share nowait;
+ perform 1 from public.produto_travas p where p.loja_id=p_loja and p.produto_id=any(ids) for share nowait;
+ perform 1 from public.enriquecimento_tarefas t where t.loja_id=p_loja and t.produto_id=any(ids) and t.status in ('na_fila','reivindicada') order by t.id for update nowait;
  atual:=public.mcp_concessao_previa(p_loja,p_usuario,p_agente,ids);
  if atual->'tarefas' is distinct from p_prev or jsonb_array_length(atual->'ignoradas')<>0 then return jsonb_build_object('erro','Prévia alterada. Revise novamente.');end if;
  instante:=clock_timestamp();
  if exists(select 1 from private.mcp_concessoes g where g.loja_id=p_loja and g.agente=p_agente and g.revogado_em is null and g.valido_ate>instante) then return jsonb_build_object('erro','Já existe concessão vigente. Revogue ou aguarde expirar.');end if;
  if (select count(distinct produto_id) from (select produto_id from private.mcp_concessao_consumos where loja_id=p_loja and agente=p_agente and dia=(instante at time zone 'America/Sao_Paulo')::date union select unnest(ids)) q)>p_limite then return jsonb_build_object('erro','Limite diário insuficiente para o lote.');end if;
- update private.mcp_concessoes set revogado_em=instante where loja_id=p_loja and agente=p_agente and revogado_em is null and valido_ate<=instante;
  insert into private.mcp_concessoes(loja_id,agente,escopo,tipos,campos,limite_dia,valido_ate,autorizado_por,autorizado_em,motivo)
  values(p_loja,p_agente,case when cardinality(ids)=1 then 'produto' else 'lote' end,tipos,p_campos,p_limite,instante+make_interval(mins=>p_minutos),p_usuario,instante,'Autorização explícita de pesquisa e proposta') returning id into cid;
  for x in select value from jsonb_array_elements(p_prev) loop
@@ -146,7 +190,7 @@ declare g private.mcp_concessoes%rowtype; n int;
 begin
  if private.administra_loja(p_loja,p_usuario) is distinct from true then raise exception 'Lojista não autorizado' using errcode='42501';end if;
  perform pg_advisory_xact_lock(hashtextextended('mcp-concessao:'||p_loja::text,0));
- update private.mcp_concessoes set revogado_em=clock_timestamp() where id=p_concessao and loja_id=p_loja and autorizado_por=p_usuario and revogado_em is null returning * into g;
+ update private.mcp_concessoes set revogado_em=clock_timestamp() where id=p_concessao and loja_id=p_loja and autorizado_por=p_usuario and revogado_em is null and valido_ate>clock_timestamp() returning * into g;
  if not found then return jsonb_build_object('erro','Concessão inexistente ou já revogada.');end if;
  -- Reivindicar já marca início da pesquisa. Tarefas nunca iniciadas são encerradas.
  -- As reivindicadas perdem imediatamente autorização de propor/concluir; preserva evidências.
@@ -175,13 +219,14 @@ begin
  if p_loja is null or p_tarefa is null or p_produto is null or p_sku is null or btrim(p_sku)='' or length(p_sku)>80 or p_dono is null or p_dono !~ '^(mcp|oauth):[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then
   return jsonb_build_object('erro','Identificadores inválidos.');
  end if;
- -- Serializa reservas por credencial; locks de leitura impedem inclusive inserções
- -- concorrentes de pausa/trava inexistente até o commit. Não usar SKIP LOCKED.
+ -- Serializa por loja com triggers de escritores, depois por credencial.
+ -- Linhas-alvo bloqueadas NOWAIT; não bloquear outras lojas.
  perform pg_advisory_xact_lock(hashtextextended('mcp-concessao:'||p_loja::text,0));
  perform pg_advisory_xact_lock(hashtextextended(p_loja::text||':'||p_dono,0));
- lock table public.produtos, public.produto_automacao, public.produto_travas in share mode;
+ perform 1 from public.produto_automacao a where a.loja_id=p_loja and a.produto_id=p_produto for share nowait;
+ perform 1 from public.produto_travas a where a.loja_id=p_loja and a.produto_id=p_produto for share nowait;
  select * into t from public.enriquecimento_tarefas
- where loja_id=p_loja and id=p_tarefa and produto_id=p_produto for update;
+ where loja_id=p_loja and id=p_tarefa and produto_id=p_produto for update nowait;
  if not found or not (t.tipo='mcp:cadastro' or t.tipo like 'mcp:cadastro:%') then
   return jsonb_build_object('erro','Tarefa específica não autorizada para MCP.');
  end if;
@@ -191,7 +236,7 @@ begin
  if t.mcp_agente_autorizado is distinct from p_dono or t.mcp_autorizado_por is null or t.mcp_autorizado_em is null then
   return jsonb_build_object('erro','Tarefa não autorizada para esta credencial.');
  end if;
- select * into p from public.produtos where loja_id=p_loja and id=p_produto and sku=p_sku ;
+ select * into p from public.produtos where loja_id=p_loja and id=p_produto and sku=p_sku for share nowait;
  if not found or (not (p_tentativa is not null and p_encerrar_bloqueado) and (p.situacao is distinct from 'A' or p.bling_id is null or btrim(p.bling_id::text)='')) then
   return jsonb_build_object('erro','Identidade ou situação divergente.');
  end if;
@@ -229,7 +274,7 @@ begin
  concessao:=private.mcp_concessao_vigente(p_loja,p_dono,p_tarefa,p_produto,null);
  if concessao is null then return jsonb_build_object('erro','Tarefa específica não autorizada para MCP: concessão ausente, expirada ou revogada.');end if;
  if exists(select 1 from public.produtos q where q.loja_id=p_loja and q.id<>p_produto and
- (upper(btrim(q.sku))=upper(btrim(p.sku)) or q.bling_id=p.bling_id)) then
+ (q.bling_id=p.bling_id or (q.situacao='A' and (upper(btrim(q.sku))=upper(btrim(p.sku)) or (private.mcp_gtin_valido(p.gtin) and btrim(q.gtin)=btrim(p.gtin)))))) then
  return jsonb_build_object('erro','SKU ou ID Bling duplicado no espelho.');end if;
  if p_tentativa is null and not private.mcp_concessao_cota(concessao,p_produto) then return jsonb_build_object('erro','Limite diário atingido.');end if;
  instante:=clock_timestamp();
@@ -239,7 +284,7 @@ begin
  if t.status='reivindicada' and t.lease_por=p_dono and t.lease_ate>instante then
   prazo:=t.lease_ate;
  elsif p_tentativa is null and t.tentativas<3 and (t.status='na_fila' or (t.status='reivindicada' and t.lease_ate<=instante)) then
-  prazo:=instante+interval '30 minutes';
+  select least(instante+interval '30 minutes',g.valido_ate) into prazo from private.mcp_concessoes g where g.id=concessao;
   update public.enriquecimento_tarefas set status='reivindicada',lease_por=p_dono,lease_ate=prazo,tentativas=tentativas+1,mcp_sku_reservado=p.sku,mcp_bling_id_reservado=p.bling_id::text
   where id=t.id and loja_id=p_loja and produto_id=p_produto returning * into t;
  else
@@ -268,7 +313,7 @@ begin
  reserva:=public.mcp_reservar_tarefa_individual(p_loja,p_dono,p_tarefa,produto,sku_atual,p_tentativa,false);
  if reserva->>'ok' is distinct from 'true' then return reserva; end if;
  campo:=case p_operacao when 'enriquecimento_propor' then 'campo:'||(p_args->>'p_campo') when 'codigo_propor' then 'codigo:'||(p_args->>'p_tipo') else null end;
- if campo is null or nullif(btrim(p_args->>'p_fonte'),'') is null or jsonb_typeof(p_args->'p_confianca') is distinct from 'number' then return jsonb_build_object('erro','Campo, fonte ou confiança fora do contrato inicial.');end if;
+ if campo is null or campo not in ('campo:peso_kg','campo:dimensoes','codigo:oem') or nullif(btrim(p_args->>'p_fonte'),'') is null or jsonb_typeof(p_args->'p_confianca') is distinct from 'number' then return jsonb_build_object('erro','Campo, fonte ou confiança fora do contrato inicial.');end if;
  conf:=(p_args->>'p_confianca')::numeric;
  if conf<0 or conf>1 then return jsonb_build_object('erro','Confiança inválida.');end if;
  concessao:=private.mcp_concessao_vigente(p_loja,p_dono,p_tarefa,produto,campo);
