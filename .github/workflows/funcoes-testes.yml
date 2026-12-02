@@ -40,6 +40,10 @@ jobs:
       - uses: actions/checkout@v4
       # Banco DESCARTÁVEL do runner (nunca o Supabase). Aplica stub + migrações e roda os testes SQL do Conecta Pair.
       - run: ./supabase/tests/rodar_local.sh
+      - name: Validar oito cenários da reserva individual MCP em PostgreSQL descartável
+        env:
+          PGDATABASE: conecta_teste
+        run: bash supabase/tests/mcp_reserva_individual_concorrencia.sh
       - name: Homologar minuta Nano Lifecycle no PostgreSQL descartável
         env:
           PGDATABASE: conecta_teste
