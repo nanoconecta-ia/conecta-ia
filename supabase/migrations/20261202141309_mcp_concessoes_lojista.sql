@@ -72,6 +72,10 @@ create or replace function private.mcp_serializar_escritor_loja()
 returns trigger language plpgsql security invoker set search_path='' as $$
 declare a uuid; b uuid; alvo uuid;
 begin
+ -- O sync pode enviar as mesmas colunas de identidade num UPSERT idempotente.
+ if tg_table_schema='public' and tg_table_name='produtos' and tg_op='UPDATE' then
+  if (old.loja_id,old.sku,old.bling_id,old.gtin,old.situacao) is not distinct from (new.loja_id,new.sku,new.bling_id,new.gtin,new.situacao) then return new;end if;
+ end if;
  if tg_op<>'INSERT' then a:=old.loja_id;end if;
  if tg_op<>'DELETE' then b:=new.loja_id;end if;
  for alvo in select distinct x from unnest(array[a,b]) x where x is not null order by x loop
@@ -132,7 +136,7 @@ begin
  if p_prev is null or jsonb_typeof(p_prev)<>'array' or jsonb_array_length(p_prev) not between 1 and 20 or p_campos is null or cardinality(p_campos)<1 or not(p_campos <@ array['campo:peso_kg','campo:dimensoes','campo:marca_peca','campo:categoria_sugerida','campo:descricao_curta','campo:descricao_longa','codigo:oem','codigo:fabricante','codigo:cruzado','aplicacao:individual','seo:catalogo']) or p_limite is null or p_limite not between 1 and 100 or p_minutos is null or p_minutos not in (15,30,60) then raise exception 'Concessão inválida' using errcode='22023';end if;
  perform pg_advisory_xact_lock(hashtextextended('mcp-concessao:'||p_loja::text,0));
  select array_agg((v->>'produto_id')::uuid order by v->>'produto_id'),array_agg(distinct v->>'tipo') into ids,tipos from jsonb_array_elements(p_prev) v;
- perform 1 from public.produtos p where p.loja_id=p_loja and p.id=any(ids) order by p.id for share nowait;
+ -- Identidade protegida pelo lock de loja + trigger; não bloquear UPDATE de colunas não identitárias.
  perform 1 from public.produto_automacao p where p.loja_id=p_loja and p.produto_id=any(ids) for share nowait;
  perform 1 from public.produto_travas p where p.loja_id=p_loja and p.produto_id=any(ids) for share nowait;
  perform 1 from public.enriquecimento_tarefas t where t.loja_id=p_loja and t.produto_id=any(ids) and t.status in ('na_fila','reivindicada') order by t.id for update nowait;
@@ -220,7 +224,7 @@ begin
   return jsonb_build_object('erro','Identificadores inválidos.');
  end if;
  -- Serializa por loja com triggers de escritores, depois por credencial.
- -- Linhas-alvo bloqueadas NOWAIT; não bloquear outras lojas.
+ -- Pausa/trava/fila usam NOWAIT; identidade por MVCC sob o advisory lock compartilhado com o escritor.
  perform pg_advisory_xact_lock(hashtextextended('mcp-concessao:'||p_loja::text,0));
  perform pg_advisory_xact_lock(hashtextextended(p_loja::text||':'||p_dono,0));
  perform 1 from public.produto_automacao a where a.loja_id=p_loja and a.produto_id=p_produto for share nowait;
@@ -236,7 +240,7 @@ begin
  if t.mcp_agente_autorizado is distinct from p_dono or t.mcp_autorizado_por is null or t.mcp_autorizado_em is null then
   return jsonb_build_object('erro','Tarefa não autorizada para esta credencial.');
  end if;
- select * into p from public.produtos where loja_id=p_loja and id=p_produto and sku=p_sku for share nowait;
+ select * into p from public.produtos where loja_id=p_loja and id=p_produto and sku=p_sku;
  if not found or (not (p_tentativa is not null and p_encerrar_bloqueado) and (p.situacao is distinct from 'A' or p.bling_id is null or btrim(p.bling_id::text)='')) then
   return jsonb_build_object('erro','Identidade ou situação divergente.');
  end if;

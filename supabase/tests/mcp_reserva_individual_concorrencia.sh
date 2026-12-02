@@ -51,6 +51,18 @@ wait "$a"; wait "$b"
 afirma 'retry mantém mesma resposta' "$(cmp -s "$tmp/a" "$tmp/b" && echo sim)" sim
 afirma 'retry mantém tentativa' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 1
 afirma 'retry mantém prazo' "$(sql "select lease_ate from public.enriquecimento_tarefas where id='$T'")" "$prazo"
+# Sync sem alteração identitária: reserva ativa deve responder sem esperar o commit.
+# O teste roda somente no PostgreSQL descartável.
+psql -XqAt -v ON_ERROR_STOP=1 -c "begin; update public.produtos set estoque=coalesce(estoque,0),preco=coalesce(preco,0),sincronizado_em=clock_timestamp(),sku=sku,bling_id=bling_id,gtin=gtin,situacao=situacao where id='$P'; select pg_sleep(3); commit;" > "$tmp/sync" & sync=$!
+for i in $(seq 1 100); do
+ [[ "$(sql "select count(*) from pg_locks where relation='public.produtos'::regclass and mode='RowExclusiveLock' and granted")" != 0 ]] && break
+ sleep 0.02
+done
+[[ "$(sql "select count(*) from pg_locks where relation='public.produtos'::regclass and mode='RowExclusiveLock' and granted")" != 0 ]]
+afirma 'sync idempotente não possui advisory lock' "$(sql "select count(*) from pg_locks where locktype='advisory' and granted")" 0
+PGOPTIONS='-c statement_timeout=1000 -c lock_timeout=500' claim "$A" "$D1" "$T" "$P" 'TESTE-549/' > "$tmp/sync-reserva"
+afirma 'sync idempotente não impede consulta da reserva ativa' "$(grep -c '"ok": true' "$tmp/sync-reserva")" 1
+wait "$sync"
 reset
 
 # 3 e 4: isolamento e identidade; não consome outro item.
