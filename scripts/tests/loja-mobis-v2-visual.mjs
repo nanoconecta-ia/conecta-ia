@@ -70,7 +70,7 @@ try{
     const label=el.querySelector(":scope > span:nth-child(2)");
     return {x:el.offsetLeft,y:el.offsetTop,w:el.clientWidth,nome:label?.textContent,label:label?.getBoundingClientRect().width??0,semCorte:!!label&&label.scrollWidth<=label.clientWidth+1};
   }));
-  assert.equal(medidasLateral.length,7);
+  assert.equal(medidasLateral.length,8,"oito departamentos na cascata lateral");
   const placasLaterais=await listaLateral.locator("button").evaluateAll(els=>els.map(el=>{
     const placa=el.querySelector(":scope > :first-child .ma-icone")??el.firstElementChild;
     const label=el.querySelector(":scope > span:nth-child(2)");
@@ -100,7 +100,7 @@ try{
 
   assert.equal(await hero.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,"banner sem estouro lateral em "+width+"px");
 
-  assert.equal(await page.locator('.ms-departamentos-lista button').count(),7,"sete departamentos com ícones oficiais V3");
+  assert.equal(await page.locator('.ms-departamentos-lista button').count(),8,"oito departamentos principais com ícones V3");
    assert.equal(await page.locator('.ms-aplicacoes .ms-linha,.ms-abertura,.ms-consulta-rodape').count(),0,"sem linhas, abertura ou faixa de contato duplicadas");
   assert.ok((await hero.locator("h1").innerText()).length>5,"carrossel tem chamada real");
   assert.ok((await hero.locator(".gcv3-copy p").innerText()).length<150,"texto comercial curto");
@@ -152,9 +152,9 @@ try{
   }
   assert.equal(await page.locator(".m4-montadora-item,.m4-taxonomia-item").count(),0,"grades antigas não montadas");
   assert.equal(await page.locator("#m2-atendimento,.m2-contato-form,#m2-lista").count(),0,"consulta e lista duplicadas removidas");
-  assert.equal(await page.locator(".ms-departamentos-lista button").count(),7,"departamentos modernos mantidos");
+  assert.equal(await page.locator(".ms-departamentos-lista button").count(),8,"departamentos principais mantidos");
   // Não deve haver link de ícone para WhatsApp, mesmo quando categorias da API estão vazias.
-  for(const [chave,nome] of [["motor","Motor"],["cabecote","Cabeçote"],["suspensao","Suspensão"],["transmissao","Transmissão"],["eletrica","Elétrica"],["carroceria","Carroceria"],["acessorios","Acessórios"]]){
+  for(const [chave,nome] of [["motor","Motor"],["eletrica","Elétrica"],["suspensao","Suspensão"],["transmissao","Transmissão"],["arrefecimento","Arrefecimento"],["lubrificantes","Químicos e lubrificação"],["carroceria","Carroceria"],["acessorios","Acessórios"]]){
     const botao=page.getByRole("button",{name:"Filtrar produtos de "+nome,exact:true});
     const resposta=page.waitForResponse(resp=>resp.url().includes("/loja-publica") && (resp.request().postData()||"").includes('"categoria":"'+chave+'"'));
     await botao.click();await resposta;
