@@ -2,7 +2,7 @@
 -- Não cria, aprova, publica ou enfileira produtos. RLS original permanece ativa.
 -- As duas tabelas de mídia existem em produção, mas ainda não estão versionadas
 -- neste repositório. A consulta opcional falha fechada para nome textual.
-create function private.ma_catalogo_logos(p_loja uuid)
+create or replace function private.ma_catalogo_logos(p_loja uuid)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare pecas jsonb:='{}'; montadoras jsonb:='{}';
 begin
@@ -34,7 +34,7 @@ end $$;
 revoke all on function private.ma_catalogo_logos(uuid) from public,anon,authenticated,service_role;
 grant execute on function private.ma_catalogo_logos(uuid) to authenticated;
 
-create function public.ma_catalogo_facetas(
+create or replace function public.ma_catalogo_facetas(
  p_loja uuid,p_busca text default '',p_modo text default 'texto',
  p_marca text default null,p_montadora uuid default null,p_categoria uuid default null,p_offset integer default 0)
 returns jsonb language plpgsql stable security invoker set search_path='' as $$

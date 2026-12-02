@@ -46,4 +46,20 @@ select public.afirma(public.ma_catalogo_facetas('aa100000-0000-0000-0000-0000000
 do $$begin begin perform public.ma_catalogo_facetas('aa100000-0000-0000-0000-000000000002');raise exception 'FALHOU outra loja';exception when insufficient_privilege then null;end;end$$;
 reset role;
 select public.afirma((select count(*) from public.produtos where loja_id='aa100000-0000-0000-0000-000000000001')=107,'consulta não altera produtos');
+-- O runner já aplicou a migração antes desta suíte. Reaplica o mesmo arquivo
+-- duas vezes, testa os grants e a consulta original, desfaz e reinstala.
+\ir ../migrations/20261202121614_ma_catalogo_facetas.sql
+\ir ../migrations/20261202121614_ma_catalogo_facetas.sql
+select public.afirma(not has_function_privilege('anon','public.ma_catalogo_facetas(uuid,text,text,text,uuid,uuid,integer)','execute') and has_function_privilege('authenticated','public.ma_catalogo_facetas(uuid,text,text,text,uuid,uuid,integer)','execute') and not has_function_privilege('anon','private.ma_catalogo_logos(uuid)','execute'),'reaplicação mantém grants');
+set local role authenticated;
+select public.afirma(public.ma_catalogo_facetas('aa100000-0000-0000-0000-000000000001')=current_setting('teste.facetas')::jsonb,'reaplicação mantém resultado');
+reset role;
+\ir ../../docs/conector-ia/MA_CATALOGO_FACETAS_REVERSAO.sql
+\ir ../../docs/conector-ia/MA_CATALOGO_FACETAS_REVERSAO.sql
+select public.afirma(to_regprocedure('public.ma_catalogo_facetas(uuid,text,text,text,uuid,uuid,integer)') is null and to_regprocedure('private.ma_catalogo_logos(uuid)') is null,'reversão repetível remove apenas as duas funções');
+select public.afirma((select count(*) from public.produtos where loja_id='aa100000-0000-0000-0000-000000000001')=107,'reversão preserva produtos');
+\ir ../migrations/20261202121614_ma_catalogo_facetas.sql
+set local role authenticated;
+select public.afirma(public.ma_catalogo_facetas('aa100000-0000-0000-0000-000000000001')=current_setting('teste.facetas')::jsonb,'reinstalação recupera resultado');
+reset role;
 rollback;
