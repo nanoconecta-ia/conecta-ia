@@ -2,6 +2,7 @@
 import { HANDLERS, type ContextoFerramenta } from "./handlers.ts";
 import { buscarDefinicao, ferramentasVisiveis, idDoNomeLlm, nomeParaLlm } from "./registro.ts";
 import { decidir } from "./policy.ts";
+import { conferirIdentidadeConcessao, metadadosAuditoriaMcp } from "./concessao_mcp.ts";
 import { resumirErros, validar } from "./schema.ts";
 import type { Decisao, Origem, Permissao } from "./tipos.ts";
 import type { Ferramenta } from "../ia/tipos.ts";
@@ -31,7 +32,7 @@ async function registrar(c: ContextoDespacho, id: string, decisao: Decisao, moti
   const def = buscarDefinicao(id);
   try {
     const { error } = await c.rpc("agente_chamada_registrar", { p_loja: c.lojaId, p_origem: c.origem, p_conversa: c.conversaId ?? null, p_tarefa: c.tarefaId ?? null,
-      p_user: c.userId, p_mcp_chave: c.mcpChaveId ?? null, p_pair_sessao: c.pairSessaoId ?? null, p_ferramenta: id, p_risco: def?.risco ?? null, p_decisao: decisao, p_motivo: motivo, p_entrada: entradaParaAuditoria(id, entrada) ?? null, p_saida: saida ?? null, p_duracao: ms });
+      p_user: c.userId, p_mcp_chave: c.mcpChaveId ?? null, p_pair_sessao: c.pairSessaoId ?? null, p_ferramenta: id, p_risco: def?.risco ?? null, p_decisao: decisao, p_motivo: c.origem==="gateway_mcp"?"verificar resultado e vínculo da chamada":motivo, p_entrada: c.origem==="gateway_mcp"?metadadosAuditoriaMcp(entrada):entradaParaAuditoria(id, entrada) ?? null, p_saida: c.origem==="gateway_mcp"?{retornou:saida!==null,ok:saida!==null&&!(typeof saida==="object"&&"erro" in (saida as object))}:saida ?? null, p_duracao: ms });
     return !error;
   } catch { return false; }
 }
@@ -49,6 +50,10 @@ export async function despachar(id: string, entrada: unknown, c: ContextoDespach
     const motivo = `entrada_invalida: ${resumirErros(erros)}`;
     await registrar(c, id, "negada", motivo, entrada, null, Date.now() - ini);
     return { ok: false, decisao: "negada", erro: motivo };
+  }
+  if(c.origem==="gateway_mcp"&&def!.permissao==="propor"){
+    const bloqueio=await conferirIdentidadeConcessao(id,entrada,c);
+    if(bloqueio){await registrar(c,id,"negada","concessao_ou_identidade",entrada,null,Date.now()-ini);return {ok:false,decisao:"negada",erro:bloqueio};}
   }
   const h = HANDLERS[id];
   if (!h) { await registrar(c, id, "negada", "sem_handler", entrada, null, Date.now() - ini); return { ok: false, decisao: "negada", erro: "ferramenta sem implementação" }; }
