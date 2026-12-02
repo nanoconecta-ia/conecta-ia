@@ -771,8 +771,10 @@ const { validarAplicacao: validarAplicacao, validarConfrontoFisico: validarConfr
 const { validarTextoSeo: validarTextoSeo } = __m9;
 const txt = (v, max = 500)=>typeof v === "string" ? v.trim().slice(0, max) : "";
 const conf = (v)=>typeof v === "number" && v >= 0 && v <= 1 ? v : null;
-async function idDoSku(admin, lojaId, sku) {
-    const { data } = await admin.from("produtos").select("id").eq("loja_id", lojaId).eq("sku", sku).maybeSingle();
+async function idDoSku(admin, lojaId, sku, alvo) {
+    let q = admin.from("produtos").select("id").eq("loja_id", lojaId).eq("sku", sku);
+    if (typeof alvo === "string") q = q.eq("id", alvo).eq("situacao", "A");
+    const { data } = await q.maybeSingle();
     return data?.id ?? null;
 }
 async function proporEnriquecimento(admin, lojaId, e) {
@@ -793,7 +795,7 @@ async function proporEnriquecimento(admin, lojaId, e) {
     if (problema) return {
         erro: problema
     };
-    const produtoId = await idDoSku(admin, lojaId, sku);
+    const produtoId = await idDoSku(admin, lojaId, sku, e.produto_id);
     if (!produtoId) return {
         erro: "Produto não encontrado nesta loja."
     };
@@ -844,7 +846,7 @@ async function proporCodigo(admin, lojaId, e) {
     if (!fonte) return {
         erro: "Informe a fonte de onde veio o código."
     };
-    const produtoId = await idDoSku(admin, lojaId, sku);
+    const produtoId = await idDoSku(admin, lojaId, sku, e.produto_id);
     if (!produtoId) return {
         erro: "Produto não encontrado nesta loja."
     };
@@ -907,7 +909,7 @@ async function proporAplicacao(admin, lojaId, e) {
     if (!sku) return {
         erro: "Informe o SKU."
     };
-    const produtoId = await idDoSku(admin, lojaId, sku);
+    const produtoId = await idDoSku(admin, lojaId, sku, e.produto_id);
     if (!produtoId) return {
         erro: "Produto não encontrado nesta loja."
     };
@@ -1033,7 +1035,7 @@ async function proporImagem(admin, lojaId, e, verificar) {
     if (!segura.ok) return {
         erro: segura.erro
     };
-    const produtoId = await idDoSku(admin, lojaId, sku);
+    const produtoId = await idDoSku(admin, lojaId, sku, e.produto_id);
     if (!produtoId) return {
         erro: "Produto não encontrado nesta loja."
     };
