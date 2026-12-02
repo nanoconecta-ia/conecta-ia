@@ -1,8 +1,9 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {TIPO_MCP, idDoCiclo,donoMcp,podeReservar,enfileirarPluginMcp,reivindicarPluginMcp,concluirPluginMcp} from "./fila_plugin_mcp.ts";
+import {idDoCiclo,donoMcp,enfileirarPluginMcp,concluirPluginMcp} from "./fila_plugin_mcp.ts";
 type Row=Record<string,any>;
 const loja="a",outro="b",id="p1",dono="mcp:k1",agora=new Date("2026-12-01T17:00:00Z");
+const autorizacao={agente:dono,usuario:"lojista-teste"};
 function banco(){
  const rows:Record<string,Row[]>={produtos:[{id,loja_id:loja,bling_id:"123",sku:"CI1",nome:"Peça",situacao:"A",taxonomia_no_id:"no"},{id:"p2",loja_id:outro,bling_id:"456",sku:"CI2",situacao:"A"}],produto_automacao:[],produto_travas:[],enriquecimento_tarefas:[],produto_enriquecimento:[],produto_codigos:[],produto_aplicacoes:[]};
  const c={from(t:string){
@@ -43,37 +44,42 @@ test("idempotência determinística e identidade de credencial",async()=>{
 });
 test("clique repetido reutiliza tarefa e não cruza loja",async()=>{
  const {c,rows}=banco();
- const a=await enfileirarPluginMcp(c,loja,[id,"p2"]);
+ const a=await enfileirarPluginMcp(c,loja,[id,"p2"],autorizacao);
  assert.equal(a.criadas,1);assert.equal(a.ignoradas.length,1);
- const b=await enfileirarPluginMcp(c,loja,[id]);assert.equal(b.criadas,0);
+ const b=await enfileirarPluginMcp(c,loja,[id],autorizacao);assert.equal(b.criadas,0);
  assert.equal(a.tarefas[0].tarefa_id,b.tarefas[0].tarefa_id);
  assert.equal(rows.enriquecimento_tarefas.length,1);
 });
-test("reserva não consome duas vezes e conclusão exige evidência",async()=>{
- const {c,rows}=banco();await enfileirarPluginMcp(c,loja,[id]);
- const a=await reivindicarPluginMcp(c,loja,dono,agora);
- assert.equal(a.vazio,false);assert.equal(a.tentativa,1);
- const b=await reivindicarPluginMcp(c,loja,dono,agora);assert.equal(a.tarefa_id,b.tarefa_id);
- assert.equal((await reivindicarPluginMcp(c,loja,"mcp:k2",agora)).vazio,true);
- const o={tarefa_id:a.tarefa_id!,tentativa:1,resultado:"propostas" as const};
+test("conclusão exige vínculo, reserva vigente e evidência",async()=>{
+ const {c,rows}=banco();const a=await enfileirarPluginMcp(c,loja,[id],autorizacao);
+ const tarefa=rows.enriquecimento_tarefas[0];
+ // A reserva transacional real é exercitada no PostgreSQL descartável.
+ Object.assign(tarefa,{status:"reivindicada",lease_por:dono,lease_ate:new Date(agora.getTime()+30*60000).toISOString(),tentativas:1});
+ const o={tarefa_id:a.tarefas[0].tarefa_id,tentativa:1,resultado:"propostas" as const};
  assert.ok("erro" in await concluirPluginMcp(c,loja,"mcp:k2",o,agora));
+ tarefa.mcp_agente_autorizado="mcp:k2";
+ assert.ok("erro" in await concluirPluginMcp(c,loja,dono,o,agora));
+ tarefa.mcp_agente_autorizado=dono;
  assert.ok("erro" in await concluirPluginMcp(c,loja,dono,o,agora));
  rows.produto_enriquecimento.push({id:"e",loja_id:loja,produto_id:id,status:"a_confirmar",fonte:"documento",coletado_em:agora.toISOString()});
  const fim=await concluirPluginMcp(c,loja,dono,o,agora);assert.equal(fim.status,"concluida");assert.equal(fim.cadastro_homologado,false);
 });
-test("pausa e trava impedem enfileirar; lease vencida pode ser retomada",async()=>{
+test("pausa e trava impedem enfileirar; agente diferente não recebe tarefa",async()=>{
  const {c,rows}=banco();rows.produto_automacao.push({loja_id:loja,produto_id:id,pausado:true});
- assert.equal((await enfileirarPluginMcp(c,loja,[id])).criadas,0);
+ assert.equal((await enfileirarPluginMcp(c,loja,[id],autorizacao)).criadas,0);
  rows.produto_automacao.length=0;rows.produto_travas.push({loja_id:loja,produto_id:id,estado:"bloqueado"});
- assert.equal((await enfileirarPluginMcp(c,loja,[id])).criadas,0);rows.produto_travas.length=0;
- await enfileirarPluginMcp(c,loja,[id]);const a=await reivindicarPluginMcp(c,loja,dono,agora);
- const b=await reivindicarPluginMcp(c,loja,"mcp:k2",new Date(agora.getTime()+31*60000));
- assert.equal(a.tarefa_id,b.tarefa_id);assert.equal(b.tentativa,2);
- assert.equal(podeReservar({id:"t",produto_id:id,tipo:TIPO_MCP,status:"na_fila",tentativas:3,lease_ate:null,lease_por:null,criado_em:""},agora),false);
+ assert.equal((await enfileirarPluginMcp(c,loja,[id],autorizacao)).criadas,0);rows.produto_travas.length=0;
+ await enfileirarPluginMcp(c,loja,[id],autorizacao);
+ const b=await enfileirarPluginMcp(c,loja,[id],{agente:"mcp:k2",usuario:autorizacao.usuario});
+ assert.equal(b.tarefas.length,0);assert.equal(b.ignoradas.length,1);
+ assert.equal(rows.enriquecimento_tarefas[0].mcp_agente_autorizado,dono);
 });
-
+test("autorização ausente é recusada antes de consultar o banco",async()=>{
+ const {c}=banco();
+ await assert.rejects(()=>enfileirarPluginMcp(c,loja,[id],undefined as never),/Autorização individual/);
+});
 test("clique redireciona tarefa antiga nunca iniciada, sem novo ID nem perda da receita",async()=>{
  const {c,rows}=banco();rows.enriquecimento_tarefas.push({id:"antiga",loja_id:loja,produto_id:id,tipo:"bomba-oleo",provedor_preferido:"integrado",status:"na_fila",tentativas:0,lease_ate:null,lease_por:null,criado_em:agora.toISOString()});
- const a=await enfileirarPluginMcp(c,loja,[id]);assert.equal(a.criadas,0);assert.equal(a.tarefas[0].tarefa_id,"antiga");assert.equal(rows.enriquecimento_tarefas.length,1);assert.equal(rows.enriquecimento_tarefas[0].tipo,"mcp:cadastro:bomba-oleo");
- const b=await reivindicarPluginMcp(c,loja,dono,agora);assert.equal(b.tarefa_id,"antiga");
+ const a=await enfileirarPluginMcp(c,loja,[id],autorizacao);assert.equal(a.criadas,0);assert.equal(a.tarefas[0].tarefa_id,"antiga");assert.equal(rows.enriquecimento_tarefas.length,1);assert.equal(rows.enriquecimento_tarefas[0].tipo,"mcp:cadastro:bomba-oleo");
+ assert.equal(rows.enriquecimento_tarefas[0].mcp_agente_autorizado,dono);
 });
