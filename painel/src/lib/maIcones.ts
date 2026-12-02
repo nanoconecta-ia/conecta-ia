@@ -255,7 +255,7 @@ const SISTEMA_POR_PECA: Record<string, string> = Object.fromEntries(
   ["motor", "suspensao", "freios", "filtros", "eletrica", "arrefecimento", "escapamento", "transmissao", "iluminacao", "lubrificantes", "carroceria", "alimentacao", "vela", "todas"].map((p) => [p, "sistema." + p]),
 );
 /** Peça (iconeDaCategoria) → ícone MA. Desconhecida → agrupador, nunca ícone de outra peça. */
-export function iconeMAParaPeca(peca: string): string { return SISTEMA_POR_PECA[peca] ?? "sistema.todas"; }
+export function iconeMAParaPeca(peca: string): string { return SISTEMA_POR_PECA[peca === "alimentacao-injecao" ? "alimentacao" : peca] ?? "sistema.todas"; }
 
 /** Chave do atlas histórico → ícone MA equivalente (mesmo conceito, sem herdar o raster). */
 export function iconeMAParaAtivo(nome: string): string | null {

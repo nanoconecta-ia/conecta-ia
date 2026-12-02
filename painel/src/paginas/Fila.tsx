@@ -1,5 +1,5 @@
-import { SeletorAgenteMcp } from "../componentes/SeletorAgenteMcp.tsx";
-import { verificarAgenteMcp, estadoReservaMcp, podeEncerrarReservaMcp } from "../lib/reconexaoMcp.ts";
+import { ConcessaoMcp } from "../componentes/ConcessaoMcp.tsx";
+import { estadoReservaMcp, podeEncerrarReservaMcp } from "../lib/reconexaoMcp.ts";
 import { useEffect, useState } from "react";
 import { ContextoMcpLocal, useContextoMcpLocal } from "../componentes/ContextoMcpLocal.tsx";
 import { reconciliarContexto, type ContextoRecuperavel } from "../lib/contextoRecuperavel.ts";
@@ -78,7 +78,6 @@ function resumo(p:Produto,d:Dados){
 }
 export function Fila({loja,usuarioId}:{loja:Loja;usuarioId?:string}){
  const [dados,setDados]=useState<Dados|null>(null),[erro,setErro]=useState(""),[ciclo,setCiclo]=useState(0),[aberto,setAberto]=useState<string|null>(null),[ocupado,setOcupado]=useState(""),[pode,setPode]=useState(false),[selecionados,setSelecionados]=useState<string[]>([]),[lote,setLote]=useState(10),[busca,setBusca]=useState("");
- const [agenteMcp,setAgenteMcp]=useState("");
  const contexto=useContextoMcpLocal(usuarioId,loja.id,"fila");
  const [resultadoContexto,setResultadoContexto]=useState("");
  const [recuperandoContexto,setRecuperandoContexto]=useState(false);
@@ -100,18 +99,18 @@ export function Fila({loja,usuarioId}:{loja:Loja;usuarioId?:string}){
  const idsValidos=selecionados.filter(id=>grupos.some(g=>g.p.id===id&&g.p.situacao==="A"));
  function salvarContexto(ids=idsValidos,fichaId=aberto,termo=busca,max=lote){
   if(!dados||!pode)return;
-  contexto.salvar({busca:termo,filtro:"todos",modo:"texto",lote:max as ContextoRecuperavel["lote"],produtos:ids,ficha:fichaId,tarefas:dados.tarefas.filter(t=>ids.includes(t.produto_id)||t.produto_id===fichaId).map(t=>({produto:t.produto_id,id:t.id}))});
+  contexto.salvar({busca:termo,filtro:"todos",modo:"texto",lote:(max<=1?1:max<=10?10:25) as ContextoRecuperavel["lote"],produtos:ids,ficha:fichaId,tarefas:dados.tarefas.filter(t=>ids.includes(t.produto_id)||t.produto_id===fichaId).map(t=>({produto:t.produto_id,id:t.id}))});
  }
  async function recuperarContexto(){
   if(!contexto.salvo||!pode||recuperandoContexto)return;
-  setRecuperandoContexto(true);setResultadoContexto("");setAgenteMcp("");
+  setRecuperandoContexto(true);setResultadoContexto("");
   try{
    const c=contexto.salvo;
    const [atual,acesso]=await Promise.all([lerFila(loja.id),supabase.rpc("pode_administrar_loja",{p_loja_id:loja.id})]);
    if(acesso.error||acesso.data!==true)throw Error("sem acesso");
    const validos=atual.produtos.map(p=>({id:p.id,situacao:p.situacao,tarefa:atual.tarefas.find(t=>t.produto_id===p.id)?.id}));
    const r=reconciliarContexto(c,validos);
-   setVersaoContexto(v=>v+1);setDados(atual);setSelecionados(r.produtos);setAberto(r.ficha);setBusca(c.busca);setLote(c.lote);
+   setVersaoContexto(v=>v+1);setDados(atual);setSelecionados(r.produtos);setAberto(r.ficha);setBusca(c.busca);setLote(Math.min(20,c.lote));
    setResultadoContexto(`${r.produtos.length} produto(s) conferido(s). ${r.omitidos} indisponível(is) · ${r.tarefasAlteradas} tarefa(s) alterada(s). Confira o estado atual e escolha um agente novamente. Nenhum envio realizado.`);
   }catch{setResultadoContexto("Contexto não recuperado: não foi possível confirmar a fila e o acesso.");}finally{setRecuperandoContexto(false);}
  }
@@ -130,28 +129,14 @@ export function Fila({loja,usuarioId}:{loja:Loja;usuarioId?:string}){
    setAvisoMcp("Tarefa encerrada. Selecione o agente e solicite uma nova pesquisa.");recarregar();
   }catch{setAvisoMcp("Encerramento não confirmado; consulte a fila.");}finally{setEnvio(false);}
  }
- async function compartilharMcp(id?:string){
-  const alvos=grupos.filter(g=>g.p.situacao==="A"&&!!g.p.sku&&(id?g.p.id===id:idsValidos.includes(g.p.id))).slice(0,id?1:lote);
-  if(!pode||envio||recuperandoContexto||!alvos.length||!agenteMcp)return;
-  setEnvio(true);setAvisoMcp("");
-  try{
-   if(!await verificarAgenteMcp(()=>supabase.rpc("mcp_agentes_enriquecimento",{p_loja:loja.id}),agenteMcp)){
-    setAgenteMcp("");setAvisoMcp("Agente indisponível. Reconecte e selecione a autorização válida. O contexto e a fila foram preservados; nada foi reenviado.");return;
-   }
-   const r=await supabase.functions.invoke("enriquecimento-fila",{body:{loja_id:loja.id,acao:"enfileirar_mcp",escopo:"selecionados",produto_ids:alvos.map(g=>g.p.id),confirmar:true,agente_mcp:agenteMcp,limite:id?1:lote}});
-   if(r.error||r.data?.ok!==true||!Array.isArray(r.data.tarefas)||!Array.isArray(r.data.ignoradas)){setAvisoMcp("Solicitação não confirmada. Confira a fila antes de repetir.");return;}
-   setAvisoMcp(r.data.tarefas.length+" produto(s) com tarefa registrada ("+r.data.criadas+" nova(s)); "+r.data.ignoradas.length+" não elegível(is). Aguardando consumo pelo plugin.");
-   recarregar();
-  }catch{setAvisoMcp("Solicitação não confirmada. Confira a fila antes de repetir.");}finally{setEnvio(false);}
- }
  return <section className="cartao" aria-label="Fila de aprovação por produto">
   <header className="ap-heading"><div><span className="ap-eyebrow">MA DISPLAY · PORTEIRO</span><h1>Fila de aprovação</h1><p>Revise o cadastro de ponta a ponta por produto físico. Confiança da proposta não é qualidade do cadastro.</p></div><button className="sec" onClick={recarregar}>Atualizar</button></header>
   {erro&&<p role="alert" className="msg-erro">{erro}</p>}
   <div className="ap-metricas">{[["Produtos na fila",grupos.length],["Campos, códigos, aplicações e fotos",grupos.reduce((n,g)=>n+g.total,0)],["Baixa qualidade / bloqueados",grupos.filter(g=>g.qualidade.nivel==="vermelho").length],["Incompletos",grupos.filter(g=>g.qualidade.nivel==="amarelo").length],["Completos nos critérios",grupos.filter(g=>g.qualidade.nivel==="verde").length]].map(([r,n])=><article key={r}><span>{r}</span><strong>{dados?n:"—"}</strong></article>)}</div>
   <p className="suave">Índice de completude: dez critérios observáveis, pesos iguais. Vermelho abaixo de 60% ou não ativo, amarelo de 60 a 99%, verde 100%. Não equivale a homologação; publicação depende do porteiro. Propostas pendentes não aumentam a nota.</p>
   <ContextoMcpLocal contexto={contexto} ocupado={!dados||!pode||envio||!!ocupado||recuperandoContexto} aoRecuperar={()=>void recuperarContexto()} aoSalvar={()=>salvarContexto()} resultado={resultadoContexto}/>
-  <div className="linha"><label>Buscar SKU ou produto <input value={busca} onChange={e=>{setBusca(e.target.value);salvarContexto(idsValidos,aberto,e.target.value);}}/></label><label>Produtos por lote <select value={lote} onChange={e=>{setLote(Number(e.target.value));salvarContexto(idsValidos,aberto,busca,Number(e.target.value));}}>{[1,10,25,50].map(n=><option key={n}>{n}</option>)}</select></label><button className="sec" disabled={!dados||!pode} onClick={()=>{const ids=visiveis.filter(g=>g.p.situacao==="A").slice(0,lote).map(g=>g.p.id);setSelecionados(ids);salvarContexto(ids);}}>Selecionar até {lote} ativos</button></div>
-  <div className="linha"><SeletorAgenteMcp key={loja.id} lojaId={loja.id} valor={agenteMcp} aoMudar={setAgenteMcp} desabilitado={!pode||envio}/><button disabled={!pode||envio||!idsValidos.length||!agenteMcp} onClick={()=>void compartilharMcp()}>{envio?"Registrando…":"Enriquecer via plugin MCP"}</button></div>
+  <div className="linha"><label>Buscar SKU ou produto <input value={busca} onChange={e=>{setBusca(e.target.value);salvarContexto(idsValidos,aberto,e.target.value);}}/></label><label>Produtos por lote <select value={lote} onChange={e=>{setLote(Number(e.target.value));salvarContexto(idsValidos,aberto,busca,Number(e.target.value));}}>{[1,10,20].map(n=><option key={n}>{n}</option>)}</select></label><button className="sec" disabled={!dados||!pode} onClick={()=>{const ids=visiveis.filter(g=>g.p.situacao==="A").slice(0,lote).map(g=>g.p.id);setSelecionados(ids);salvarContexto(ids);}}>Selecionar até {lote} ativos</button></div>
+  <ConcessaoMcp key={loja.id+":"+versaoContexto} lojaId={loja.id} ids={idsValidos} desabilitado={!pode||envio||recuperandoContexto} aoConfirmar={recarregar}/>
   {avisoMcp&&<p role="status">{avisoMcp}</p>}
   <p className="suave">O clique registra tarefas persistentes. Um cliente MCP em execução as reivindica e devolve propostas. Conexão do plugin não garante que o agente esteja executando; consulte o estado real da fila. Sem QR Code ou chave LLM do Conecta.</p>
   {dados&&<div className="ap-metricas">{[["Aguardando agente","na_fila"],["Reservadas pelo agente","reivindicada"],["Pesquisa encerrada","concluida"],["Bloqueadas/falhas","falhou"]].map(([nome,estado])=><article key={estado}><span>{nome}</span><strong>{dados.tarefas.filter(t=>t.status===estado).length}</strong></article>)}</div>}
@@ -165,7 +150,7 @@ export function Fila({loja,usuarioId}:{loja:Loja;usuarioId?:string}){
    <p style={{color:cores[ficha.qualidade.nivel]}}><strong>{ficha.qualidade.nota}% · {rotulos[ficha.qualidade.nivel]}</strong></p>
    <ul>{ficha.qualidade.criterios.map(([n,ok])=><li key={n}>{ok?"✓":"○"} {n}</li>)}</ul>
    {ficha.tarefa&&(ficha.tarefa.status==="na_fila"||ficha.tarefa.status==="reivindicada")&&<button type="button" className="sec" disabled={!pode||envio||!podeEncerrarReservaMcp(ficha.tarefa,agoraMcp)} onClick={()=>void encerrarMcp(ficha.tarefa!)}>Encerrar tarefa pendente ou vencida</button>}
-   <button disabled={!pode||envio||!agenteMcp||ficha.p.situacao!=="A"||!ficha.p.sku} onClick={()=>void compartilharMcp(ficha.p.id)}>Enriquecer este produto via plugin MCP</button><h3>Dados atuais no espelho</h3><dl className="catalogo-ficha-campos">{[["Marca",ficha.p.marca],["GTIN/EAN",ficha.p.gtin],["Categoria Bling",ficha.p.categoria_bling_id],["Taxonomia",ficha.nos.map(n=>n.nome).join(" › ")],["Peso (kg)",ficha.p.peso_kg],["Largura (cm)",ficha.p.largura_cm],["Altura (cm)",ficha.p.altura_cm],["Profundidade (cm)",ficha.p.profundidade_cm],["Saldo espelhado",ficha.p.estoque],["Última sincronização",ficha.p.sincronizado_em]].map(([n,v])=><div key={n}><dt>{n}</dt><dd>{texto(v)}</dd></div>)}</dl>
+   <ConcessaoMcp key={ficha.p.id} lojaId={loja.id} ids={[ficha.p.id]} desabilitado={!pode||envio||ficha.p.situacao!=="A"} aoConfirmar={recarregar}/><h3>Dados atuais no espelho</h3><dl className="catalogo-ficha-campos">{[["Marca",ficha.p.marca],["GTIN/EAN",ficha.p.gtin],["Categoria Bling",ficha.p.categoria_bling_id],["Taxonomia",ficha.nos.map(n=>n.nome).join(" › ")],["Peso (kg)",ficha.p.peso_kg],["Largura (cm)",ficha.p.largura_cm],["Altura (cm)",ficha.p.altura_cm],["Profundidade (cm)",ficha.p.profundidade_cm],["Saldo espelhado",ficha.p.estoque],["Última sincronização",ficha.p.sincronizado_em]].map(([n,v])=><div key={n}><dt>{n}</dt><dd>{texto(v)}</dd></div>)}</dl>
    <h4>Descrição curta</h4><p>{txt(ficha.p.descricao_curta)}</p><h4>Descrição complementar</h4><p>{txt(ficha.p.descricao_complementar)}</p>
    <h3>Propostas de campos — antes e depois</h3><div className="rolagem"><table><thead><tr><th>Campo</th><th>Atual</th><th>Proposto</th><th>Fonte / confiança</th><th>Decisão</th></tr></thead><tbody>{ficha.itens.filter(i=>i.status==="a_confirmar").map(i=><tr key={i.id}><td>{i.campo}</td><td>{txt((ficha.p as unknown as Record<string,unknown>)[({marca_peca:"marca",descricao_longa:"descricao_complementar",categoria_sugerida:"categoria_bling_id"} as Record<string,string>)[i.campo]??i.campo])}</td><td>{txt(i.valor)}</td><td>{i.fonte??"Sem fonte"} · {i.confianca==null?"—":Math.round(i.confianca*100)+"%"}</td><td><button disabled={!pode||!!ocupado||!i.fonte} onClick={()=>void decidir(i.id,"aprovar")}>Aprovar</button><button className="perigo" disabled={!pode||!!ocupado} onClick={()=>void decidir(i.id,"rejeitar")}>Rejeitar</button></td></tr>)}</tbody></table></div>
    <h3>Códigos e intercâmbios</h3>{ficha.codigos.length?ficha.codigos.map(c=><p key={c.id}><strong>{c.tipo}: {c.valor}</strong> · {c.status} · {c.fonte??"Sem fonte"}</p>):<p>Nenhum código registrado.</p>}

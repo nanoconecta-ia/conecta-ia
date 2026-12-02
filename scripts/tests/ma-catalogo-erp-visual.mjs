@@ -15,10 +15,10 @@ const ATIVO='33333333-3333-3333-3333-333333333333',EXCLUIDO='44444444-4444-4444-
 const produtos=[
 {id:ATIVO,sku:'SIM-ATIVO',nome:'Junta de cabeçote sintética',marca:'SABO TESTE',taxonomia_no_id:'n1',publicado:false,situacao:'A',preco:null,estoque:null},
 {id:EXCLUIDO,sku:'SIM-EXCLUIDO',nome:'Junta excluída sintética',marca:'SABO TESTE',taxonomia_no_id:'n1',publicado:false,situacao:'E',preco:null,estoque:null},
-{id:PAUSADO,sku:'SIM-PAUSADO',nome:'Filtro sintético',marca:'FILTRO TESTE',taxonomia_no_id:'n2',publicado:false,situacao:'A',preco:null,estoque:null}
+{id:PAUSADO,sku:'SIM-PAUSADO',nome:'Injetor sintético',marca:'FILTRO TESTE',taxonomia_no_id:'n2',publicado:false,situacao:'A',preco:null,estoque:null}
 ];
 const agente='oauth:77777777-7777-7777-7777-777777777777';
-const envios=[];
+const envios=[];const tarefa='66666666-6666-6666-6666-666666666666',concessao='88888888-8888-8888-8888-888888888888';const alvo={produto_id:ATIVO,tarefa_id:tarefa,sku:'SIM-ATIVO',nome:'Junta de cabeçote sintética',bling_id:'123',tipo:'mcp:cadastro',aviso_historico_bling:null};
 const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*','access-control-expose-headers':'content-range'};
 let browser;const resultado=[];
 async function preparar(context,autenticado=true){
@@ -33,7 +33,13 @@ async function preparar(context,autenticado=true){
   if(u.pathname==='/auth/v1/user')body=sessao.user;
   else if(u.pathname.endsWith('/rpc/mcp_agentes_enriquecimento'))body=[{agente,nome:'ChatGPT SIMULADO'}];
   else if(u.pathname.endsWith('/rpc/pode_administrar_loja'))body=true;
-  else if(u.pathname.endsWith('/functions/v1/enriquecimento-fila')){const pedido=req.postDataJSON();envios.push(pedido);assert.equal(pedido.loja_id,L);assert.equal(pedido.acao,'enfileirar_mcp');assert.equal(pedido.escopo,'selecionados');assert.equal(pedido.agente_mcp,agente);assert.equal(pedido.confirmar,true);assert.deepEqual(pedido.produto_ids,[ATIVO]);assert.equal(pedido.limite,1);body={ok:true,tarefas:[{id:'simulado'}],ignoradas:[]};}
+  else if(u.pathname.endsWith('/functions/v1/mcp-concessoes')){
+   const pedido=req.postDataJSON();envios.push(pedido);assert.equal(pedido.loja_id,L);
+   if(pedido.acao==='previa'){assert.equal(pedido.agente,agente);assert.deepEqual(pedido.produto_ids,[ATIVO]);body={ok:true,tarefas:[alvo],ignoradas:[],gravou:false};}
+   else if(pedido.acao==='confirmar'){assert.equal(pedido.agente,agente);assert.deepEqual(pedido.tarefas,[alvo]);assert.equal(pedido.confirmar,true);assert.deepEqual(pedido.campos,['campo:peso_kg']);body={ok:true,concessao_id:concessao};}
+   else if(pedido.acao==='listar')body={ok:true,concessoes:[]};
+   else throw Error('Ação inesperada');
+  }
   else if(u.pathname.endsWith('/functions/v1/assistente')){
    const a=JSON.parse(req.postData()||'{}').acao;
    assert.ok(['provedores','chat_config','chat_conversas','chat_listar','chat_mensagens'].includes(a),'Nenhuma execução automática: '+a);
@@ -50,7 +56,7 @@ async function preparar(context,autenticado=true){
   }else if(u.pathname.endsWith('/rest/v1/produto_aplicacoes')){
    assert.equal(u.searchParams.get('loja_id'),'eq.'+L);count=1;body=req.method()==='HEAD'?[]:[{produto_id:'p1',status:'aprovado',modelo:'HR',motorizacao:'D4CB',ano_inicial:2013,ano_final:2022}];
   }else if(u.pathname.endsWith('/rest/v1/aprovacoes')){assert.equal(u.searchParams.get('loja_id'),'eq.'+L);count=0;}
-  else if(u.pathname.endsWith('/rest/v1/taxonomia_nos'))body=[{id:'n1',nome:'Motor',pai_id:null,slug:'motor',ordem:1},{id:'n2',nome:'Filtros',pai_id:null,slug:'filtros',ordem:2}];
+  else if(u.pathname.endsWith('/rest/v1/taxonomia_nos'))body=[{id:'n1',nome:'Motor',pai_id:null,slug:'motor',ordem:1},{id:'n2',nome:'Alimentação e injeção',pai_id:null,slug:'alimentacao-injecao',ordem:2}];
   else if(u.pathname.endsWith('/rest/v1/produto_automacao'))body=[{produto_id:PAUSADO}];
   else if(u.pathname.endsWith('/rest/v1/produto_imagens')){assert.equal(u.searchParams.get('loja_id'),'eq.'+L);assert.ok(u.searchParams.get('aprovada')==='eq.true'||(u.searchParams.get('removida_em')==='is.null'&&u.searchParams.has('produto_id')),'imagens limitadas a produtos consultados');}
   else if(req.method()!=='GET'&&req.method()!=='HEAD')assert.ok(u.pathname.includes('/rest/v1/rpc/'),'Escrita inesperada '+u.pathname);
@@ -70,6 +76,7 @@ try{
   await ativo.waitFor();assert.equal(await ativo.isEnabled(),true);assert.equal(await excluido.isDisabled(),true);assert.equal(await pausado.isDisabled(),true);
   await page.getByText('Produto excluído · não elegível',{exact:true}).waitFor();
   assert.ok(await catalogo.locator('[data-ma-icone="sistema.motor"]').count()>0);
+  assert.ok(await catalogo.locator('[data-ma-icone="sistema.alimentacao"][data-ma-apresentacao="realista"] img[src*="injecao"]').count()>0,'injeção realista somente na administração');
   assert.equal(await catalogo.getByRole('group',{name:'Sistemas cadastrados'}).getByRole('button',{name:'Motor',exact:false}).count(),1);
   await page.getByLabel('Marca da autopeça').selectOption('SABO TESTE');assert.equal(await pausado.count(),0);
   await page.getByLabel('Marca da autopeça').selectOption('');await pausado.waitFor();
@@ -79,15 +86,15 @@ try{
   assert.equal(await page.getByRole('radio',{name:'Selecionados (1)'}).isChecked(),true);
   assert.equal(await page.getByRole('radio',{name:/Todos os ativos/}).count(),0);
   assert.equal(await page.getByLabel('Máximo por confirmação').inputValue(),'1');
-  const enviar=page.getByRole('button',{name:'Enriquecer selecionados via plugin MCP (até 1)'});
-  assert.equal(await enviar.isDisabled(),true);assert.equal(envios.length,largura===390?0:1);
-  const agenteSelect=page.getByLabel('Agente MCP autorizado');await agenteSelect.locator('option').filter({hasText:'ChatGPT SIMULADO'}).waitFor({state:'attached'});await agenteSelect.selectOption(agente);
-  assert.equal(await enviar.isEnabled(),true);await enviar.click();await page.getByRole('status').filter({hasText:'1 produto(s) com solicitação persistente'}).waitFor();
+  const enviar=page.getByRole('button',{name:'Conferir lista exata antes de autorizar'});
+  assert.equal(await enviar.isDisabled(),true);assert.equal(envios.filter(x=>x.acao==='confirmar').length,largura===390?0:1);
+  const agenteSelect=page.getByLabel('Agente MCP autorizado');await agenteSelect.locator('option').filter({hasText:'ChatGPT SIMULADO'}).waitFor({state:'attached'});await agenteSelect.selectOption(agente);await page.getByLabel('Peso',{exact:true}).check();
+  assert.equal(await enviar.isEnabled(),true);await enviar.click();await page.getByRole('region',{name:'Prévia de autorização MCP'}).waitFor();assert.equal(envios.filter(x=>x.acao==='confirmar').length,largura===390?0:1);await page.getByRole('button',{name:'Autorizar exatamente 1 tarefa(s) · 15 min'}).click();await page.getByRole('status').filter({hasText:'Concessão registrada'}).waitFor();
   await page.getByRole('button',{name:'Voltar ao lote'}).click();assert.equal(await page.getByText('Enriquecimento individual · SIM-ATIVO',{exact:true}).count(),0);
   assert.equal(await page.getByRole('radio',{name:'Selecionados (0)'}).isChecked(),true);
   assert.deepEqual(erros,[]);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'sem overflow da página');
   await context.close();console.log('MA catálogo '+rota+' '+largura+'px: ícones, ação fixa, escopo individual e bloqueios OK. SIMULADO');
  }
- assert.equal(envios.length,2);
+ assert.equal(envios.filter(x=>x.acao==='confirmar').length,2);
 }finally{await browser?.close();servidor?.kill('SIGTERM');}

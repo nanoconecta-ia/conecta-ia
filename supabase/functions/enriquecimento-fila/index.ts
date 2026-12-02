@@ -2,7 +2,6 @@
 // JWT de administrador obrigatório. Apenas ENFILEIRA propostas — não executa IA,
 // não escreve no Bling, não aprova OEM, imagem, aplicação, tributo ou publicação.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { enfileirarPluginMcp } from "../_shared/agente/fila_plugin_mcp.ts";
 import { diagnosticoCadastro, planejarFila, type ProdutoMin, type ReceitaMin } from "../_shared/agente/fila.ts";
 import { filtrarLoteCatalogo, validarSelecaoCatalogo, type EscopoCatalogo, type ProdutoParaFila } from "../_shared/agente/catalogo_lotes.ts";
 
@@ -41,16 +40,7 @@ Deno.serve(async (req) => {
   if (erroPermissao || pode !== true) return json({ erro: "Somente administrador autorizado pode iniciar enriquecimento." }, 403);
 
   const sb = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  if (acao === "enfileirar_mcp") {
-    if (escopo !== "selecionados" || corpo?.confirmar !== true || ids.length > 50 || ![1,10,25,50].includes(corpo?.limite) || ids.length > corpo.limite)
-      return json({erro:"Confirme a seleção explícita de até 1, 10, 25 ou 50 produtos para o plugin MCP."},400);
-    const agente=corpo?.agente_mcp;
-    if(typeof agente!=="string"||! /^(mcp|oauth):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(agente))return json({erro:"Selecione explicitamente o agente MCP autorizado."},400);
-    const {data:agentes,error:erroAgentes}=await usuario.rpc("mcp_agentes_enriquecimento",{p_loja:lojaId});
-    if(erroAgentes||!Array.isArray(agentes)||!agentes.some((a:{agente:string})=>a.agente===agente))return json({erro:"Agente indisponível ou não autorizado nesta loja."},403);
-    try { return json(await enfileirarPluginMcp(sb,lojaId,ids,{agente,usuario:u.user.id})); }
-    catch { return json({erro:"Enfileiramento MCP não confirmado. Confira as tarefas existentes antes de repetir."},503); }
-  }
+  if(acao==="enfileirar_mcp")return json({erro:"Use a entrada de concessão explícita do lojista. Nenhuma tarefa criada."},409);
   const produtos: ProdutoParaFila[] = [];
   // Lê por páginas para não truncar em 1000 (limite padrão PostgREST).
   for (let offset = 0; offset < MAX_PRODUTOS; offset += TAMANHO_LEITURA) {

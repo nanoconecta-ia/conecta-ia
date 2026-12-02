@@ -69,3 +69,16 @@ export async function auditarIdentidadeBling(bling: PortaBling | undefined, dado
     return falha("Falha de leitura durante a auditoria; nenhuma decisão liberada.");
   }
 }
+
+// Projeção restrita para pesquisa MCP; não altera a auditoria original nem libera ERP.
+// A função original confirma todos os candidatos por ID e consulta GTIN válido.
+export function identidadeAtivaParaPesquisa(r:Awaited<ReturnType<typeof auditarIdentidadeBling>>,blingId:string){
+ if(!("candidatos" in r)||!Array.isArray(r.candidatos)||!blingId)return {ok:false,aviso_historico_bling:null};
+ const ativos=r.candidatos.filter(p=>p.situacao==="A");
+ if(ativos.length!==1||ativos[0].id!==blingId||r.espelho_bling_id!==blingId)return {ok:false,aviso_historico_bling:null};
+ const avisos:string[]=[];
+ if(r.candidatos.some(p=>p.situacao!=="A"))avisos.push("Há registro histórico inativo/excluído; somente o ID ativo será pesquisado.");
+ if(!ativos[0].gtin)avisos.push("GTIN do ativo ausente; nenhuma equivalência é presumida.");
+ else if(!gtinValido(ativos[0].gtin))avisos.push("GTIN do ativo inválido; nenhuma equivalência é presumida.");
+ return {ok:true,aviso_historico_bling:avisos.join(" ")||null};
+}

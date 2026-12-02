@@ -29,7 +29,12 @@ test("MCP-98-04: lista do gateway preserva schemas, escopo e estado",()=>{
   const lista=inventariarExposicaoMcp([escopo],false);
   const esperadas=r.registro.filter(x=>x.estado==="ativa"&&x.exposicao.mcp&&x.permissao===escopo);
   assert.deepEqual(lista.map(x=>x.name).sort(),esperadas.map(x=>x.nomeMcp).sort());
-  for(const f of esperadas){assert.deepEqual(lista.find(x=>x.name===f.nomeMcp)?.inputSchema,f.entrada);assert.equal(decidir(f,{origem:"gateway_mcp",escopos:[]}).decisao,"negada");}
+  for(const f of esperadas){
+   const reserva=["conecta.enriquecimento.propor","conecta.codigo.propor","conecta.aplicacao.propor"].includes(f.id);
+   const esperado=reserva?{...f.entrada,required:[...new Set([...(f.entrada.required??[]),"produto_id","tarefa_id","tentativa","confianca",...(f.id==="conecta.aplicacao.propor"?["codigo_conferido","ano_inicial"]:[])])]}:f.entrada;
+   assert.deepEqual(lista.find(x=>x.name===f.nomeMcp)?.inputSchema,esperado);
+   assert.equal(decidir(f,{origem:"gateway_mcp",escopos:[]}).decisao,"negada");
+  }
  }
 });
 test("MCP-98-05: descoberta local depende de pareamento, Windows e leitura; escrita desligada",()=>{

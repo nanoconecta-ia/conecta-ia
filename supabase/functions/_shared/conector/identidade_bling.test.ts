@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { auditarIdentidadeBling } from "./identidade_bling.ts";
+import { auditarIdentidadeBling, identidadeAtivaParaPesquisa } from "./identidade_bling.ts";
 import { HANDLERS } from "./handlers.ts";
 import type { PortaBling } from "./porta_bling.ts";
 
@@ -54,4 +54,13 @@ test("consulta tradicional ainda bloqueia SKU ambíguo", async () => {
   const audit = await HANDLERS["bling.produtos.consultar"]({ sku, auditar_identidade: true }, c) as any;
   assert.equal(audit.candidatos.length, 4);
   assert.equal(audit.escrita_liberada, false);
+});
+
+test("histórico excluído e GTIN ausente: único ativo pode pesquisar com alerta, nunca escrever",async()=>{
+ const r=await auditarIdentidadeBling(porta([excluido,ativo],[]),dados("103"),sku);
+ const p=identidadeAtivaParaPesquisa(r,"103");assert.equal(p.ok,true);assert.match(p.aviso_historico_bling??"",/histórico/);assert.match(p.aviso_historico_bling??"",/GTIN/);assert.equal(r.escrita_liberada,false);
+});
+test("dois ativos ou espelho divergente nunca liberam pesquisa",async()=>{
+ const r=await auditarIdentidadeBling(porta([ativo,{...ativo,id:105}],[]),dados("103"),sku);assert.equal(identidadeAtivaParaPesquisa(r,"103").ok,false);
+ const s=await auditarIdentidadeBling(porta([ativo],[]),dados("102"),sku);assert.equal(identidadeAtivaParaPesquisa(s,"103").ok,false);
 });

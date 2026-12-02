@@ -1,5 +1,5 @@
 // Renderizador da árvore técnica pai/filho do motor. Usa os glifos canônicos de
-// maIcones.ts (apresentacao="realista" quando houver variante vinculada) com o
+// maIcones.ts (uso="administrativo" apresentacao="realista" quando houver variante vinculada) com o
 // rótulo "Imagem ilustrativa — referência visual". Não exibe OEM, SKU, preço ou
 // aplicação: é o esqueleto taxonômico que guia o lojista e o Nano.IA a colocar
 // cada SKU na categoria pai/filho correta mesmo antes da foto real chegar.
@@ -14,7 +14,7 @@ function No({ no, nivel }: { no: NoArvoreTecnica; nivel: number }) {
     <li className="ap-arvore-no" data-arvore-nivel={nivel}>
       <div className="ap-arvore-cartao">
         <span className="ap-arvore-icone">
-          <IconeMA id={no.iconeId} apresentacao={temRealista ? "realista" : "vetor"} titulo={no.rotulo} tamanho={46} />
+          <IconeMA id={no.iconeId} uso="administrativo" apresentacao={temRealista ? "realista" : "vetor"} titulo={no.rotulo} tamanho={46} />
         </span>
         <div className="ap-arvore-texto">
           <strong>{no.rotulo}</strong>

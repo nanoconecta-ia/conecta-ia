@@ -56,7 +56,7 @@ export class BlingMock implements PortaBling {
     return { status: 400 };
   }
 
-  async ler(ferramenta: string, args: { id?: string; sku?: string; gtin?: string; busca?: string }): Promise<RespostaBling> {
+  async ler(ferramenta: string, args: { id?: string; sku?: string; gtin?: string; busca?: string; criterio?: number }): Promise<RespostaBling> {
     this.leituras++;
     const falha = this.falhas[0];
     if (falha === "leitura_timeout") { this.falhas.shift(); throw new TimeoutBling(); }
@@ -66,7 +66,7 @@ export class BlingMock implements PortaBling {
       return { status: 200, corpo: { data: achados } };
     }
     if (ferramenta === "bling.produtos.consultar") {
-      const achados = [...this.produtos.entries()].filter(([, p]) => p.codigo === args.sku).map(([id, p]) => ({ id: Number(id), ...p }));
+      const achados = [...this.produtos.entries()].filter(([, p]) => p.codigo === args.sku && (!args.criterio || (p.situacao ?? "A") === ({2:"A",3:"I",4:"E"} as Record<number,string>)[args.criterio])).map(([id, p]) => ({ id: Number(id), ...p }));
       return { status: 200, corpo: { data: achados } };
     }
     const p = this.produtos.get(args.id ?? "");
