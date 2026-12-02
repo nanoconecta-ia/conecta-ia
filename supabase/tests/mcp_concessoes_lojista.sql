@@ -77,7 +77,59 @@ update private.mcp_concessoes set autorizado_em=now()-interval '30 minutes',vali
 select public.afirma(public.mcp_reservar_tarefa_individual('fa600000-0000-0000-0000-000000000001','mcp:fa600000-0000-0000-0000-000000000005',(current_setting('teste.prev2')::jsonb->'tarefas'->0->>'tarefa_id')::uuid,'fa600000-0000-0000-0000-000000000010','CI-DUP')->>'ok' is distinct from 'true','concessão expirada não reserva');
 select public.afirma((select revogado_em is null from private.mcp_concessoes where id=(current_setting('teste.concessao2')::jsonb->>'concessao_id')::uuid),'expiração mantém revogado_em nulo');
 select public.afirma(jsonb_array_length(public.mcp_concessao_previa('fa600000-0000-0000-0000-000000000001','fa600000-0000-0000-0000-000000000003','mcp:fa600000-0000-0000-0000-000000000005',array['fa600000-0000-0000-0000-000000000012']::uuid[])->'tarefas')=0,'produto de outra loja recusado');
+
+-- T5/T6: dois agentes OAuth reais no modelo de autorização, sem token utilizável.
+do $$
+declare
+ l uuid:='fa600000-0000-0000-0000-000000000001'; u uuid:='fa600000-0000-0000-0000-000000000003';
+ p uuid:='fa600000-0000-0000-0000-000000000030'; q uuid:='fa600000-0000-0000-0000-000000000031'; z uuid:='fa600000-0000-0000-0000-000000000032';
+ d1 uuid:='fa600000-0000-0000-0000-000000000033'; d2 uuid:='fa600000-0000-0000-0000-000000000034';
+ s1 uuid:='fa600000-0000-0000-0000-000000000035'; s2 uuid:='fa600000-0000-0000-0000-000000000036';
+ a text:='oauth:'||s1::text; b text:='oauth:'||s2::text;
+ ta uuid; tb uuid; ga uuid; gb uuid; r jsonb; prev jsonb; args jsonb;
+begin
+ insert into public.produtos(id,loja_id,bling_id,sku,nome,situacao) values(p,l,'60030','CI-OAUTH-A','Peça A','A'),(q,l,'60031','CI-OAUTH-B','Peça B','A'),(z,l,'60032','CI-OAUTH-C','Peça C','A');
+ insert into public.pair_dispositivos(id,loja_id,usuario_id,nome,tipo) values(d1,l,u,'CI Claude','agente_externo'),(d2,l,u,'CI segundo agente','agente_externo');
+ insert into public.pair_sessoes(id,loja_id,usuario_id,dispositivo_id,token_hash,sal_hash,escopos,expira_em,limite_ate,recurso,oauth_cliente_hash) values
+ (s1,l,u,d1,repeat('e',64),repeat('7',64),array['mcp:propor'],now()+interval '1 hour',now()+interval '2 hours','conector-mcp',repeat('8',64)),
+ (s2,l,u,d2,repeat('f',64),repeat('9',64),array['mcp:propor'],now()+interval '1 hour',now()+interval '2 hours','conector-mcp',repeat('6',64));
+ prev:=public.mcp_concessao_previa(l,u,a,array[p])->'tarefas';
+ ta:=(prev->0->>'tarefa_id')::uuid;
+ r:=public.mcp_concessao_confirmar(l,u,a,prev,array['codigo:oem'],1,15);
+ perform public.afirma(r->>'ok'='true','OAuth A concessão explícita');ga:=(r->>'concessao_id')::uuid;
+ prev:=public.mcp_concessao_previa(l,u,b,array[q])->'tarefas';
+ tb:=(prev->0->>'tarefa_id')::uuid;
+ r:=public.mcp_concessao_confirmar(l,u,b,prev,array['codigo:oem'],1,15);
+ perform public.afirma(r->>'ok'='true','OAuth B concessão independente');gb:=(r->>'concessao_id')::uuid;
+ perform public.afirma(public.mcp_reservar_tarefa_individual(l,b,ta,p,'CI-OAUTH-A')->>'ok' is distinct from 'true','OAuth B não rouba tarefa A');
+ perform public.afirma(public.mcp_reservar_tarefa_individual(l,a,tb,q,'CI-OAUTH-B')->>'ok' is distinct from 'true','OAuth A não rouba tarefa B');
+ perform public.afirma(public.mcp_reservar_tarefa_individual(l,a,ta,p,'CI-OAUTH-A')->>'ok'='true','OAuth A reserva');
+ perform public.afirma(public.mcp_reservar_tarefa_individual(l,b,tb,q,'CI-OAUTH-B')->>'ok'='true','OAuth B reserva');
+ perform public.afirma(public.mcp_reservar_tarefa_individual(l,a,ta,p,'CI-OAUTH-A')->>'tentativa'='1','retry mantém tentativa e prazo');
+ perform public.afirma((select count(*) from private.mcp_concessao_consumos c where c.loja_id=l and c.agente=a)=1 and (select count(*) from private.mcp_concessao_consumos c where c.loja_id=l and c.agente=b)=1,'cada sessão consome apenas a própria quota');
+ args:=jsonb_build_object('p_loja',l,'p_produto',p,'p_tipo','oem','p_valor','OEM-OAUTH-A','p_fonte','Catálogo CI de engenharia','p_confianca',0.8);
+ perform public.afirma(public.mcp_propor_reserva(l,b,ta,1,'codigo_propor',args)->>'ok' is distinct from 'true','OAuth B não propõe na reserva A');
+ perform public.afirma(public.mcp_propor_reserva(l,a,ta,2,'codigo_propor',args)->>'ok' is distinct from 'true','OAuth A tentativa errada negada');
+ perform public.afirma(public.mcp_propor_reserva(l,a,ta,1,'codigo_propor',args)->>'ok'='true','OAuth A propõe');
+ perform public.afirma(public.mcp_concluir_reserva(l,b,ta,1,'propostas')->>'ok' is distinct from 'true','OAuth B não conclui A');
+ perform public.afirma(public.mcp_concluir_reserva(l,a,ta,1,'propostas')->>'ok'='true','OAuth A conclui sua tentativa');
+ perform public.afirma(public.mcp_concessao_revogar(l,u,ga)->>'ok'='true','OAuth A revogada pelo lojista');
+ prev:=public.mcp_concessao_previa(l,u,a,array[z])->'tarefas';
+ perform public.afirma(public.mcp_concessao_confirmar(l,u,a,prev,array['codigo:oem'],1,15)->>'ok' is distinct from 'true','quota exata impede outro produto no mesmo dia');
+ prev:=public.mcp_concessao_previa(l,u,a,array[p])->'tarefas';ta:=(prev->0->>'tarefa_id')::uuid;
+ r:=public.mcp_concessao_confirmar(l,u,a,prev,array['codigo:oem'],1,15);ga:=(r->>'concessao_id')::uuid;
+ perform public.afirma(r->>'ok'='true','mesmo produto pode receber nova concessão sem quota adicional');
+ perform public.afirma(public.mcp_reservar_tarefa_individual(l,a,ta,p,'CI-OAUTH-A')->>'ok'='true','mesmo produto reserva novamente');
+ perform public.afirma((select count(*) from private.mcp_concessao_consumos c where c.loja_id=l and c.agente=a)=1,'quota diária idempotente por produto');
+ perform public.afirma(public.mcp_concessao_revogar(l,u,ga)->>'ok'='true','revogação A em reserva ativa');
+ perform public.afirma(public.mcp_propor_reserva(l,a,ta,1,'codigo_propor',args||jsonb_build_object('p_valor','OEM-OAUTH-A2'))->>'ok' is distinct from 'true','revogação bloqueia proposta A');
+ args:=jsonb_build_object('p_loja',l,'p_produto',q,'p_tipo','oem','p_valor','OEM-OAUTH-B','p_fonte','Catálogo CI de engenharia','p_confianca',0.8);
+ perform public.afirma(public.mcp_propor_reserva(l,b,tb,1,'codigo_propor',args)->>'ok'='true','revogação A não bloqueia B');
+ perform public.afirma(public.mcp_concluir_reserva(l,b,tb,1,'propostas')->>'ok'='true','OAuth B conclui independentemente');
+ perform public.afirma(public.mcp_concessao_revogar(l,u,gb)->>'ok'='true','OAuth B revogada separadamente');
+ prev:=public.mcp_concessao_previa(l,u,b,array[z])->'tarefas';
+ perform public.afirma(public.mcp_concessao_confirmar(l,u,b,prev,array['codigo:oem'],1,15)->>'ok' is distinct from 'true','quota B independente e esgotada');
+end $$;
+
 rollback;
--- Pendentes antes de habilitar: concorrência real, expiração, revalidação após
--- duplicidade posterior, quota diária, outra loja, reversão/reinstalação,
--- fixture das duas identidades OAuth e ausência de fonte. T3 cobre prova primária.
+-- As fixtures e DDL de reaplicação são revertidas; não tocar em produção.
