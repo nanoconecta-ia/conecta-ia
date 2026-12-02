@@ -29,6 +29,11 @@ insert into public.pair_sessoes(id,loja_id,usuario_id,dispositivo_id,token_hash,
 insert into public.produtos(id,loja_id,bling_id,sku,nome,situacao) values ('$P','$A','54901','TESTE-549/','Peça sintética','A'),('$Q','$B','54902','TESTE-549/','Outra loja','A');
 insert into public.enriquecimento_tarefas(id,loja_id,produto_id,tipo,mcp_agente_autorizado,mcp_autorizado_por,mcp_autorizado_em) values ('$T','$A','$P','mcp:cadastro','$D1','$U',now()),('$V','$B','$Q','mcp:cadastro','$D2','$U',now());" >/dev/null
 
+conceder(){ local dono="$1" r; r=$(sql "select public.mcp_concessao_confirmar('$A','$U','$dono',public.mcp_concessao_previa('$A','$U','$dono',array['$P']::uuid[])->'tarefas',array['codigo:oem'],1,60)"); [[ "$r" == *'"ok": true'* ]] || { echo "FALHOU concessão: $r"; exit 1; }; }
+revogar(){ local r; r=$(sql "select public.mcp_concessao_revogar('$A','$U',(select id from private.mcp_concessoes where loja_id='$A' and agente='$1' and revogado_em is null and valido_ate>now()))"); [[ "$r" == *'"ok": true'* ]] || { echo "FALHOU revogação: $r"; exit 1; }; }
+limpar_vinculo(){ reset; sql "update public.enriquecimento_tarefas set mcp_agente_autorizado=null,mcp_autorizado_por=null,mcp_autorizado_em=null,concluido_em=null,mcp_sku_reservado=null,mcp_bling_id_reservado=null where id='$T'" >/dev/null; }
+conceder "$D1"
+
 # 1: conexões distintas disputam a mesma linha. Nenhum erro de infraestrutura é aceito.
 claim "$A" "$D1" "$T" "$P" 'TESTE-549/' > "$tmp/a" & a=$!
 claim "$A" "$D2" "$T" "$P" 'TESTE-549/' > "$tmp/b" & b=$!
@@ -55,7 +60,7 @@ recusa "$A" "$D1" "$T" "$P" 'TESTE-549'
 afirma 'isolamento e identidade não alteram fila' "$(sql "select sum(tentativas) from public.enriquecimento_tarefas where id in ('$T','$V')")" 0
 
 # 5: pausa ainda não confirmada segura a reserva concorrente até commit.
-# A conexão escritora mantém ROW EXCLUSIVE enquanto a reserva espera SHARE.
+# A escritora e a reserva compartilham o advisory lock da loja; outra loja segue independente.
 psql -XqAt -v ON_ERROR_STOP=1 -c "begin; insert into public.produto_automacao(loja_id,produto_id,pausado) values ('$A','$P',true); select pg_sleep(2); commit;" > "$tmp/w" & w=$!
 # Confirma que a escritora adquiriu lock antes de iniciar a reserva.
 for i in $(seq 1 100); do
@@ -63,6 +68,7 @@ for i in $(seq 1 100); do
   sleep 0.02
 done
 [[ "$(sql "select count(*) from pg_locks where relation='public.produto_automacao'::regclass and mode='RowExclusiveLock' and granted")" != 0 ]]
+sql "set lock_timeout='500ms'; update public.produtos set sku='OUTRA-LOJA' where id='$Q'" >/dev/null
 recusa "$A" "$D1" "$T" "$P" 'TESTE-549/'
 wait "$w"
 sql "delete from public.produto_automacao where loja_id='$A' and produto_id='$P'; insert into public.produto_travas(loja_id,produto_id,estado) values ('$A','$P','bloqueado')" >/dev/null
@@ -86,7 +92,9 @@ echo 'ok: acesso direto sem service_role negado'
 # 8: lease vencida, terceira tentativa e limite absoluto.
 recusa "$A" "$D2" "$T" "$P" 'TESTE-549/'
 # Só o lojista pode escolher outro agente; a fixture representa um novo consentimento explícito.
-sql "update public.enriquecimento_tarefas set mcp_agente_autorizado='$D2' where id='$T'" >/dev/null
+revogar "$D1"
+limpar_vinculo
+conceder "$D2"
 sql "update public.enriquecimento_tarefas set status='reivindicada',tentativas=2,lease_por='$D1',lease_ate=now()-interval '1 minute' where id='$T'" >/dev/null
 r=$(claim "$A" "$D2" "$T" "$P" 'TESTE-549/')
 [[ "$r" == *'"ok": true'* ]]
@@ -95,7 +103,9 @@ sql "update public.enriquecimento_tarefas set lease_ate=now()-interval '1 minute
 recusa "$A" "$D2" "$T" "$P" 'TESTE-549/'
 afirma 'quarta tentativa proibida' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 3
 reset
-sql "update public.enriquecimento_tarefas set mcp_agente_autorizado='$D1' where id='$T'" >/dev/null
+revogar "$D2"
+limpar_vinculo
+conceder "$D1"
 # 9: proposta recente avulsa não é evidência; só a credencial/tentativa vigentes.
 concluir(){ psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select public.mcp_concluir_reserva('$A','$1','$T',$2,'$3')"; }
 propor(){ psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select public.mcp_propor_reserva('$A','$1','$T',$2,'codigo_propor',jsonb_build_object('p_loja','$A','p_produto','$P','p_tipo','oem','p_valor','TESTE549-OEM','p_fonte','catálogo sintético','p_confianca',0.8))"; }

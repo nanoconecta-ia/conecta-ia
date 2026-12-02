@@ -1,10 +1,10 @@
 -- CI descartável, aprovado para execução no PR #555; nunca em produção.
--- Não adicionar ao runner antes de revisão do SQL. A transação final desfaz fixtures/DDL.
+-- Reaplicação idempotente da migração versionada; a transação desfaz fixtures/DDL.
 \set ON_ERROR_STOP on
 do $$begin if current_database() not in ('conecta_teste','ci_tudo') then raise exception 'Banco descartável obrigatório';end if;end$$;
 begin;
-\ir ../../docs/conector-ia/porteiro-concessoes/MIGRACAO_PROPOSTA.sql
-\ir ../../docs/conector-ia/porteiro-concessoes/MIGRACAO_PROPOSTA.sql
+\ir ../migrations/20261202141309_mcp_concessoes_lojista.sql
+\ir ../migrations/20261202141309_mcp_concessoes_lojista.sql
 create or replace function public.afirma(ok boolean,msg text) returns void language plpgsql as $$begin if ok is distinct from true then raise exception 'FALHOU: %',msg;end if;raise notice 'ok: %',msg;end$$;
 insert into public.lojas(id,nome,slug) values ('fa600000-0000-0000-0000-000000000001','CI loja A','ci-concessao-a'),('fa600000-0000-0000-0000-000000000002','CI loja B','ci-concessao-b');
 insert into public.usuarios_loja(loja_id,user_id,papel) values ('fa600000-0000-0000-0000-000000000001','fa600000-0000-0000-0000-000000000003','lojista');
