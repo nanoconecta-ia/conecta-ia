@@ -12,13 +12,13 @@ const server=spawn(process.execPath,[painel+'node_modules/vite/bin/vite.js','--h
 let browser;
 try{
  for(let i=0;i<100;i++){try{if((await fetch('http://127.0.0.1:4182/.oauth-demo.html')).ok)break}catch{}await new Promise(ok=>setTimeout(ok,100))}
- browser=await chromium.launch({headless:true});const page=await browser.newPage(),erros=[],calls=[];let falha=false,mcpSemRenovacao=false,confirmarComSucesso=false;
+ browser=await chromium.launch({headless:true});const page=await browser.newPage(),erros=[],calls=[];let falha=false,mcpSemRenovacao=false,confirmarComSucesso=false,retornos=0;
  page.on('pageerror',e=>erros.push(e.message));
  await page.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url());
   if(u.hostname==='127.0.0.1'&&u.pathname==='/src/config.ts')return route.fulfill({contentType:'application/javascript',body:"export const SUPABASE_URL='https://oauth.local.invalid';export const SUPABASE_CHAVE_PUBLICAVEL='publica-sintetica';"});
   if(u.hostname==='127.0.0.1')return route.continue();
-  if(u.hostname==='cliente.example'){assert.equal(u.searchParams.get('state'),'state-sintetico');assert.equal(u.searchParams.get('code'),'c'.repeat(43));return route.fulfill({contentType:'text/html',body:'<h1>Retorno SIMULADO concluído</h1>'});}
+  if(u.hostname==='cliente.example'){assert.equal(u.pathname,'/callback');assert.equal(u.searchParams.get('state'),'state-sintetico');assert.equal(u.searchParams.get('code'),'c'.repeat(43));retornos++;return route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><meta charset="utf-8"><h1>Callback SIMULADO OK</h1>'});}
   assert.equal(u.hostname,'oauth.local.invalid');assert.equal(req.method(),'POST');
   const body=req.postDataJSON();calls.push({path:u.pathname,body});let data;
   if(u.pathname.endsWith('/oauth_pair_detalhe'))data=falha?null:{nome:'Cliente SIMULADO',redirect_uri:'https://cliente.example/callback',state:'state-sintetico',offline:!mcpSemRenovacao,recurso:mcpSemRenovacao?'conector-mcp':'conecta-gateway',escopos:mcpSemRenovacao?['mcp:leitura','mcp:propor']:['produtos:ler','bling:consultar'],duracao_min:mcpSemRenovacao?1440:60,lojas:[{id:'loja-A',nome:'Empresa A SIMULADA'}]};
@@ -58,7 +58,7 @@ try{
  await page.getByLabel('Ver produtos da loja',{exact:false}).uncheck();await page.getByLabel('Permitir renovação',{exact:false}).uncheck();
  const antes=calls.filter(c=>c.path.endsWith('/oauth_pair_aprovar')).length;
  await page.getByLabel('Confirme a senha da sua conta',{exact:true}).fill('senha-sintetica');
- await confirmar.click();try{await page.getByRole('heading',{name:'Retorno SIMULADO concluído'}).waitFor({timeout:10000});}catch(e){console.error('Retorno simulado não concluído:',{alertas:await page.getByRole('alert').allTextContents(),rpc:calls.map(c=>c.path),erros});throw e;}
+ try{await Promise.all([page.waitForURL(u=>u.origin==='https://cliente.example'&&u.pathname==='/callback',{timeout:15000}),confirmar.click()]);await page.getByRole('heading',{name:'Callback SIMULADO OK',exact:true}).waitFor({timeout:10000});assert.equal(retornos,1);assert.equal(new URL(page.url()).searchParams.get('state'),'state-sintetico');assert.equal(new URL(page.url()).searchParams.get('code'),'c'.repeat(43));}catch(e){console.error('Retorno simulado não concluído:',{retornos,host:new URL(page.url()).hostname,alertas:await page.getByRole('alert').allTextContents(),rpc:calls.map(c=>c.path),erros});throw e;}
  assert.equal(calls.filter(c=>c.path.endsWith('/oauth_pair_aprovar')).length,antes+1);
  assert.deepEqual(erros,[]);assert.equal(antes,2);
  console.log('Consentimento nativo em 1440/390px: permissões e renovação reduzíveis, empresa exata e falha de autenticação bloqueiam autorização. SIMULADO.');
