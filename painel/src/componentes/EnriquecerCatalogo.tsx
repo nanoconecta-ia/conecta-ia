@@ -1,6 +1,7 @@
 import { SeletorAgenteMcp } from "./SeletorAgenteMcp.tsx";
 import { verificarAgenteMcp } from "../lib/reconexaoMcp.ts";
 import { useEffect, useState } from "react";
+import { IconeMA } from "./IconeMA.tsx";
 import { supabase } from "../supabase.ts";
 import type { Loja } from "../lib/dados.ts";
 import type { EscopoCatalogo } from "../../../supabase/functions/_shared/agente/catalogo_lotes.ts";
@@ -17,22 +18,25 @@ interface Relatorio {
 const nomeEscopo = (e: EscopoCatalogo) => e === "selecionados" ? "selecionados" : "todos os ativos";
 
 export function EnriquecerCatalogo({
-  loja, idsSelecionados,
-}: { loja: Loja; idsSelecionados: readonly string[] }) {
+  loja, idsSelecionados, abertura=0, individual=false, aoOcupado,
+}: { loja: Loja; idsSelecionados: readonly string[]; abertura?:number; individual?:boolean; aoOcupado?:(v:boolean)=>void }) {
   const [agenteMcp,setAgenteMcp]=useState("");
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useState(abertura>0);
   const [escopo, setEscopo] = useState<EscopoCatalogo>("selecionados");
-  const [limite, setLimite] = useState(10);
+  const [limite, setLimite] = useState(individual?1:10);
   const [previa, setPrevia] = useState<Relatorio | null>(null);
   const [mensagem, setMensagem] = useState("");
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const chaveSelecao = idsSelecionados.join("|");
+  useEffect(()=>{if(abertura)setAberto(true);},[abertura]);
+  useEffect(()=>{aoOcupado?.(ocupado);},[aoOcupado,ocupado]);
   useEffect(() => {
     setPrevia(null); setErro(""); setMensagem("");
   }, [loja.id,escopo,limite,chaveSelecao]);
 
   async function consultar(confirmar: boolean) {
+    if(ocupado||(individual&&(escopo!=="selecionados"||idsSelecionados.length!==1)))return;
     setOcupado(true);setErro("");setMensagem("");
     try {
       const body = {
@@ -64,7 +68,7 @@ export function EnriquecerCatalogo({
 
   async function solicitarMcp() {
     const ids=[...idsSelecionados].slice(0,limite);
-    if(escopo!=="selecionados"||!ids.length||ocupado||!agenteMcp)return;
+    if(escopo!=="selecionados"||!ids.length||ocupado||!agenteMcp||(individual&&idsSelecionados.length!==1))return;
     setOcupado(true);setErro("");setMensagem("");
     try {
       if(!await verificarAgenteMcp(()=>supabase.rpc("mcp_agentes_enriquecimento",{p_loja:loja.id}),agenteMcp)){
@@ -80,20 +84,20 @@ export function EnriquecerCatalogo({
   return <section className="catalogo-enriquecer" aria-label="Enriquecimento técnico com aprovação do Nano">
     <div className="catalogo-enriquecer-topo">
       <div>
-        <strong><span aria-hidden="true">✦</span> Enriquecer cadastro com Nano.IA</strong>
+        <strong className="ma-enriquecer-titulo">{loja.slug==="mobis"?<IconeMA id="raiz.engineering" tamanho={32} variante="aco"/>:<span aria-hidden="true">✦</span>} Enriquecer cadastro com Nano.IA</strong>
         <p>Primeiro identidade, OEM, descrições, taxonomia e aplicações. Imagens só depois, usando a ficha técnica como evidência. Nenhuma alteração automática no Bling.</p>
       </div>
-      <button type="button" className="sec" onClick={()=>setAberto(x=>!x)}
+      <button type="button" className="sec" disabled={ocupado} onClick={()=>setAberto(x=>!x)}
         aria-expanded={aberto}>{aberto?"Fechar controle":"Abrir enriquecimento"}</button>
     </div>
     {aberto && <div className="catalogo-enriquecer-corpo">
       <div role="group" aria-label="Escopo de enriquecimento" className="catalogo-enriquecer-opcoes">
         <label><input type="radio" checked={escopo==="selecionados"} onChange={()=>setEscopo("selecionados")}/>
           Selecionados ({idsSelecionados.length})</label>
-        <label><input type="radio" checked={escopo==="todos_ativos"} onChange={()=>setEscopo("todos_ativos")}/>
-          Todos os ativos da loja (não só os 100 carregados)</label>
+        {!individual&&<label><input type="radio" checked={escopo==="todos_ativos"} onChange={()=>setEscopo("todos_ativos")}/>
+          Todos os ativos da loja (não só os 100 carregados)</label>}
         <label>Máximo por confirmação
-          <select value={limite} onChange={e=>setLimite(Number(e.target.value))}>
+          <select value={limite} disabled={individual||ocupado} onChange={e=>setLimite(Number(e.target.value))}>
             <option value={1}>1 produto</option>
             <option value={10}>10 produtos</option>
             <option value={25}>25 produtos</option>

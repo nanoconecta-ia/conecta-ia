@@ -164,3 +164,33 @@
 @media(max-width:1000px){.catalogo-nos-blocos{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){.catalogo-nos-blocos{grid-template-columns:1fr 1fr;padding:8px;gap:7px}.catalogo-nos-blocos>div{padding:9px}
   .catalogo-nos-blocos strong{font-size:.78rem}.catalogo-nos-blocos span,.catalogo-nos-blocos small{font-size:.69rem}}
+
+/* MA Display no espelho ERP — mesmos ativos versionados e tokens da interface aprovada.
+   Ícone de categoria não é fotografia de produto; as permissões permanecem no servidor. */
+[data-catalogo-erp-layout="ma-display"] .catalogo-intro{background-image:var(--ma-film-brush),linear-gradient(112deg,#1f2327,#343a40);border:1px solid #737980;box-shadow:var(--sombra)}
+[data-catalogo-erp-layout="ma-display"] .catalogo-intro h1 em,[data-catalogo-erp-layout="ma-display"] .catalogo-sobretitulo{color:#eaf2f6}
+[data-catalogo-erp-layout="ma-display"] .catalogo-abrir-bling{background:#fff;color:#1f2327}
+.ma-erp-acoes{position:sticky;top:66px;z-index:15;display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;background:var(--cartao);border:1px solid var(--borda);border-radius:12px;padding:7px;box-shadow:var(--sombra)}
+.ma-erp-acoes a,.ma-erp-acoes button,.ma-acao-enriquecer{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;min-height:44px;border:1px solid var(--borda-forte);border-radius:9px;font-weight:750;font-size:.8rem;padding:6px 9px;white-space:normal;text-decoration:none}
+.ma-erp-acoes a{color:var(--texto);background:var(--cartao)}
+.ma-erp-acoes .ma-acao-enriquecer,[data-catalogo-erp-layout="ma-display"] .ma-erp-individual .ma-acao-enriquecer{background:var(--ma-film-brush),linear-gradient(150deg,#33383d,#1f2327)!important;color:#fff!important;border-color:#7a8187}
+.ma-acao-enriquecer:disabled{opacity:.48;cursor:not-allowed}
+.ma-erp-enriquecimento{scroll-margin-top:145px;min-width:0}
+.ma-erp-alvo{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border:1px solid var(--borda);padding:12px;border-radius:10px;background:var(--realce);margin-bottom:8px}
+.ma-enriquecer-titulo,.ma-erp-categoria,[data-catalogo-erp-layout="ma-display"] .catalogo-sku{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ma-erp-categoria{font-size:.75rem;color:var(--suave)}
+.ma-erp-filtros{display:grid;gap:10px;padding:14px;border:1px solid var(--borda);border-radius:14px;background:var(--cartao);min-width:0}
+.ma-erp-filtros small,.ma-erp-bloqueio{color:var(--suave);font-size:.75rem;line-height:1.4}
+.ma-erp-sistemas{display:flex;flex-wrap:wrap;gap:7px}
+.ma-erp-sistemas button{display:flex;align-items:center;gap:6px;font-size:.75rem;min-height:44px;max-width:100%;white-space:normal;background:var(--cartao);color:var(--texto);border:1px solid var(--borda);border-radius:9px}
+.ma-erp-sistemas button[aria-pressed="true"]{border-color:var(--marca);box-shadow:inset 0 -2px var(--marca)}
+.ma-erp-filtros label{display:grid;gap:4px;font-size:.8rem;max-width:340px}
+.ma-erp-filtros select{max-width:100%;min-height:44px}
+[data-ma-produto="true"]{border-radius:12px;border-top:3px solid #8d949a;gap:9px;padding:14px}
+[data-ma-produto="true"] .catalogo-nome-abrir{padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;min-height:0!important}
+[data-ma-produto="true"] .catalogo-sku small{font-family:inherit;font-weight:500;color:var(--suave)}
+[data-ma-produto="true"] .catalogo-produto-icone{background:#fff;border:1px solid var(--borda);border-radius:10px}
+[data-ma-produto="true"] .catalogo-produto-acoes button{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.ma-erp-individual{display:grid;gap:4px;flex:1 1 100%}
+.ma-erp-bloqueio{display:block;overflow-wrap:anywhere}
+@media(max-width:780px){.ma-erp-acoes{top:58px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:4px;padding:5px}.ma-erp-acoes a,.ma-erp-acoes button{font-size:.69rem;gap:3px;padding:4px;min-width:0;flex-direction:column;text-align:center}.ma-erp-enriquecimento{scroll-margin-top:155px}.ma-erp-filtros{padding:10px}.ma-erp-sistemas button{font-size:.72rem}.ma-erp-individual button{width:100%}}

@@ -14,6 +14,8 @@ import { Icone } from "../componentes/Icone.tsx";
 import { GaleriaProduto } from "../componentes/GaleriaProduto.tsx";
 import "./catalogo-workspace.css";
 import { IconePeca } from "../componentes/IconePeca.tsx";
+import { IconeMA } from "../componentes/IconeMA.tsx";
+import { iconeMAParaPeca } from "../lib/maIcones.ts";
 import { iconeDaCategoria } from "../lib/icones.ts";
 import { pedirAoNanoNaConversa } from "../lib/contextoPagina.ts";
 import { publicarSelecao } from "../lib/contextoVivo.ts";
@@ -39,6 +41,12 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
   const [idsRecorte,setIdsRecorte]=useState<string[]|null>(null);
   const impedirCompartilhar=useRef(false);
   const [pausados, setPausados] = useState<Set<string>>(new Set());
+  const [alvoIndividual,setAlvoIndividual]=useState<string|null>(null);
+  const [aberturaEnriquecer,setAberturaEnriquecer]=useState(0);
+  const [enriquecendo,setEnriquecendo]=useState(false);
+  const painelEnriquecer=useRef<HTMLDivElement>(null);
+  const [marcaRecorte,setMarcaRecorte]=useState("");
+  const [sistemaRecorte,setSistemaRecorte]=useState("");
   // Sistema de enriquecimento indexado: o Nano precisa saber o que o lojista seleciona, então o compartilhamento NASCE LIGADO e lembra a escolha (por loja).
   // O interruptor continua visível: o lojista pode desligar, e a escolha dele é respeitada nas próximas sessões.
   const chaveCompartilhar = `nano:contexto:compartilhar:${loja.id}`;
@@ -258,7 +266,29 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
   }, [itens, categorias, nos, totalBanco, buscaAplicada]);
   useEffect(() => { if (mapa) publicar("/catalogo", "Catálogo", mapa); return () => despublicar("/catalogo"); }, [mapa]);
   const totais = contagens(itens ?? [], idsListados);
-  const visiveis = filtrar(itens ?? [], filtro, idsListados);
+  const recorte = filtrar(itens ?? [], filtro, idsListados);
+  const sistemaDoProduto=(p:Produto)=>{
+    let n=p.taxonomia_no_id?nos.get(p.taxonomia_no_id):undefined;
+    const visitados=new Set<string>();
+    while(n?.pai_id&&nos.has(n.pai_id)&&!visitados.has(n.id)){visitados.add(n.id);n=nos.get(n.pai_id);}
+    return n;
+  };
+  const marcasRecorte=[...new Set(recorte.map(p=>p.marca).filter((m):m is string=>!!m?.trim()))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+  const sistemasRecorte=[...new Map(recorte.flatMap(p=>{const n=sistemaDoProduto(p);return n?[[n.id,n] as const]:[]})).values()].sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
+  const marcaAtual=marcasRecorte.includes(marcaRecorte)?marcaRecorte:"";
+  const sistemaAtual=sistemasRecorte.some(n=>n.id===sistemaRecorte)?sistemaRecorte:"";
+  const visiveis = recorte.filter(p=>(!marcaAtual||p.marca===marcaAtual)&&(!sistemaAtual||sistemaDoProduto(p)?.id===sistemaAtual));
+  const elegivelMcp=(p:Produto)=>p.situacao==="A"&&!pausados.has(p.id)&&!erroConsulta&&!carregando&&!recuperandoContexto;
+  const alvoProduto=itens?.find(p=>p.id===alvoIndividual);
+  const idsMcp=alvoIndividual?(alvoProduto&&elegivelMcp(alvoProduto)?[alvoProduto.id]:[]):(itens??[]).filter(p=>selecionados.has(p.id)&&elegivelMcp(p)).map(p=>p.id);
+  function abrirEnriquecimento(p?:Produto){
+    if(enriquecendo||recuperandoContexto||(p&&!elegivelMcp(p)))return;
+    setAlvoIndividual(p?.id??null);setAberturaEnriquecer(v=>v+1);
+  }
+  useEffect(()=>{if(aberturaEnriquecer)painelEnriquecer.current?.scrollIntoView({block:"start",behavior:"instant"});},[aberturaEnriquecer]);
+  const iconeProduto=(p:Produto)=>{const n=p.taxonomia_no_id?nos.get(p.taxonomia_no_id):undefined;return n?iconeMAParaPeca(iconeDaCategoria(n.slug,n.nome)):"modulo.catalogo";};
+  const motivoBloqueio=(p:Produto)=>p.situacao!=="A"?"Produto "+situacaoTexto(p.situacao)+" · não elegível":pausados.has(p.id)?"Automação pausada":erroConsulta||carregando?"Aguardando conferência do espelho":recuperandoContexto?"Recuperando contexto":"";
+  function acaoEnriquecer(p:Produto){return <button type="button" className="ma-acao-enriquecer" aria-label={`Enriquecer produto ${p.sku??p.nome??""}`} disabled={enriquecendo||!elegivelMcp(p)} title={motivoBloqueio(p)||"Abre a seleção individual; não envia tarefas automaticamente"} onClick={()=>abrirEnriquecimento(p)}><IconeMA id="raiz.engineering" tamanho={26} variante="aco"/><span>Enriquecer</span></button>;}
   const faltamProdutos = !idsRecorte && itens !== null && existemMaisProdutos(itens.length, totalBanco, ultimoLote);
   const pesquisaPendente = busca.trim() !== buscaAplicada;
   const resumo = resumoDoLote(itens ?? []);
@@ -284,7 +314,8 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
   }
   function abrirFicha(id:string|null){setFichaId(id);salvarContexto([...selecionados],id);}
   function recuperarContexto(){
-    if(!contexto.salvo||carregando||recuperandoContexto)return;
+    if(!contexto.salvo||carregando||recuperandoContexto||enriquecendo)return;
+    setAlvoIndividual(null);setMarcaRecorte("");setSistemaRecorte("");
     const c=contexto.salvo;
     impedirCompartilhar.current=true;setCompartilharEstado(false);setAvisoContexto("");setStatusContexto("");
     setVersaoContexto(v=>v+1);setSelecionados(new Set());setFichaId(null);
@@ -301,10 +332,11 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
   };
 
   return (
-    <div className={ficha ? "catalogo-workspace catalogo-workspace--com-ficha" : "catalogo-workspace"}>
+    <div className={ficha ? "catalogo-workspace catalogo-workspace--com-ficha" : "catalogo-workspace"} data-catalogo-erp-layout={loja.slug==="mobis"?"ma-display":undefined}>
+      {loja.slug==="mobis"&&<nav className="ma-erp-acoes" aria-label="Ações MA Display do catálogo"><button type="button" className="ma-acao-enriquecer" disabled={enriquecendo||recuperandoContexto} onClick={()=>abrirEnriquecimento()}><IconeMA id="raiz.engineering" tamanho={30} variante="aco"/><span>Enriquecer catálogo</span></button><a href="#/fila"><IconeMA id="modulo.revisao" tamanho={28} variante="aco"/><span>Porteiro</span></a><a href="#/catalogo-aplicacao"><IconeMA id="tipo.aplicacao" tamanho={28} variante="aco"/><span>Aplicações</span></a></nav>}
       <header className="catalogo-intro">
         <div>
-          <span className="catalogo-sobretitulo"><Icone nome="catalogo" tamanho={16} /> INTELIGÊNCIA DE PRODUTOS · ERP BLING</span>
+          <span className="catalogo-sobretitulo">{loja.slug==="mobis"?<IconeMA id="modulo.catalogo" tamanho={28} variante="aco"/>:<Icone nome="catalogo" tamanho={16}/>} MA DISPLAY · INTELIGÊNCIA DE PRODUTOS · ERP BLING</span>
           <h1>Catálogo <em>técnico.</em></h1>
           <p>Explore os produtos espelhados, identifique campos pendentes e abra a ficha de cada peça. O Bling é a fonte oficial; o Nano.IA propõe complementos, sujeitos à aprovação.</p>
         </div>
@@ -324,12 +356,12 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
         </div>
       </section>
       <section className="catalogo-resumo" aria-label="Indicadores do lote carregado">
-        <div><Icone nome="catalogo" tamanho={22}/><strong>{itens === null ? "…" : resumo.carregados.toLocaleString("pt-BR")}</strong><span>Produtos carregados</span></div>
-        <div><Icone nome="loja" tamanho={22}/><strong>{itens === null ? "…" : resumo.publicados.toLocaleString("pt-BR")}</strong><span>Na vitrine</span></div>
-        <div><Icone nome="escudo" tamanho={22}/><strong>{itens === null ? "…" : resumo.inativos.toLocaleString("pt-BR")}</strong><span>Inativos/excluídos</span></div>
-        <div><Icone nome="imagem" tamanho={22}/><strong>{itens === null ? "…" : resumo.semImagem.toLocaleString("pt-BR")}</strong><span>Sem imagem no espelho</span></div>
+        <div>{loja.slug==="mobis"?<IconeMA id="modulo.catalogo" tamanho={38} variante="aco"/>:<Icone nome="catalogo" tamanho={22}/>}<strong>{itens === null ? "…" : resumo.carregados.toLocaleString("pt-BR")}</strong><span>Produtos carregados</span></div>
+        <div>{loja.slug==="mobis"?<IconeMA id="raiz.vitrine" tamanho={38} variante="aco"/>:<Icone nome="loja" tamanho={22}/>}<strong>{itens === null ? "…" : resumo.publicados.toLocaleString("pt-BR")}</strong><span>Na vitrine</span></div>
+        <div>{loja.slug==="mobis"?<IconeMA id="raiz.auditor" tamanho={38} variante="aco"/>:<Icone nome="escudo" tamanho={22}/>}<strong>{itens === null ? "…" : resumo.inativos.toLocaleString("pt-BR")}</strong><span>Inativos/excluídos</span></div>
+        <div>{loja.slug==="mobis"?<IconeMA id="modulo.imagens" tamanho={38} variante="aco"/>:<Icone nome="imagem" tamanho={22}/>}<strong>{itens === null ? "…" : resumo.semImagem.toLocaleString("pt-BR")}</strong><span>Sem imagem no espelho</span></div>
       </section>
-      <ContextoMcpLocal contexto={contexto} ocupado={carregando||recuperandoContexto||!!ocupado} aoRecuperar={recuperarContexto} aoSalvar={()=>salvarContexto()} resultado={resultadoContexto}/>
+      <ContextoMcpLocal contexto={contexto} ocupado={carregando||recuperandoContexto||!!ocupado||enriquecendo} aoRecuperar={recuperarContexto} aoSalvar={()=>salvarContexto()} resultado={resultadoContexto}/>
       {idsRecorte&&<div role="note" className="catalogo-informacao">Exibindo apenas o recorte recuperado, validado pelo servidor. <button type="button" className="sec" disabled={carregando} onClick={()=>{setIdsRecorte(null);setSelecionados(new Set());setFichaId(null);setResultadoContexto("");}}>Voltar à pesquisa completa</button></div>}
       <div className="catalogo-barra">
         <label className="catalogo-pesquisa"><span>{modoBusca==="oem"?"Buscar referência OEM, inclusive proposta a confirmar":"Buscar SKU, nome, marca, GTIN e descrição em todo o espelho"}</span>
@@ -356,6 +388,7 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
           </button>
         ))}
       </div>
+      {loja.slug==="mobis"&&<section className="ma-erp-filtros" aria-label="Categorias e marcas do recorte"><strong>MA DISPLAY · Categorias e marcas presentes</strong><small>Somente produtos carregados. Aplicações e montadoras são verificadas na tela Aplicações.</small><div className="ma-erp-sistemas" role="group" aria-label="Sistemas cadastrados"><button type="button" aria-pressed={!sistemaAtual} onClick={()=>setSistemaRecorte("")}><IconeMA id="sistema.todas" tamanho={28}/>Todos</button>{sistemasRecorte.map(n=><button type="button" key={n.id} aria-pressed={sistemaAtual===n.id} onClick={()=>setSistemaRecorte(n.id)}><IconeMA id={iconeMAParaPeca(iconeDaCategoria(n.slug,n.nome))} tamanho={36} apresentacao="realista"/>{n.nome}</button>)}</div><label>Marca da autopeça<select value={marcaAtual} onChange={e=>setMarcaRecorte(e.target.value)}><option value="">Todas as marcas</option>{marcasRecorte.map(m=><option key={m} value={m}>{m}</option>)}</select></label></section>}
       <p className="catalogo-informacao" role="note"><Icone nome="escudo" tamanho={18} /><span>A pesquisa é feita no espelho da <strong>sua loja</strong> em lotes de 100. Os indicadores e filtros técnicos mostram apenas os produtos <strong>já carregados</strong>; use "Carregar mais" para continuar. Custos e fornecedores não são exibidos. Publicação e pausa continuam sob aprovação do lojista.</span></p>
 
       {modoBusca==="oem" && avisoOem && <p className="catalogo-informacao" role="note"><Icone nome="escudo" tamanho={18}/><span>{avisoOem}</span></p>}
@@ -372,7 +405,10 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
           <button className="sec" disabled={ocupado === "lote"} onClick={() => void automacao(false)}>Retomar cadastro automático</button>
         </div>
       )}
-      <EnriquecerCatalogo key={versaoContexto} loja={loja} idsSelecionados={recuperandoContexto?[]:[...selecionados]} />
+      <div ref={painelEnriquecer} className="ma-erp-enriquecimento">
+        {alvoIndividual&&<div className="ma-erp-alvo"><strong>Enriquecimento individual · {alvoProduto?.sku??"Produto indisponível"}</strong><button type="button" className="sec" disabled={enriquecendo} onClick={()=>abrirEnriquecimento()}>Voltar ao lote</button></div>}
+        <EnriquecerCatalogo key={versaoContexto+":"+(alvoIndividual??"lote")} loja={loja} idsSelecionados={idsMcp} abertura={aberturaEnriquecer} individual={!!alvoIndividual} aoOcupado={setEnriquecendo}/>
+      </div>
       {itens === null ? <p className="suave">Carregando…</p> : itens.length === 0 ? <p className="suave">Nenhum produto encontrado nesta pesquisa. Confira a busca ou a conexão com o Bling.</p> : visiveis.length === 0 ? <p className="suave">Nenhum produto corresponde à busca e ao filtro selecionados.</p> : vista === "tabela" ? (
         <div className="rolagem catalogo-rolagem">
           <table>
@@ -383,12 +419,12 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
                   aria-label={`Abrir galeria de ${p.nome??p.sku??"produto"}`}
                   onClick={()=>abrirFicha(p.id)}>{p.imagemPrincipal
                     ? <img src={p.imagemPrincipal} loading="lazy" referrerPolicy="no-referrer" alt=""/>
-                    : <Icone nome="imagem" tamanho={24}/>}</button></td>
+                    : loja.slug==="mobis"?<IconeMA id={iconeProduto(p)} tamanho={42} variante="aco" titulo="Categoria — sem foto aprovada"/>:<Icone nome="imagem" tamanho={24}/>}</button></td>
                 <td><button type="button" className="catalogo-nome-abrir" onClick={()=>abrirFicha(p.id)}
                   title="Abrir ficha, aplicações e imagens deste produto">{p.nome??"Produto sem nome"}</button>{p.situacao !== "A" && <>{" "}<span className="selo atencao">{situacaoTexto(p.situacao)}</span></>}{pausados.has(p.id) && <>{" "}<span className="selo atencao">automação parada</span></>}</td><td>{p.marca ?? "—"}</td>
                 <td>{semCategoria(p, idsListados) ? <span className="selo atencao">sem categoria</span> : categorias.get(p.categoria_bling_id ?? "") ?? "—"}</td><td>{p.taxonomia_no_id ? nomeNo(p.taxonomia_no_id) : <span className="selo atencao">sem lugar</span>}</td><td>{brl(p.preco)}</td><td>{p.estoque ?? "—"}</td>
                 <td>{camposFaltando(p).length === 0 ? <span className="selo ok">sem lacunas verificadas</span> : camposFaltando(p).join(", ")}</td>
-                <td><button type="button" className="sec" onClick={() => abrirFicha(p.id)}>Ver ficha</button></td>
+                <td><button type="button" className="sec" onClick={() => abrirFicha(p.id)}>Ver ficha</button>{loja.slug==="mobis"&&<>{acaoEnriquecer(p)}{motivoBloqueio(p)&&<small className="ma-erp-bloqueio">{motivoBloqueio(p)}</small>}</>}</td>
                 <td>
                   <span className={`selo ${p.publicado ? "ok" : "atencao"}`}>{p.publicado ? "visível" : "oculto"}</span>{" "}
                   {p.publicado && p.sku && <a className="catalogo-site-link"
@@ -404,17 +440,17 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
       ) : (
         <div className="catalogo-grade" aria-label="Produtos em cartões">
           {visiveis.map((p) => (
-            <article className="catalogo-produto" key={p.id}>
+            <article className="catalogo-produto" data-ma-produto={loja.slug==="mobis"?"true":undefined} key={p.id}>
               <div className="catalogo-produto-topo">
                 <button type="button" className="catalogo-produto-icone catalogo-foto-cartao"
                   aria-label={`Abrir imagens de ${p.nome??p.sku??"produto"}`} onClick={()=>abrirFicha(p.id)}>
                   {p.imagemPrincipal ? <img src={p.imagemPrincipal} alt="" loading="lazy" referrerPolicy="no-referrer" />
-                    : <Icone nome="imagem" tamanho={29}/>}</button>
+                    : loja.slug==="mobis"?<IconeMA id={iconeProduto(p)} tamanho={52} variante="aco" titulo="Categoria — sem foto aprovada"/>:<Icone nome="imagem" tamanho={29}/>}</button>
                 <span className={`selo ${p.situacao === "A" ? "ok" : "atencao"}`}>{situacaoTexto(p.situacao)}</span>
               </div>
-              <span className="catalogo-sku">{p.sku ?? "SKU não cadastrado"}</span>
+              <span className="catalogo-sku">{loja.slug==="mobis"&&<IconeMA id="tipo.sku" tamanho={22} variante="aco"/>}{p.sku ?? "SKU não cadastrado"}{loja.slug==="mobis"&&!p.imagemPrincipal&&<small> · Sem foto aprovada</small>}</span>
               <h2><button type="button" className="catalogo-nome-abrir" onClick={()=>abrirFicha(p.id)}>{p.nome??"Produto sem nome"}</button></h2>
-              <span className="catalogo-marca">{p.marca ?? "Marca pendente"}</span>
+              <span className="catalogo-marca">{p.marca ?? "Marca pendente"}</span>{loja.slug==="mobis"&&<span className="ma-erp-categoria"><IconeMA id={iconeProduto(p)} tamanho={28} variante="aco"/>{p.taxonomia_no_id&&nos.has(p.taxonomia_no_id)?nomeNo(p.taxonomia_no_id):"Taxonomia a conferir"}</span>}
               <div className="catalogo-produto-numeros">
                 <div><small>Preço no espelho</small><strong>{brl(p.preco)}</strong></div>
                 <div><small>Estoque no espelho</small><strong>{p.estoque ?? "—"}</strong></div>
@@ -425,8 +461,8 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
                 {camposFaltando(p).length > 0 && <span className="selo atencao">Falta: {camposFaltando(p).slice(0,3).join(", ")}{camposFaltando(p).length > 3 ? "…" : ""}</span>}
               </div>
               <div className="catalogo-produto-acoes">
-                <label><input type="checkbox" checked={selecionados.has(p.id)} onChange={() => selecionar(alternar(selecionados, p.id))} /> Selecionar</label>
-                <button type="button" className="sec" onClick={() => abrirFicha(p.id)}>Ver ficha técnica</button>
+                <label><input type="checkbox" aria-label={`Selecionar ${p.sku??p.nome??"produto"}`} checked={selecionados.has(p.id)} onChange={() => selecionar(alternar(selecionados, p.id))} /> Selecionar</label>
+                <button type="button" className="sec" onClick={() => abrirFicha(p.id)}>{loja.slug==="mobis"&&<IconeMA id="tipo.componente" tamanho={25}/>}Ver ficha técnica</button>{loja.slug==="mobis"&&<div className="ma-erp-individual">{acaoEnriquecer(p)}{motivoBloqueio(p)&&<small className="ma-erp-bloqueio">{motivoBloqueio(p)}</small>}</div>}
                 <a className="sec" href={"#/studio?produto="+encodeURIComponent(p.id)}>Abrir no Studio</a>
                 {p.publicado && p.sku && <a className="sec"
                   href={`#/p/${encodeURIComponent(loja.slug)}/${encodeURIComponent(p.sku)}`}>Ver no site</a>}
@@ -462,7 +498,7 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
             </dl>
             <div className="catalogo-ficha-tax">
               <strong>Posição na taxonomia</strong>
-              <p className="catalogo-ficha-caminho"><IconePeca nome={iconeDaCategoria(nos.get(ficha.taxonomia_no_id ?? "")?.slug, nos.get(ficha.taxonomia_no_id ?? "")?.nome)} tamanho={24} /> <span>{nomeNo(ficha.taxonomia_no_id)}</span></p>
+              <p className="catalogo-ficha-caminho">{loja.slug==="mobis"?<IconeMA id={iconeProduto(ficha)} tamanho={34} variante="aco"/>:<IconePeca nome={iconeDaCategoria(nos.get(ficha.taxonomia_no_id ?? "")?.slug, nos.get(ficha.taxonomia_no_id ?? "")?.nome)} tamanho={24}/>} <span>{nomeNo(ficha.taxonomia_no_id)}</span></p>
               <label>Propor outra posição
                 <select value={noSugerido} onChange={(e) => setNoSugerido(e.target.value)}>
                   <option value="">Manter a atual</option>
