@@ -1,4 +1,5 @@
 import { SeletorAgenteMcp } from "./SeletorAgenteMcp.tsx";
+import { verificarAgenteMcp } from "../lib/reconexaoMcp.ts";
 import { useEffect, useState } from "react";
 import { supabase } from "../supabase.ts";
 import type { Loja } from "../lib/dados.ts";
@@ -66,6 +67,9 @@ export function EnriquecerCatalogo({
     if(escopo!=="selecionados"||!ids.length||ocupado||!agenteMcp)return;
     setOcupado(true);setErro("");setMensagem("");
     try {
+      if(!await verificarAgenteMcp(()=>supabase.rpc("mcp_agentes_enriquecimento",{p_loja:loja.id}),agenteMcp)){
+        setAgenteMcp("");setErro("Agente indisponível. Reconecte e selecione a autorização válida. Produtos selecionados preservados; nada foi reenviado.");return;
+      }
       const {data,error}=await supabase.functions.invoke("enriquecimento-fila",{body:{loja_id:loja.id,acao:"enfileirar_mcp",escopo:"selecionados",produto_ids:ids,confirmar:true,agente_mcp:agenteMcp,limite}});
       if(error||data?.ok!==true||!Array.isArray(data.tarefas)||!Array.isArray(data.ignoradas)){setErro("Pedido MCP não confirmado. Confira a fila antes de repetir.");return;}
       setMensagem(data.tarefas.length+" produto(s) com solicitação persistente; "+data.ignoradas.length+" não elegível(is). Aguardando consumo do agente MCP.");

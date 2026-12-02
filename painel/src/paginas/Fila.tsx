@@ -1,4 +1,5 @@
 import { SeletorAgenteMcp } from "../componentes/SeletorAgenteMcp.tsx";
+import { verificarAgenteMcp, estadoReservaMcp, podeEncerrarReservaMcp } from "../lib/reconexaoMcp.ts";
 import { useEffect, useState } from "react";
 import { supabase } from "../supabase.ts";
 import type { Loja } from "../lib/dados.ts";
@@ -76,6 +77,8 @@ function resumo(p:Produto,d:Dados){
 export function Fila({loja}:{loja:Loja}){
  const [dados,setDados]=useState<Dados|null>(null),[erro,setErro]=useState(""),[ciclo,setCiclo]=useState(0),[aberto,setAberto]=useState<string|null>(null),[ocupado,setOcupado]=useState(""),[pode,setPode]=useState(false),[selecionados,setSelecionados]=useState<string[]>([]),[lote,setLote]=useState(10),[busca,setBusca]=useState("");
  const [agenteMcp,setAgenteMcp]=useState("");
+ const [agoraMcp,setAgoraMcp]=useState(Date.now());
+ useEffect(()=>{const t=window.setInterval(()=>setAgoraMcp(Date.now()),20_000);return()=>window.clearInterval(t)},[]);
  const [envio,setEnvio]=useState(false),[avisoMcp,setAvisoMcp]=useState("");
  const recarregar=()=>setCiclo(c=>c+1);
  useEffect(()=>{setAvisoMcp("");},[loja.id]);
@@ -96,7 +99,7 @@ export function Fila({loja}:{loja:Loja}){
   }catch{setErro("Falha ao registrar a decisão.");}finally{setOcupado("");}
  }
  async function encerrarMcp(tarefa:TarefaMcp){
-  if(!pode||envio||!window.confirm("Encerrar esta tarefa pendente ou vencida? O histórico será preservado. Se necessário, solicite uma nova tarefa ao agente autorizado."))return;
+  if(!pode||envio||!podeEncerrarReservaMcp(tarefa)||!window.confirm("Encerrar esta tarefa pendente ou vencida? O histórico será preservado. Se necessário, solicite uma nova tarefa ao agente autorizado."))return;
   setEnvio(true);setAvisoMcp("");
   try{
    const r=await supabase.rpc("mcp_encerrar_tarefa",{p_loja:loja.id,p_tarefa:tarefa.id,p_produto:tarefa.produto_id});
@@ -109,6 +112,9 @@ export function Fila({loja}:{loja:Loja}){
   if(!pode||envio||!alvos.length||!agenteMcp)return;
   setEnvio(true);setAvisoMcp("");
   try{
+   if(!await verificarAgenteMcp(()=>supabase.rpc("mcp_agentes_enriquecimento",{p_loja:loja.id}),agenteMcp)){
+    setAgenteMcp("");setAvisoMcp("Agente indisponível. Reconecte e selecione a autorização válida. O contexto e a fila foram preservados; nada foi reenviado.");return;
+   }
    const r=await supabase.functions.invoke("enriquecimento-fila",{body:{loja_id:loja.id,acao:"enfileirar_mcp",escopo:"selecionados",produto_ids:alvos.map(g=>g.p.id),confirmar:true,agente_mcp:agenteMcp,limite:id?1:lote}});
    if(r.error||r.data?.ok!==true||!Array.isArray(r.data.tarefas)||!Array.isArray(r.data.ignoradas)){setAvisoMcp("Solicitação não confirmada. Confira a fila antes de repetir.");return;}
    setAvisoMcp(r.data.tarefas.length+" produto(s) com tarefa registrada ("+r.data.criadas+" nova(s)); "+r.data.ignoradas.length+" não elegível(is). Aguardando consumo pelo plugin.");
@@ -127,14 +133,14 @@ export function Fila({loja}:{loja:Loja}){
   {dados&&<div className="ap-metricas">{[["Aguardando agente","na_fila"],["Reservadas pelo agente","reivindicada"],["Pesquisa encerrada","concluida"],["Bloqueadas/falhas","falhou"]].map(([nome,estado])=><article key={estado}><span>{nome}</span><strong>{dados.tarefas.filter(t=>t.status===estado).length}</strong></article>)}</div>}
   <EnriquecerCatalogo loja={loja} idsSelecionados={idsValidos.slice(0,lote)}/>
   {dados===null?<p>{erro?"Fila indisponível.":"Carregando…"}</p>:<div className="rolagem"><table><thead><tr><th>Selecionar</th><th>Produto / SKU</th><th>Taxonomia</th><th>Completude</th><th>Pendências</th><th>Situação</th></tr></thead><tbody>
-   {visiveis.map(g=><tr key={g.p.id} style={{borderLeft:"4px solid "+cores[g.qualidade.nivel]}}><td><input type="checkbox" aria-label={"Selecionar "+(g.p.sku??g.p.nome)} checked={idsValidos.includes(g.p.id)} disabled={!pode||g.p.situacao!=="A"} onChange={e=>setSelecionados(s=>e.target.checked?[...new Set([...s,g.p.id])]:s.filter(id=>id!==g.p.id))}/></td><td><button className="sec" onClick={()=>setAberto(g.p.id)}><strong>{g.p.sku??"sem SKU"}</strong><br/>{g.p.nome??"Sem nome"}</button></td><td><IconeMA id={g.tax?iconeMAParaPeca(iconeDaCategoria(g.tax.slug,g.tax.nome)):null} tamanho={30}/>{g.nos.map(n=>n.nome).join(" › ")||"Sem classificação"}</td><td><strong style={{color:cores[g.qualidade.nivel]}}>{g.qualidade.nota}% · {rotulos[g.qualidade.nivel]}</strong></td><td>{g.total}</td><td>{g.p.situacao} · {g.p.publicado?"Publicado":"Não publicado"}{g.tarefa&&<><br/><strong>MCP: {g.tarefa.status==="na_fila"?"Aguardando agente":g.tarefa.status==="reivindicada"?"Reserva ativa ou vencida":g.tarefa.status==="concluida"?"Pesquisa encerrada":"Bloqueada/falhou"}</strong></>}</td></tr>)}
+   {visiveis.map(g=><tr key={g.p.id} style={{borderLeft:"4px solid "+cores[g.qualidade.nivel]}}><td><input type="checkbox" aria-label={"Selecionar "+(g.p.sku??g.p.nome)} checked={idsValidos.includes(g.p.id)} disabled={!pode||g.p.situacao!=="A"} onChange={e=>setSelecionados(s=>e.target.checked?[...new Set([...s,g.p.id])]:s.filter(id=>id!==g.p.id))}/></td><td><button className="sec" onClick={()=>setAberto(g.p.id)}><strong>{g.p.sku??"sem SKU"}</strong><br/>{g.p.nome??"Sem nome"}</button></td><td><IconeMA id={g.tax?iconeMAParaPeca(iconeDaCategoria(g.tax.slug,g.tax.nome)):null} tamanho={30}/>{g.nos.map(n=>n.nome).join(" › ")||"Sem classificação"}</td><td><strong style={{color:cores[g.qualidade.nivel]}}>{g.qualidade.nota}% · {rotulos[g.qualidade.nivel]}</strong></td><td>{g.total}</td><td>{g.p.situacao} · {g.p.publicado?"Publicado":"Não publicado"}{g.tarefa&&<><br/><strong>MCP: {g.tarefa.status==="na_fila"?"Aguardando agente":g.tarefa.status==="reivindicada"?(estadoReservaMcp(g.tarefa,agoraMcp)==="reserva_ativa"?"Reserva ativa":estadoReservaMcp(g.tarefa,agoraMcp)==="reserva_vencida"?"Reserva vencida · exige revisão":"Reserva sem prazo confirmado"):g.tarefa.status==="concluida"?"Pesquisa encerrada":"Bloqueada/falhou"}</strong></>}</td></tr>)}
   </tbody></table>{!visiveis.length&&<p>Nenhum produto neste recorte.</p>}</div>}
   {ficha&&<div className="catalogo-ficha-fundo" role="presentation"><section className="catalogo-ficha" role="dialog" aria-modal="false" aria-label="Ficha completa de aprovação">
    <div className="catalogo-ficha-topo"><span>FICHA ADMINISTRATIVA · ERP E PROPOSTAS</span><button className="sec" onClick={()=>setAberto(null)}>Fechar</button></div>
    <h2>{ficha.p.nome}</h2><p>SKU: {ficha.p.sku??"Pendente"} · ID Bling: {ficha.p.bling_id??"Pendente"}</p>
    <p style={{color:cores[ficha.qualidade.nivel]}}><strong>{ficha.qualidade.nota}% · {rotulos[ficha.qualidade.nivel]}</strong></p>
    <ul>{ficha.qualidade.criterios.map(([n,ok])=><li key={n}>{ok?"✓":"○"} {n}</li>)}</ul>
-   {ficha.tarefa&&(ficha.tarefa.status==="na_fila"||ficha.tarefa.status==="reivindicada")&&<button type="button" className="sec" disabled={!pode||envio||ficha.tarefa.status==="reivindicada"&&(!ficha.tarefa.lease_ate||Date.parse(ficha.tarefa.lease_ate)>Date.now())} onClick={()=>void encerrarMcp(ficha.tarefa!)}>Encerrar tarefa pendente ou vencida</button>}
+   {ficha.tarefa&&(ficha.tarefa.status==="na_fila"||ficha.tarefa.status==="reivindicada")&&<button type="button" className="sec" disabled={!pode||envio||!podeEncerrarReservaMcp(ficha.tarefa,agoraMcp)} onClick={()=>void encerrarMcp(ficha.tarefa!)}>Encerrar tarefa pendente ou vencida</button>}
    <button disabled={!pode||envio||!agenteMcp||ficha.p.situacao!=="A"||!ficha.p.sku} onClick={()=>void compartilharMcp(ficha.p.id)}>Enriquecer este produto via plugin MCP</button><h3>Dados atuais no espelho</h3><dl className="catalogo-ficha-campos">{[["Marca",ficha.p.marca],["GTIN/EAN",ficha.p.gtin],["Categoria Bling",ficha.p.categoria_bling_id],["Taxonomia",ficha.nos.map(n=>n.nome).join(" › ")],["Peso (kg)",ficha.p.peso_kg],["Largura (cm)",ficha.p.largura_cm],["Altura (cm)",ficha.p.altura_cm],["Profundidade (cm)",ficha.p.profundidade_cm],["Saldo espelhado",ficha.p.estoque],["Última sincronização",ficha.p.sincronizado_em]].map(([n,v])=><div key={n}><dt>{n}</dt><dd>{texto(v)}</dd></div>)}</dl>
    <h4>Descrição curta</h4><p>{txt(ficha.p.descricao_curta)}</p><h4>Descrição complementar</h4><p>{txt(ficha.p.descricao_complementar)}</p>
    <h3>Propostas de campos — antes e depois</h3><div className="rolagem"><table><thead><tr><th>Campo</th><th>Atual</th><th>Proposto</th><th>Fonte / confiança</th><th>Decisão</th></tr></thead><tbody>{ficha.itens.filter(i=>i.status==="a_confirmar").map(i=><tr key={i.id}><td>{i.campo}</td><td>{txt((ficha.p as unknown as Record<string,unknown>)[({marca_peca:"marca",descricao_longa:"descricao_complementar",categoria_sugerida:"categoria_bling_id"} as Record<string,string>)[i.campo]??i.campo])}</td><td>{txt(i.valor)}</td><td>{i.fonte??"Sem fonte"} · {i.confianca==null?"—":Math.round(i.confianca*100)+"%"}</td><td><button disabled={!pode||!!ocupado||!i.fonte} onClick={()=>void decidir(i.id,"aprovar")}>Aprovar</button><button className="perigo" disabled={!pode||!!ocupado} onClick={()=>void decidir(i.id,"rejeitar")}>Rejeitar</button></td></tr>)}</tbody></table></div>
