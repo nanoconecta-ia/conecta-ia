@@ -1,10 +1,10 @@
 -- Facetas globais do catálogo administrativo: somente leitura.
 -- Não cria, aprova, publica ou enfileira produtos. RLS original permanece ativa.
--- As duas tabelas de mídia existem em produção, mas ainda não estão versionadas
--- neste repositório. A consulta opcional falha fechada para nome textual.
+-- As tabelas de mídia e aliases são reconciliadas em migração posterior do mesmo PR.
+-- O helper continua restrito e devolve somente projeções autorizadas da loja; se ausentes, fallback textual.
 create or replace function private.ma_catalogo_logos(p_loja uuid)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
-declare pecas jsonb:='{}'; montadoras jsonb:='{}';
+declare pecas jsonb:='{}'; montadoras jsonb:='{}'; aliases jsonb:='{}';
 begin
  if auth.uid() is null or not public.pode_administrar_loja(p_loja)
     or not exists(select 1 from public.lojas where id=p_loja and ativa) then
@@ -29,7 +29,13 @@ begin
     group by lower(btrim(m.nome)) having count(distinct m.id)=1 and count(distinct v.logo_png_url)=1
   ) s$q$ into montadoras using p_loja;
  end if;
- return jsonb_build_object('pecas',pecas,'montadoras',montadoras);
+ if to_regclass('public.marca_aliases') is not null then
+  execute $q$select coalesce(jsonb_object_agg(a.nome_normalizado,jsonb_build_object('id',m.id,'nome',m.nome)),'{}'::jsonb)
+    from public.marca_aliases a join public.marcas m on m.id=a.marca_id and m.loja_id=a.loja_id
+    where a.loja_id=$1 and a.estado='aprovado' and m.tipo='peca' and m.status in ('aprovado','a_confirmar')
+      and a.nome_normalizado=lower(btrim(a.nome_alias))$q$ into aliases using p_loja;
+ end if;
+ return jsonb_build_object('pecas',pecas,'montadoras',montadoras,'aliases',aliases);
 end $$;
 revoke all on function private.ma_catalogo_logos(uuid) from public,anon,authenticated,service_role;
 grant execute on function private.ma_catalogo_logos(uuid) to authenticated;
@@ -60,8 +66,16 @@ begin
   select a.filho,n.pai_id from arvore a join nos n on n.id=a.ancestral join nos pai on pai.id=n.pai_id
  ),
  base as materialized(
-  select p.id,p.nome,lower(btrim(p.marca)) marca_chave,btrim(p.marca) marca_nome,p.taxonomia_no_id
-  from public.produtos p where p.loja_id=p_loja and p.situacao='A'
+  -- Somente alias aprovado e vinculado à mesma loja resolve para a marca mestre.
+  -- Sem alias, preserve a grafia exata (inclusive caixa); não agrupe TRIMIGO.
+  -- Namespaces distintos impedem colisão entre nome do ERP e UUID canônico.
+  select p.id,p.nome,
+    case when a.valor->>'id' is not null then 'marca:'||(a.valor->>'id')
+         when nullif(btrim(p.marca),'') is not null then 'erp:'||btrim(p.marca) end marca_chave,
+    coalesce(a.valor->>'nome',btrim(p.marca)) marca_nome,p.taxonomia_no_id
+  from public.produtos p
+  cross join lateral (select logos->'aliases'->lower(btrim(p.marca)) as valor) a
+  where p.loja_id=p_loja and p.situacao='A'
   and ((p_modo='texto' and (termo='' or p.sku ilike '%'||termo||'%' or p.nome ilike '%'||termo||'%' or p.marca ilike '%'||termo||'%' or p.gtin ilike '%'||termo||'%' or p.descricao ilike '%'||termo||'%' or p.descricao_curta ilike '%'||termo||'%' or p.descricao_complementar ilike '%'||termo||'%'))
     or (p_modo='oem' and termo<>'' and (
        exists(select 1 from public.produto_codigos c where c.loja_id=p_loja and c.produto_id=p.id and c.tipo='oem' and c.valor ilike '%'||termo||'%')
@@ -80,8 +94,8 @@ begin
     and (p_categoria is null or exists(select 1 from arvore a where a.filho=b.taxonomia_no_id and a.ancestral=p_categoria))
  ),
  marcas_f as (
-  select marca_chave id,min(marca_nome) nome,count(*) total,logos->'pecas'->>marca_chave logo
-  from base where marca_chave<>'' group by marca_chave
+  select marca_chave id,min(marca_nome) nome,count(*) total,logos->'pecas'->>lower(btrim(min(marca_nome))) logo
+  from base where marca_chave is not null group by marca_chave
  ),
  montadoras_f as (
   select id,nome,count(distinct produto_id) total,logos->'montadoras'->>lower(btrim(nome)) logo from rel group by id,nome

@@ -1,4 +1,5 @@
--- RASCUNHO / SEED MANUAL — PR #554. NÃO aplicar automaticamente.
+-- RASCUNHO / MIGRAÇÃO DE SEED — PR #554. NÃO aplicar automaticamente.
+-- A CLI foi bloqueada por Device Guard; gerar o arquivo timestampado somente em ambiente autorizado.
 -- Decisão do lojista 2026-12-02: somente as sete grafias abaixo.
 -- Revisão adicional antes da execução em qualquer ambiente: confirmar o vínculo
 -- e a identidade do revisor autorizado. Não altera produtos nem a marca mestre.
@@ -33,9 +34,9 @@ begin
    and (a.marca_id<>v_marca or a.estado<>'aprovado')) then
   raise exception 'Alias existente conflitante ou não aprovado; revisão manual';
  end if;
- insert into public.marca_aliases(loja_id,marca_id,nome_alias,nome_normalizado,evidencia,estado,revisado_por,revisado_em)
- select v_loja,v_marca,case when chave='trim go' then 'TRIM GO' else min(grafia) end,
-   chave,'Decisão do lojista 2026-12-02; PR #554; sete grafias explícitas. ' || v_evidencia,
+ insert into public.marca_aliases(id,loja_id,marca_id,nome_alias,nome_normalizado,evidencia,estado,revisado_por,revisado_em)
+ select md5('PR554:trim-go:'||v_loja::text||':'||chave)::uuid,v_loja,v_marca,case when chave='trim go' then 'TRIM GO' else min(grafia) end,
+   chave,'PR554:trim-go: Decisão do lojista 2026-12-02; sete grafias explícitas. ' || v_evidencia,
    'aprovado',v_revisor,now()
  from (select grafia,lower(btrim(grafia)) as chave from unnest(v_aliases) as g(grafia)) s
  group by chave

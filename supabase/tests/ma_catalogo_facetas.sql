@@ -37,12 +37,12 @@ select set_config('teste.facetas',public.ma_catalogo_facetas('aa100000-0000-0000
 select public.afirma((current_setting('teste.facetas')::jsonb->>'total')::int=106,'total global ativo sem excluído ou outra loja');
 select public.afirma(jsonb_array_length(current_setting('teste.facetas')::jsonb->'ids')=100,'paginação limitada');
 select public.afirma(not (current_setting('teste.facetas')::jsonb->'ids' ? 'aa100000-0000-0000-0000-000000000007'),'peça especial fora da primeira página');
-select public.afirma(current_setting('teste.facetas')::jsonb->'marcas' @> '[{"id":"marca especial","total":1,"logo":"https://fixture.invalid/marca.png"}]','marca dinâmica global e mídia autorizada');
+select public.afirma(current_setting('teste.facetas')::jsonb->'marcas' @> '[{"id":"erp:Marca especial","total":1,"logo":"https://fixture.invalid/marca.png"}]','marca dinâmica global e mídia autorizada');
 select public.afirma(jsonb_array_length(current_setting('teste.facetas')::jsonb->'montadoras')=1 and current_setting('teste.facetas')::jsonb->'montadoras' @> '[{"nome":"Montadora fixture","logo":"https://fixture.invalid/montadora.png"}]','somente aplicação aprovada e logo autorizado');
 select public.afirma(jsonb_array_length(current_setting('teste.facetas')::jsonb->'categorias')=3,'cascata de três níveis');
-select public.afirma(public.ma_catalogo_facetas('aa100000-0000-0000-0000-000000000001','','texto','marca especial','aa100000-0000-0000-0000-000000000010','aa100000-0000-0000-0000-000000000004',0)->'ids'='["aa100000-0000-0000-0000-000000000007"]'::jsonb,'filtros combinados encontram peça além da primeira página');
-select public.afirma(public.ma_catalogo_facetas('aa100000-0000-0000-0000-000000000001','OEM-FIX-106','oem','marca especial')->>'total'='1','OEM combinado com marca');
-select public.afirma(public.ma_catalogo_facetas('aa100000-0000-0000-0000-000000000001','','texto','marca excluída')->>'total'='0','excluído não entra na navegação ativa');
+select public.afirma(public.ma_catalogo_facetas('aa100000-0000-0000-0000-000000000001','','texto','erp:Marca especial','aa100000-0000-0000-0000-000000000010','aa100000-0000-0000-0000-000000000004',0)->'ids'='["aa100000-0000-0000-0000-000000000007"]'::jsonb,'filtros combinados encontram peça além da primeira página');
+select public.afirma(public.ma_catalogo_facetas('aa100000-0000-0000-0000-000000000001','OEM-FIX-106','oem','erp:Marca especial')->>'total'='1','OEM combinado com marca');
+select public.afirma(public.ma_catalogo_facetas('aa100000-0000-0000-0000-000000000001','','texto','erp:Marca excluída')->>'total'='0','excluído não entra na navegação ativa');
 do $$begin begin perform public.ma_catalogo_facetas('aa100000-0000-0000-0000-000000000002');raise exception 'FALHOU outra loja';exception when insufficient_privilege then null;end;end$$;
 reset role;
 select public.afirma((select count(*) from public.produtos where loja_id='aa100000-0000-0000-0000-000000000001')=107,'consulta não altera produtos');
