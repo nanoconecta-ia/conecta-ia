@@ -1,28 +1,36 @@
 // App real, sessão e respostas SINTÉTICAS. Nunca acessa o backend de produção.
 import {createRequire} from 'node:module';
 import {spawn} from 'node:child_process';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,writeFile,readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
-const root=new URL('../../',import.meta.url).pathname,painel=root+'painel/';
+const root=fileURLToPath(new URL('../../',import.meta.url)).replaceAll('\\','/'),painel=root+'painel/';
 const require=createRequire(painel+'package.json'),{chromium}=require('playwright');
 const remoto=process.env.WORKSPACE_BASE_URL,base=remoto??'http://127.0.0.1:4255/';
 const servidor=remoto?null:spawn(process.execPath,[painel+'node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','4255'],{cwd:painel,stdio:'ignore'});
 const L='aaaaaaaa-0000-0000-0000-000000000001',REF='dsfzhsrudriqkumtlqwj';
+// Apenas o fixture local interceptado: o build publicado mantém sua lista de acesso.
+// Nenhuma credencial real ou token válido é utilizado; todas as chamadas ao Supabase são interceptadas.
+const emailNegado='teste@exemplo.invalid';
+const fonteAllowlist=await readFile(painel+'src/lib/emailsAutorizados.ts','utf8');
+const emailFixture=fonteAllowlist.match(/new Set\(\[\s*"([^"]+)"/)?.[1];
+assert.ok(emailFixture&&emailFixture!==emailNegado,'fixture permitido precisa corresponder à lista versionada');
 const sessao={access_token:'sintetico.sintetico.sintetico',refresh_token:'sintetico',token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'11111111-1111-1111-1111-111111111111',aud:'authenticated',role:'authenticated',email:'teste@exemplo.invalid',app_metadata:{},user_metadata:{},created_at:'2026-01-01T00:00:00Z'}};
 const loja={id:L,nome:'Mobis · DEMONSTRAÇÃO SINTÉTICA',slug:'mobis',perfil_ramo:'autopecas',ambiente:'teste',modo_venda:'whatsapp'};
 const produtos=[{id:'p1',sku:'TESTE-01',nome:'Produto sintético para teste',marca:'Fabricante sintético',taxonomia_no_id:'n1',publicado:false},{id:'p2',sku:'TESTE-02',nome:'Outro produto sintético',marca:null,taxonomia_no_id:null,publicado:false}];
 const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*','access-control-expose-headers':'content-range'};
 let browser;const resultado=[];
-async function preparar(context,autenticado=true){
- if(autenticado)await context.addInitScript(([k,v])=>localStorage.setItem(k,v),[`sb-${REF}-auth-token`,JSON.stringify(sessao)]);
+async function preparar(context,autenticado=true,permitido=true){
+ const sessaoFixture={...sessao,user:{...sessao.user,email:permitido?emailFixture:emailNegado}};
+ if(autenticado)await context.addInitScript(([k,v])=>localStorage.setItem(k,v),[`sb-${REF}-auth-token`,JSON.stringify(sessaoFixture)]);
  await context.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url());
   // O Pages redireciona para o domínio próprio da loja (CNAME): mesmo build estático, não é rede externa.
   if(u.origin===new URL(base).origin||u.hostname==='www.mobisautopecas.com.br')return route.continue();
-  assert.ok(u.hostname.endsWith('supabase.co'),'Rede não autorizada: '+u.hostname);
+  if(u.hostname!==REF+'.supabase.co'){await route.abort();throw Error('Rede não autorizada: '+u.hostname);}
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
   let body=[],count=null;
-  if(u.pathname==='/auth/v1/user')body=sessao.user;
+  if(u.pathname==='/auth/v1/user')body=sessaoFixture.user;
   else if(u.pathname.endsWith('/functions/v1/assistente')){
    const a=JSON.parse(req.postData()||'{}').acao;
    assert.ok(['provedores','chat_config','chat_conversas','chat_listar','chat_mensagens'].includes(a),'Nenhuma execução automática: '+a);
@@ -151,6 +159,12 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'catálogo sem overflow '+width);
   await page.screenshot({path:root+`evidencias-conecta-aprovado/catalogo-${width}-SIMULADO.png`});
   assert.deepEqual(errors,[],'sem erros JavaScript');resultado.push({width,interface:'aprovado-v2',origem:remoto?'publicada':'local',dados:'SIMULADOS',errors});await context.close();console.log('CONECTA/NANO APROVADO '+width+'px OK');
+ }
+ if(remoto){
+  const negado=await browser.newContext({viewport:{width:390,height:900},serviceWorkers:'block'});await preparar(negado,true,false);
+  const p=await negado.newPage();await p.goto(base+'#/');await p.getByText('Acesso negado.',{exact:true}).waitFor();
+  assert.equal(await p.locator('[data-conecta-layout="aprovado-v2"]').count(),0,'e-mail não permitido continua bloqueado no build publicado');
+  await negado.close();console.log('CONTRAPROVA: e-mail não autorizado recusado; sessão simulada.');
  }
  const context=await browser.newContext({viewport:{width:390,height:900},serviceWorkers:'block'});await preparar(context,false);const page=await context.newPage();await page.goto(base+'#/');await page.locator('[data-acesso-layout="aprovado-v2"]').waitFor();assert.equal(await page.locator('.entrada-portal').count(),0);await page.screenshot({path:root+'evidencias-conecta-aprovado/entrada-390-SIMULADO.png'});await context.close();
 }catch(e){if(browser)for(const [i,c] of browser.contexts().entries())for(const [j,p]of c.pages().entries()){await p.screenshot({path:root+`evidencias-conecta-aprovado/falha-${i}-${j}-SIMULADO.png`,fullPage:true}).catch(()=>{});await writeFile(root+`evidencias-conecta-aprovado/falha-${i}-${j}.txt`,await p.locator('body').innerText().catch(()=>''));}throw e;}finally{await browser?.close();servidor?.kill('SIGTERM');await writeFile(root+'evidencias-conecta-aprovado/resultado.json',JSON.stringify(resultado,null,2));}
