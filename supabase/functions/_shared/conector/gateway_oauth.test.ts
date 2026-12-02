@@ -63,3 +63,39 @@ test("metadado do recurso: aponta o emissor do conecta-gateway e anuncia renova�
   assert.deepEqual(m.scopes_supported, ["mcp:leitura", "mcp:propor", "offline_access"]);
   assert.deepEqual(m.bearer_methods_supported, ["header"]);
 });
+
+test("OAuth: cada ferramenta visível declara seu escopo mínimo; sem exigir renovação nem ampliar permissões", async () => {
+  const p = portas({ oauth: { ...chaveOAuth, escopos: ["leitura", "propor"] } });
+  const tools = JSON.parse((await tratarMcp(req(rpc("tools/list")), p)).corpo).result.tools;
+  for (const tool of tools) {
+    const scope = tool.annotations.readOnlyHint ? "mcp:leitura" : "mcp:propor";
+    assert.deepEqual(tool.securitySchemes, [{ type: "oauth2", scopes: [scope] }]);
+    assert.deepEqual(tool._meta.securitySchemes, tool.securitySchemes);
+    assert.ok(!tool.securitySchemes.some((x: any) => x.type === "noauth"));
+  }
+  const onlyRead = JSON.parse((await tratarMcp(req(rpc("tools/list")), portas({ oauth: chaveOAuth }))).corpo).result.tools;
+  assert.ok(onlyRead.length > 0 && onlyRead.every((x: any) => x.securitySchemes[0].scopes[0] === "mcp:leitura"));
+});
+test("OAuth: escopo insuficiente informa reconexão sem executar; proibição operacional nunca pede mais acesso", async () => {
+  const chamadas: string[] = [];
+  const p: PortasGateway = { ...portas({ oauth: chaveOAuth }), contexto: () => ({
+    origem:"gateway_mcp", lojaId:A,userId:U1, dados:{} as any, admin:{} as any,
+    rpc:async (fn:string)=>{chamadas.push(fn);return {data:null,error:null}}
+  } as any) };
+  const chamar = async (name:string) => JSON.parse((await tratarMcp(req({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:{}}}),p)).corpo).result;
+  const falta=await chamar("conecta__proposta__criar");
+  assert.equal(falta.isError,true);
+  assert.match(falta._meta["mcp/www_authenticate"][0], /error="insufficient_scope"/);
+  assert.match(falta._meta["mcp/www_authenticate"][0], /scope="mcp:propor"/);
+  assert.ok(falta._meta.request_id);
+  const negada=await chamar("bling__produtos__alterar");
+  assert.equal(negada.isError,true);
+  assert.equal(negada._meta["mcp/www_authenticate"],undefined);
+  assert.deepEqual(chamadas,["agente_chamada_registrar","agente_chamada_registrar"]);
+});
+test("OAuth: token expirado tem desafio invalid_token sem revelar credenciais", async () => {
+  const r=await tratarMcp(req(rpc("ping")),portas({oauth:null}));
+  assert.equal(r.status,401);
+  assert.match(r.cabecalhos["www-authenticate"],/error="invalid_token"/);
+  assert.ok(!r.cabecalhos["www-authenticate"].includes(tokenOAuth));
+});

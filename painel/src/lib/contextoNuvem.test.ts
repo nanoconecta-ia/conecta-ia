@@ -1,0 +1,8 @@
+import {test} from "node:test";import assert from "node:assert/strict";
+import {gravarNuvem,lerNuvem,payloadContexto} from "./contextoNuvem.ts";
+import type {ContextoRecuperavel} from "./contextoRecuperavel.ts";
+const p="33333333-3333-3333-3333-333333333333",l="22222222-2222-2222-2222-222222222222";
+const c:ContextoRecuperavel={versao:1,salvoEm:100,busca:"SKU",filtro:"todos",modo:"texto",lote:10,produtos:[p],ficha:p,tarefas:[]};
+test("envio só inclui campos de navegação; revisão é explícita",async()=>{const r=await gravarNuvem(async(fn,args)=>{assert.equal(fn,"mcp_contexto_dispositivo_gravar");assert.deepEqual(args,{p_loja:l,p_tela:"fila",p_revisao:4,p_contexto:payloadContexto(c)});assert.ok(!JSON.stringify(args).includes("segredo"));return {data:{ok:true,revisao:5,contexto:c},error:null}},l,"fila",4,{...c,token:"segredo"} as ContextoRecuperavel);assert.equal(r.ok,true);});
+test("conflito não sobrescreve; falha de rede não é sucesso",async()=>{assert.deepEqual(await gravarNuvem(async()=>({data:{ok:false,motivo:"conflito"},error:null}),l,"fila",2,c),{ok:false,motivo:"conflito"});assert.deepEqual(await lerNuvem(async()=>{throw Error("rede")},l,"fila"),{ok:false,motivo:"indisponivel"});assert.deepEqual(await lerNuvem(async()=>({data:{ok:true,revisao:1,contexto:{token:"segredo"}},error:null}),l,"fila"),{ok:false,motivo:"indisponivel"});});
+test("exclusão envia null com revisão; não transmite identidade do usuário",async()=>{const r=await gravarNuvem(async(fn,args)=>{assert.deepEqual(args,{p_loja:l,p_tela:"catalogo",p_revisao:7,p_contexto:null});return {data:{ok:true,revisao:8,contexto:null},error:null}},l,"catalogo",7,null);assert.deepEqual(r,{ok:true,valor:{revisao:8,contexto:null}});});
