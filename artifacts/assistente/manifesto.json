@@ -2,7 +2,7 @@
   "versao": 1,
   "entrada": "supabase/functions/assistente/index.ts",
   "externo": "npm:@supabase/supabase-js@2.117.3",
-  "artefato_sha256": "7508a6e8a9fa4d770fb35d166b27419c0326e7c687c613e82612700773987688",
+  "artefato_sha256": "5d42730bbb315250e63ed273102f15a211800d91ea7817a0ee3d9092f3962172",
   "fontes": [
     {
       "path": "supabase/functions/_shared/intencoes.ts",
@@ -61,12 +61,16 @@
       "sha256": "9e0da2fde0d961816fe2d0937fd62bb13a526370c2207e63826ec0ff73da4b1d"
     },
     {
+      "path": "supabase/functions/_shared/conector/fonte_mcp.ts",
+      "sha256": "2e49aa3f9d85f1715a08f04999192952a1a4f7b97d0aefcbac44b824a6cccb1a"
+    },
+    {
       "path": "supabase/functions/_shared/aplicacoes/regras_seo.ts",
       "sha256": "02cc9f57827cddc6880f222f586d2650eab83101fdede776e941dd4e635eb36d"
     },
     {
       "path": "supabase/functions/_shared/ia/escrita.ts",
-      "sha256": "afc2354b0b68eb3b395bc3bb3d6d43c7c4b4687680394cf54bcb8012e618f902"
+      "sha256": "3bd936c9a91adaead2d9f83231cb0e4692fbf6392c1f32b1e0aca37b77e292f1"
     },
     {
       "path": "supabase/functions/_shared/ia/google.ts",
@@ -82,7 +86,7 @@
     },
     {
       "path": "supabase/functions/_shared/agente/fila_plugin_mcp.ts",
-      "sha256": "d4d8f05a36a1cf19013ecc340673472a23a049dac0674c4529714ae36ac660c1"
+      "sha256": "92d97c25641bd94c2f002dc1a85978933a25fdd17215040abc5244f70cc7eac2"
     },
     {
       "path": "supabase/functions/_shared/conector/atividade.ts",
@@ -114,7 +118,7 @@
     },
     {
       "path": "supabase/functions/_shared/conector/registro.ts",
-      "sha256": "1d7970d7bdccf8f3d046e65b7b04fa9ca01c7c49f588ef9c229d4f1403e17fa7"
+      "sha256": "31bed6e5f4662608a50a292beed306cc2e45c0f3f7607a47702091ce15469083"
     },
     {
       "path": "supabase/functions/_shared/conector/bling_campos.ts",
@@ -186,7 +190,7 @@
     },
     {
       "path": "supabase/functions/_shared/conector/concessao_mcp.ts",
-      "sha256": "d769f949363b00023a56c07a236deb92bed5d48fb0c7d669a5328da6dd4606ca"
+      "sha256": "87fbb6c457f8c71c083e1c9c77f8a42b857506c35b1e49929da6607d15d76703"
     },
     {
       "path": "supabase/functions/_shared/conector/schema.ts",

@@ -9,7 +9,7 @@ create table if not exists private.mcp_concessoes (
  agente text not null check(agente ~ '^(mcp|oauth):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'),
  escopo text not null check(escopo in ('produto','lote')),
  tipos text[] not null check(cardinality(tipos)>0),
- campos text[] not null check(cardinality(campos)>0 and campos <@ array['campo:peso_kg','campo:dimensoes','campo:marca_peca','campo:categoria_sugerida','campo:descricao_curta','campo:descricao_longa','codigo:oem','codigo:fabricante','codigo:cruzado','aplicacao:individual','seo:catalogo']),
+ campos text[] not null check(cardinality(campos)>0 and campos <@ array['campo:peso_kg','campo:dimensoes','campo:marca_peca','campo:categoria_sugerida','campo:descricao_curta','campo:descricao_longa','codigo:oem','codigo:fabricante','codigo:cruzado','aplicacao:individual','seo:catalogo','bula:especificacoes']),
  limite_dia int not null check(limite_dia between 1 and 100),
  valido_ate timestamptz not null,
  autorizado_por uuid not null,
@@ -133,7 +133,7 @@ create or replace function public.mcp_concessao_confirmar(p_loja uuid,p_usuario 
 returns jsonb language plpgsql security invoker set search_path='' set lock_timeout='3s' as $$
 declare ids uuid[]; atual jsonb; x jsonb; cid uuid; instante timestamptz; tipos text[];
 begin
- if p_prev is null or jsonb_typeof(p_prev)<>'array' or jsonb_array_length(p_prev) not between 1 and 20 or p_campos is null or cardinality(p_campos)<1 or not(p_campos <@ array['campo:peso_kg','campo:dimensoes','campo:marca_peca','campo:categoria_sugerida','campo:descricao_curta','campo:descricao_longa','codigo:oem','codigo:fabricante','codigo:cruzado','aplicacao:individual','seo:catalogo']) or p_limite is null or p_limite not between 1 and 100 or p_minutos is null or p_minutos not in (15,30,60) then raise exception 'Concessão inválida' using errcode='22023';end if;
+ if p_prev is null or jsonb_typeof(p_prev)<>'array' or jsonb_array_length(p_prev) not between 1 and 20 or p_campos is null or cardinality(p_campos)<1 or not(p_campos <@ array['campo:peso_kg','campo:dimensoes','campo:marca_peca','campo:categoria_sugerida','campo:descricao_curta','campo:descricao_longa','codigo:oem','codigo:fabricante','codigo:cruzado','aplicacao:individual','seo:catalogo','bula:especificacoes']) or p_limite is null or p_limite not between 1 and 100 or p_minutos is null or p_minutos not in (15,30,60) then raise exception 'Concessão inválida' using errcode='22023';end if;
  perform pg_advisory_xact_lock(hashtextextended('mcp-concessao:'||p_loja::text,0));
  select array_agg((v->>'produto_id')::uuid order by v->>'produto_id'),array_agg(distinct v->>'tipo') into ids,tipos from jsonb_array_elements(p_prev) v;
  -- Identidade protegida pelo lock de loja + trigger; não bloquear UPDATE de colunas não identitárias.
@@ -302,9 +302,85 @@ begin
  'orientacao','Conferir identidade no Bling; somente propostas com fontes. Nunca alterar ERP, preço, estoque ou publicar.');
 end $$;
 
+
+-- T3: somente propostas. Fonte aceitável sintaticamente não equivale a fato comprovado.
+create or replace function private.mcp_fonte_valida(v text)
+returns boolean language plpgsql immutable security invoker set search_path='' as $$
+declare s text:=btrim(coalesce(v,'')); h text; caminho text;
+begin
+ if length(s) not between 8 and 600 or s~'[[:cntrl:]]' then return false;end if;
+ if s !~* '(https?:|://|www\.)' then
+  return s !~* '(vertexaisearch|google\.com/url|bing\.com/ck|localhost|mercadolivre\.com\.br|bit\.ly|tinyurl\.com|(^|[^a-z])t\.co([^a-z]|$))';
+ end if;
+ if s !~* '^https://[a-z0-9.-]+(/[^[:space:]\\]*)?$' then return false;end if;
+ h:=substring(lower(s) from '^https://([a-z0-9.-]+)');
+ if h is null or h !~ '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}$' or strpos(h,'..')>0 then return false;end if;
+ if h~'(^|\.)(localhost|local|internal|lan|test|invalid|onion)$' or h~'(^|\.)(vertexaisearch\.cloud\.google\.com|bit\.ly|tinyurl\.com|t\.co|mercadolivre\.com\.br|mercadolibre\.com|googleadservices\.com|amzn\.to|shopee\.com\.br|amazon\.com\.br)$' then return false;end if;
+ caminho:=substring(s from length('https://')+length(h)+1);
+ if (h~'(^|\.)google\.[a-z.]+$' and caminho~*'^/(url|search)([/?#]|$)') or (h~'(^|\.)bing\.com$' and caminho~*'^/(ck|search)([/?#]|$)') then return false;end if;
+ return s !~* '(%(2f|5c|3a|40|00)|[?&](token|access_token|signature|key|api_key|url|redirect|target)=)';
+end $$;
+revoke all on function private.mcp_fonte_valida(text) from public,anon,authenticated;
+grant execute on function private.mcp_fonte_valida(text) to service_role;
+
+-- A fonte primária de aplicação precisa constar no registro técnico, com localizador exato.
+create or replace function private.mcp_fonte_primaria(v text)
+returns boolean language sql stable security invoker set search_path='' as $$
+ select private.mcp_fonte_valida(v) and exists(
+  select 1 from public.fontes f where f.tipo in ('catalogo_montadora','epc','doc_fabricante_componente','boletim_servico','homologacao')
+   and (btrim(f.url)=btrim(v) or btrim(f.documento)=btrim(v)));
+$$;
+revoke all on function private.mcp_fonte_primaria(text) from public,anon,authenticated;
+grant execute on function private.mcp_fonte_primaria(text) to service_role;
+
+-- Texto livre de contraindicação não é decidível de modo confiável por regex:
+-- qualquer alerta aprovado pertinente ao produto/código exige revisão humana.
+create or replace function private.mcp_bula_bloqueia(p_loja uuid,p_produto uuid,p_codigo text)
+returns boolean language sql stable security invoker set search_path='' as $$
+ select exists(select 1 from public.produto_bula b where b.loja_id=p_loja and b.produto_id=p_produto and b.status='aprovada' and cardinality(b.contraindicacoes)>0)
+ or exists(select 1 from public.produto_aplicacoes a where a.loja_id=p_loja and a.produto_id=p_produto and a.status='aprovado' and nullif(btrim(a.contraindicacao),'') is not null)
+ or exists(select 1 from public.peca_contraindicacoes c join public.pecas_ref r on r.id=c.peca_id
+   where c.status='aprovado' and r.status='aprovado' and (
+   exists(select 1 from public.produto_pecas_ref pp where pp.loja_id=p_loja and pp.produto_id=p_produto and pp.peca_id=r.id and pp.status='aprovado')
+   or exists(select 1 from public.produto_codigos k where k.loja_id=p_loja and k.produto_id=p_produto and k.status='aprovado' and k.tipo in ('oem','fabricante') and upper(btrim(k.valor))=upper(btrim(r.codigo)) and (p_codigo is null or upper(btrim(k.valor))=upper(btrim(p_codigo))))));
+$$;
+revoke all on function private.mcp_bula_bloqueia(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function private.mcp_bula_bloqueia(uuid,uuid,text) to service_role;
+grant select on public.peca_contraindicacoes to service_role;
+
+-- Defesa SQL além do validador TS. Aceitar texto SEO somente em formatos determinísticos
+-- compostos de fatos aprovados no SKU; não inferir equivalência, veículo ou originalidade.
+create or replace function private.mcp_seo_fiel(p_loja uuid,p_produto uuid,p_campo text,p_texto text)
+returns boolean language sql stable security invoker set search_path='' as $$
+ select length(btrim(coalesce(p_texto,''))) between 1 and 4000
+ and p_texto !~* '(original|genu[ií]n|homologad|certificad)'
+ and (
+  exists(select 1 from public.produto_codigos c where c.loja_id=p_loja and c.produto_id=p_produto and c.status='aprovado'
+    and c.tipo in ('oem','fabricante') and private.mcp_fonte_valida(c.fonte) and
+    (p_texto=case c.tipo when 'oem' then 'Código OEM: ' else 'Código fabricante: ' end||c.valor||'.'
+     or (p_campo='tags' and p_texto=c.valor)))
+  or exists(select 1 from public.produto_enriquecimento e where e.loja_id=p_loja and e.produto_id=p_produto and e.status='aprovado'
+    and private.mcp_fonte_valida(e.fonte) and (
+      (e.campo='peso_kg' and (e.valor#>>'{}')~'^[0-9]+(\.[0-9]+)?$' and p_texto='Peso: '||(e.valor#>>'{}')||' kg.')
+      or (e.campo='marca_peca' and p_texto='Marca da peça: '||(e.valor#>>'{}')||'.')))
+  or exists(select 1 from public.produto_aplicacoes a join public.marcas b on b.id=a.marca_veiculo_id and b.loja_id=a.loja_id and b.tipo='veiculo' and b.status='aprovado'
+    where a.loja_id=p_loja and a.produto_id=p_produto and a.status='aprovado' and private.mcp_fonte_valida(a.fonte)
+      and a.ano_inicial is not null and a.ano_final is not null and nullif(btrim(a.motorizacao),'') is not null
+      and p_texto='Aplicação: '||b.nome||' '||a.modelo||' '||a.motorizacao||' '||a.ano_inicial::text||'-'||a.ano_final::text||'.')
+ );
+$$;
+revoke all on function private.mcp_seo_fiel(uuid,uuid,text,text) from public,anon,authenticated;
+grant execute on function private.mcp_seo_fiel(uuid,uuid,text,text) to service_role;
+
+alter table public.produto_aplicacoes add column if not exists mcp_evidencia jsonb;
+-- A lista anterior não cobria os campos de SEO e espec:* já reconhecidos pelo handler.
+alter table public.produto_enriquecimento drop constraint if exists produto_enriquecimento_campo_valido;
+alter table public.produto_enriquecimento add constraint produto_enriquecimento_campo_valido
+ check (campo in ('marca_peca','descricao_curta','descricao_longa','peso_kg','dimensoes','categoria_sugerida','ncm_sugerido','tags','seo_titulo','seo_descricao') or campo~'^espec:[a-z0-9_]{2,30}$');
+
 create or replace function public.mcp_propor_reserva(p_loja uuid,p_dono text,p_tarefa uuid,p_tentativa int,p_operacao text,p_args jsonb)
 returns jsonb language plpgsql security invoker set search_path='' set lock_timeout='3s' as $$
-declare produto uuid; sku_atual text; reserva jsonb; n int; campo text; concessao uuid; conf numeric;
+declare produto uuid; sku_atual text; reserva jsonb; n int; campo text; concessao uuid; conf numeric; tipo text; codigo text; texto text; inicio int; fim int; data_fonte date; tipo_codigo text; marca_id uuid; fisico text; motor text; esperado text; lido text; atributo record; valor_prop jsonb;
 begin
  produto:=(p_args->>'p_produto')::uuid;
  if produto is null or p_dono is null or p_args->>'p_loja' is distinct from p_loja::text then
@@ -316,22 +392,60 @@ begin
  select sku into sku_atual from public.produtos where loja_id=p_loja and id=produto;
  reserva:=public.mcp_reservar_tarefa_individual(p_loja,p_dono,p_tarefa,produto,sku_atual,p_tentativa,false);
  if reserva->>'ok' is distinct from 'true' then return reserva; end if;
- campo:=case p_operacao when 'enriquecimento_propor' then 'campo:'||(p_args->>'p_campo') when 'codigo_propor' then 'codigo:'||(p_args->>'p_tipo') else null end;
- if campo is null or campo not in ('campo:peso_kg','campo:dimensoes','codigo:oem') or nullif(btrim(p_args->>'p_fonte'),'') is null or jsonb_typeof(p_args->'p_confianca') is distinct from 'number' then return jsonb_build_object('erro','Campo, fonte ou confiança fora do contrato inicial.');end if;
+ tipo:=p_args->>'p_tipo';texto:=p_args->>'p_campo';
+ if p_operacao='enriquecimento_propor' then
+  begin valor_prop:=(p_args->>'p_valor')::jsonb; exception when invalid_text_representation then valor_prop:=p_args->'p_valor';end;
+  if valor_prop is null or valor_prop='null'::jsonb or nullif(btrim(valor_prop#>>'{}'),'') is null then return jsonb_build_object('erro','valor_invalido');end if;
+ end if;
+ campo:=case p_operacao
+  when 'codigo_propor' then case when tipo in ('oem','fabricante') then 'codigo:'||tipo when tipo in ('similar','substituto') then 'codigo:cruzado' end
+  when 'aplicacao_propor' then 'aplicacao:individual'
+  when 'enriquecimento_propor' then case when texto in ('peso_kg','dimensoes','marca_peca','categoria_sugerida','descricao_curta','descricao_longa') then 'campo:'||texto when texto in ('seo_titulo','seo_descricao','tags') then 'seo:catalogo' when texto~'^espec:[a-z0-9_]{2,30}$' then 'bula:especificacoes' end
+ end;
+ if campo is null or jsonb_typeof(p_args->'p_confianca') is distinct from 'number' then return jsonb_build_object('erro','campo_ou_confianca_invalida');end if;
+ if jsonb_typeof(p_args->'p_fonte') is distinct from 'string' or not private.mcp_fonte_valida(p_args->>'p_fonte') then return jsonb_build_object('erro','fonte_invalida');end if;
  conf:=(p_args->>'p_confianca')::numeric;
  if conf<0 or conf>1 then return jsonb_build_object('erro','Confiança inválida.');end if;
  concessao:=private.mcp_concessao_vigente(p_loja,p_dono,p_tarefa,produto,campo);
+ if concessao is null and campo in ('campo:descricao_curta','campo:descricao_longa') then concessao:=private.mcp_concessao_vigente(p_loja,p_dono,p_tarefa,produto,'seo:catalogo');end if;
  if concessao is null then return jsonb_build_object('erro','Campo não autorizado pela concessão.');end if;
+ if campo='codigo:cruzado' and not exists(select 1 from public.produto_codigos c where c.loja_id=p_loja and c.produto_id=produto and c.tipo='oem' and (c.status='aprovado' or (c.status='a_confirmar' and c.mcp_tarefa_id=p_tarefa and c.mcp_tentativa=p_tentativa and c.mcp_agente=p_dono and private.mcp_fonte_valida(c.fonte)))) then
+  return jsonb_build_object('erro','sem_oem_comprovado');end if;
+ if p_operacao='aplicacao_propor' then
+  if coalesce(p_args->>'p_base','') not in ('versao_do_veiculo','cruzamento_codigo_oem') or coalesce(p_args->>'p_fonte_tipo','') not in ('catalogo_fabricante','manual_montadora','cruzamento_codigo_oem') or not private.mcp_fonte_primaria(p_args->>'p_fonte') then return jsonb_build_object('erro','fonte_primaria_ou_base_invalida');end if;
+  if exists(select 1 from unnest(array['p_marca','p_modelo','p_motorizacao','p_codigo','p_tipo_ano','p_fonte_data']) k where nullif(btrim(p_args->>k),'') is null) or (p_args->>'p_tipo_ano') not in ('importacao_brasil','comercializacao_brasil','ano_modelo_crlv','fabricacao') then return jsonb_build_object('erro','aplicacao_individual_incompleta');end if;
+  if concat_ws(' ',p_args->>'p_marca',p_args->>'p_modelo',p_args->>'p_motorizacao')~*'([/;,+]|[[:space:]](e|ou|and)[[:space:]])' then return jsonb_build_object('erro','aplicacao_nao_individual');end if;
+  begin
+   inicio:=(p_args->>'p_ano_inicial')::int;fim:=(p_args->>'p_ano_final')::int;data_fonte:=(p_args->>'p_fonte_data')::date;
+  exception when invalid_text_representation or datetime_field_overflow or invalid_datetime_format or numeric_value_out_of_range then return jsonb_build_object('erro','anos_ou_data_invalidos');end;
+  if inicio is null or inicio not between 1950 and least(2100,extract(year from current_date)::int+1) or (fim is null and coalesce(p_args->>'p_em_producao','false')<>'true') or (fim is not null and fim not between inicio and least(2100,extract(year from current_date)::int+1)) or data_fonte is null or data_fonte>current_date or (p_args->>'p_fonte_data') !~ '^\d{4}-\d{2}-\d{2}$' then return jsonb_build_object('erro','anos_ou_data_invalidos');end if;
+  codigo:=btrim(p_args->>'p_codigo');
+  select c.tipo into tipo_codigo from public.produto_codigos c where c.loja_id=p_loja and c.produto_id=produto and c.tipo in ('oem','fabricante') and upper(btrim(c.valor))=upper(codigo) and (c.status='aprovado' or (c.status='a_confirmar' and c.mcp_tarefa_id=p_tarefa and c.mcp_tentativa=p_tentativa and c.mcp_agente=p_dono and private.mcp_fonte_valida(c.fonte))) order by case c.tipo when 'oem' then 0 else 1 end limit 1;
+  if not found then return jsonb_build_object('erro','sem_codigo_conferido');end if;
+  motor:=upper(p_args->>'p_motorizacao');
+  if private.mcp_bula_bloqueia(p_loja,produto,codigo) then return jsonb_build_object('erro','contraindicacao_ou_divergencia_fisica');end if;
+  for atributo in select e.campo,e.valor#>>'{}' as valor from public.produto_enriquecimento e where e.loja_id=p_loja and e.produto_id=produto and e.status='aprovado' and e.campo in ('espec:codigo_motor','espec:valvulas','espec:norma_euro') loop
+   esperado:=upper(btrim(atributo.valor));
+   lido:=case atributo.campo when 'espec:codigo_motor' then substring(motor from '\m([A-Z][0-9][A-Z0-9]{2,5})\M') when 'espec:valvulas' then substring(motor from '\m(8|12|16|20|24|32)[[:space:]]*(V\M|V[ÁA]LVULAS\M)') else substring(motor from '\mEURO[[:space:]]*([1-9])\M') end;
+   if atributo.campo<>'espec:codigo_motor' then esperado:=regexp_replace(esperado,'[^0-9]','','g');end if;
+   if nullif(esperado,'') is not null and lido is not null and esperado<>lido then return jsonb_build_object('erro','contraindicacao_ou_divergencia_fisica');end if;
+  end loop;
+  select b.id into marca_id from public.marcas b where b.loja_id=p_loja and b.tipo='veiculo' and b.status='aprovado' and lower(btrim(b.nome))=lower(btrim(p_args->>'p_marca')) limit 1;
+ elsif p_operacao='enriquecimento_propor' and texto in ('descricao_curta','descricao_longa','seo_titulo','seo_descricao','tags') then
+  if private.mcp_bula_bloqueia(p_loja,produto,null) then return jsonb_build_object('erro','contraindicacao_ou_divergencia_fisica');end if;
+  if not private.mcp_seo_fiel(p_loja,produto,texto,valor_prop#>>'{}') then return jsonb_build_object('erro','seo_sem_fato_comprovado');end if;
+ end if;
  perform set_config('conecta.mcp_proposta',jsonb_build_object('loja',p_loja,'produto',produto,'tarefa',p_tarefa,'tentativa',p_tentativa,'agente',p_dono)::text,true);
  end if;
  perform set_config('conecta.mcp_gravacoes','0',true);
  case p_operacao
  when 'enriquecimento_propor' then
-  perform public.enriquecimento_propor(p_loja,produto,p_args->>'p_campo',(p_args->>'p_valor')::jsonb,p_args->>'p_fonte',(p_args->>'p_confianca')::numeric);
+  perform public.enriquecimento_propor(p_loja,produto,p_args->>'p_campo',valor_prop,p_args->>'p_fonte',(p_args->>'p_confianca')::numeric);
  when 'codigo_propor' then
   perform public.codigo_propor(p_loja,produto,p_args->>'p_tipo',p_args->>'p_valor',p_args->>'p_fonte',(p_args->>'p_confianca')::numeric);
  when 'aplicacao_propor' then
-  perform public.aplicacao_propor(p_loja,produto,p_args->>'p_modelo',p_args->>'p_motorizacao',(p_args->>'p_ano_inicial')::int,(p_args->>'p_ano_final')::int,p_args->>'p_fonte',(p_args->>'p_confianca')::numeric);
+  insert into public.produto_aplicacoes(loja_id,produto_id,marca_veiculo_id,modelo,motorizacao,ano_inicial,ano_final,codigo_oem,fonte,coletado_em,confianca,status,mcp_evidencia)
+  values(p_loja,produto,marca_id,p_args->>'p_modelo',p_args->>'p_motorizacao',inicio,fim,codigo,p_args->>'p_fonte',now(),least(conf,0.7),'a_confirmar',jsonb_build_object('marca_veiculo',p_args->>'p_marca','tipo_ano',p_args->>'p_tipo_ano','base',p_args->>'p_base','fonte_tipo',p_args->>'p_fonte_tipo','fonte_data',data_fonte,'tipo_codigo',tipo_codigo,'em_producao',p_args->>'p_em_producao'));
  else raise exception 'Operação não autorizada' using errcode='42501';
  end case;
  n:=current_setting('conecta.mcp_gravacoes')::int;

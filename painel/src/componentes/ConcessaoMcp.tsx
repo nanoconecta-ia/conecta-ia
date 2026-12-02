@@ -5,7 +5,7 @@ type Alvo={produto_id:string;tarefa_id:string;sku:string;nome:string|null;bling_
 type Recusa={produto_id:string;motivo:string};
 type Previa={tarefas:Alvo[];ignoradas:Recusa[];chave:string};
 type Concessao={id:string;agente:string;escopo:string;campos:string[];limite_dia:number;valido_ate:string;revogado_em:string|null;tarefas:number};
-const CAMPOS=[["campo:peso_kg","Peso"],["campo:dimensoes","Dimensões"],["codigo:oem","OEM candidato (pendente de aprovação)"]] as const;
+const CAMPOS=[["campo:peso_kg","Peso"],["campo:dimensoes","Dimensões"],["campo:marca_peca","Marca da peça"],["campo:categoria_sugerida","Categoria sugerida"],["codigo:oem","OEM candidato (pendente de aprovação)"],["codigo:fabricante","Código fabricante"],["codigo:cruzado","Cruzados (exige OEM)"],["aplicacao:individual","Aplicação individual (fonte primária)"],["bula:especificacoes","Especificações da bula"],["campo:descricao_curta","Descrição curta fundamentada"],["campo:descricao_longa","Descrição longa fundamentada"],["seo:catalogo","SEO de catálogo (fatos aprovados)"]] as const;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function ConcessaoMcp({lojaId,ids,desabilitado=false,aoConfirmar}:{lojaId:string;ids:readonly string[];desabilitado?:boolean;aoConfirmar?:()=>void}){
  const [agente,setAgente]=useState(""),[campos,setCampos]=useState<string[]>([]),[minutos,setMinutos]=useState(15),[limite,setLimite]=useState(5);

@@ -23,6 +23,7 @@ export const TIPOS_CODIGO = ["oem", "fabricante", "ean", "similar", "substituto"
 
 import { urlImagemSegura, type ImagemInspecionada, type ResultadoImagem } from "../busca_segura/imagem_original.ts";
 import { validarAplicacao, validarConfrontoFisico, type BaseAplicacao, type Fonte, type PropostaAplicacao, type TipoAno, type TipoFonte } from "../aplicacoes/regras_aplicacao.ts";
+import { fonteMcpValida } from "../conector/fonte_mcp.ts";
 import { validarTextoSeo } from "../aplicacoes/regras_seo.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -59,7 +60,7 @@ export async function proporEnriquecimento(admin: AdminRpc, lojaId: string, e: R
     if (!r.ok) return { erro: `Texto recusado: ${r.bloqueios.map((b) => b.mensagem).join(" ")}`, bloqueios: r.bloqueios };
   }
   const { error } = await admin.rpc("enriquecimento_propor", { p_loja: lojaId, p_produto: produtoId, p_campo: campo, p_valor: JSON.stringify(e.valor), p_fonte: fonte, p_confianca: conf(e.confianca) });
-  if (error) return { erro: "Não foi possível registrar a proposta (talvez já exista um valor aprovado para este campo)." };
+  if (error) return { erro: e.tarefa_id&&typeof error.message==="string"?error.message:"Não foi possível registrar a proposta (talvez já exista um valor aprovado para este campo)." };
   return { ok: true, status: "a_confirmar", aviso: "Entrou na fila de aprovação. O lojista decide." };
 }
 
@@ -71,7 +72,7 @@ export async function proporCodigo(admin: AdminRpc, lojaId: string, e: Record<st
   const produtoId = await idDoSku(admin, lojaId, sku, e.produto_id);
   if (!produtoId) return { erro: "Produto não encontrado nesta loja." };
   const { error } = await admin.rpc("codigo_propor", { p_loja: lojaId, p_produto: produtoId, p_tipo: tipo, p_valor: valor, p_fonte: fonte, p_confianca: conf(e.confianca) });
-  if (error) return { erro: "Não foi possível registrar o código (talvez já exista)." };
+  if (error) return { erro: e.tarefa_id&&typeof error.message==="string"?error.message:"Não foi possível registrar o código (talvez já exista)." };
   return { ok: true, status: "a_confirmar" };
 }
 
@@ -98,6 +99,10 @@ export async function proporAplicacao(admin: AdminRpc, lojaId: string, e: Record
   if (falhaAutomacao) return { erro: "Estado da automação indisponível; proposta não enviada." };
   if (automacao?.pausado === true) return { erro: "Produto com automação pausada: somente consulta, sem proposta." };
   const codigos = await listar(admin.from("produto_codigos").select("tipo, valor").eq("produto_id", produtoId).eq("status", "aprovado"));
+  if(typeof e.tarefa_id==="string"&&Number.isInteger(e.tentativa)){
+    const candidatos=await listar(admin.from("produto_codigos").select("tipo,valor,fonte").eq("loja_id",lojaId).eq("produto_id",produtoId).eq("mcp_tarefa_id",e.tarefa_id).eq("mcp_tentativa",e.tentativa).eq("status","a_confirmar"));
+    codigos.push(...candidatos.filter(c=>fonteMcpValida(c.fonte)));
+  }
   const valores = (t: string) => codigos.filter((c) => c?.tipo === t && typeof c.valor === "string").map((c) => c.valor as string);
   const fonte: Fonte = {
     tipo: noLista(TIPOS_FONTE, e.fonte_tipo) ?? "outra", url: txt(e.fonte_url, 600) || null, documento: txt(e.fonte_documento ?? e.fonte, 400) || null,
@@ -105,7 +110,7 @@ export async function proporAplicacao(admin: AdminRpc, lojaId: string, e: Record
   };
   const ini = Number.isInteger(e.ano_inicial) ? e.ano_inicial as number : null, fim = Number.isInteger(e.ano_final) ? e.ano_final as number : null;
   const proposta: PropostaAplicacao = {
-    loja_id: lojaId, sku, base: noLista(BASES, e.base) ?? "somente_modelo", fontes: [fonte], declara_genuina: e.declara_genuina === true,
+    loja_id: lojaId, sku, base: e.tarefa_id&&e.base==="cruzamento_codigo_oem"?"versao_do_veiculo":noLista(BASES, e.base) ?? "somente_modelo", fontes: [fonte], declara_genuina: e.declara_genuina === true,
     veiculo: { marca: txt(e.marca_veiculo, 60), modelo: txt(e.modelo, 80), motor: txt(e.motorizacao, 60), ano_inicial: ini, ano_final: fim, em_producao: e.em_producao === true,
       tipo_ano: noLista(TIPOS_ANO, e.tipo_ano), regime: noLista(REGIMES, e.regime), versao: txt(e.versao, 80) || null },
   };
@@ -130,7 +135,7 @@ export async function proporAplicacao(admin: AdminRpc, lojaId: string, e: Record
     euro: inteiro(valor("espec:norma_euro")),
   }, v.motor + " " + (v.versao ?? ""));
   if (confronto.estado === "divergente") return {
-    erro: "Aplicação recusada por divergência com a configuração física aprovada do SKU.",
+    erro: "contraindicacao_ou_divergencia_fisica: Aplicação recusada por divergência com a configuração física aprovada do SKU.",
     bloqueios: confronto.bloqueios,
   };
   const resumoFonte = [fonte.tipo, fonte.url ?? fonte.documento, fonte.data, `ano=${v.tipo_ano}`, `marca=${v.marca}`, v.regime ? `regime=${v.regime}` : null, fonte.codigo_conferido ? `codigo=${fonte.codigo_conferido}` : null, `base=${proposta.base}`].filter(Boolean).join(" | ").slice(0, 400);
@@ -138,8 +143,8 @@ export async function proporAplicacao(admin: AdminRpc, lojaId: string, e: Record
   const nivel = confronto.estado === "coerente" ? r.nivel : "hipotese";
   const limite = nivel === "confirmavel" ? 0.7 : 0.4; // mesmo validada, proposta nunca vira aprovacao
   const pedida = conf(e.confianca);
-  const { error } = await admin.rpc("aplicacao_propor", { p_loja: lojaId, p_produto: produtoId, p_modelo: v.modelo, p_motorizacao: v.motor, p_ano_inicial: ini, p_ano_final: fim, p_fonte: resumoFonte, p_confianca: pedida == null ? limite : Math.min(pedida, limite) });
-  if (error) return { erro: "Não foi possível registrar a aplicação." };
+  const { error } = await admin.rpc("aplicacao_propor", { p_loja: lojaId, p_produto: produtoId, p_modelo: v.modelo, p_motorizacao: v.motor, p_ano_inicial: ini, p_ano_final: fim, p_fonte: e.tarefa_id?(fonte.url??fonte.documento):resumoFonte, p_confianca: pedida == null ? limite : Math.min(pedida, limite) });
+  if (error) return { erro: e.tarefa_id&&typeof error.message==="string"?error.message:"Não foi possível registrar a aplicação." };
   return { ok: true, status: "a_confirmar", nivel, avisos: [...r.avisos, ...(confronto.estado === "indeterminado" ? ["Confronto físico pendente: " + confronto.ausencias.join(", ")] : [])] };
 }
 

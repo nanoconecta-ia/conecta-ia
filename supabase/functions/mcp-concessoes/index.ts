@@ -5,13 +5,13 @@ import { auditarIdentidadeBling, identidadeAtivaParaPesquisa } from "../_shared/
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const agenteValido=/^(mcp|oauth):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 type Alvo={produto_id:string;tarefa_id:string;sku:string;nome:string|null;bling_id:string;tipo:string;aviso_historico_bling?:string|null};
-const CAMPOS=["campo:peso_kg","campo:dimensoes","codigo:oem"];
+const CAMPOS=["campo:peso_kg","campo:dimensoes","campo:marca_peca","campo:categoria_sugerida","campo:descricao_curta","campo:descricao_longa","codigo:oem","codigo:fabricante","codigo:cruzado","aplicacao:individual","seo:catalogo","bula:especificacoes"];
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:CORS});
  if(req.method!=="POST")return json({erro:"Método não permitido."},405);
  if(Number(req.headers.get("content-length")??0)>48000)return json({erro:"Requisição muito grande."},413);
  try{
- const texto=await req.text();if(texto.length>16000)return json({erro:"Requisição muito grande."},413);
+ const texto=await req.text();if(texto.length>48000)return json({erro:"Requisição muito grande."},413);
  const e=JSON.parse(texto);const s=await autenticar(req,e.loja_id);if(s instanceof Response)return s;
  if(s.papel!=="lojista")return json({erro:"Somente o lojista pode conceder."},403);
  const base={p_loja:s.lojaId,p_usuario:s.userId};

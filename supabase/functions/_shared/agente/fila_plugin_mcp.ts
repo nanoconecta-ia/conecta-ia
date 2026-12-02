@@ -98,7 +98,7 @@ export function adminPropostaMcp(admin:import("../ia/escrita.ts").AdminRpc,loja:
  if(!dono && e.tarefa_id==null && e.tentativa==null)return admin;
  return {from:t=>admin.from(t),rpc:async(fn,args)=>{
   if(!dono || !["enriquecimento_propor","codigo_propor","aplicacao_propor"].includes(fn))return {data:null,error:{message:"Proposta fora do fluxo MCP autorizado."}};
-  const r=await admin.rpc("mcp_propor_reserva",{p_loja:loja,p_dono:dono,p_tarefa:e.tarefa_id??null,p_tentativa:e.tentativa??null,p_operacao:fn,p_args:args});
+  const r=await admin.rpc("mcp_propor_reserva",{p_loja:loja,p_dono:dono,p_tarefa:e.tarefa_id??null,p_tentativa:e.tentativa??null,p_operacao:fn,p_args:fn==="aplicacao_propor"?{...args,p_marca:e.marca_veiculo,p_tipo_ano:e.tipo_ano,p_base:e.base,p_fonte_tipo:e.fonte_tipo,p_fonte_data:e.fonte_data,p_codigo:e.codigo_conferido,p_em_producao:e.em_producao===true}:args});
   return r.error||r.data?.ok!==true?{data:null,error:r.error??{message:r.data?.erro??"Proposta não confirmada."}}:r;
  }};
 }
