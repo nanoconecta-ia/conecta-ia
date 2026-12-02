@@ -1,0 +1,102 @@
+-- Facetas globais do catálogo administrativo: somente leitura.
+-- Não cria, aprova, publica ou enfileira produtos. RLS original permanece ativa.
+-- As duas tabelas de mídia existem em produção, mas ainda não estão versionadas
+-- neste repositório. A consulta opcional falha fechada para nome textual.
+create function private.ma_catalogo_logos(p_loja uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare pecas jsonb:='{}'; montadoras jsonb:='{}';
+begin
+ if auth.uid() is null or not public.pode_administrar_loja(p_loja)
+    or not exists(select 1 from public.lojas where id=p_loja and ativa) then
+  raise exception 'catalogo_nao_autorizado' using errcode='42501';
+ end if;
+ if to_regclass('public.marca_identidade_publica') is not null then
+  execute $q$select coalesce(jsonb_object_agg(chave,url),'{}'::jsonb) from (
+    select lower(btrim(m.nome)) chave,min(i.logo_png_url) url
+    from public.marcas m join public.marca_identidade_publica i on i.marca_id=m.id and i.loja_id=m.loja_id
+    where m.loja_id=$1 and m.tipo='peca' and m.status='aprovado'
+      and i.status='aprovado' and i.logo_png_url like 'https://%'
+      and nullif(btrim(i.logo_direitos),'') is not null and nullif(btrim(i.logo_fonte),'') is not null
+    group by lower(btrim(m.nome)) having count(distinct m.id)=1 and count(distinct i.logo_png_url)=1
+  ) s$q$ into pecas using p_loja;
+ end if;
+ if to_regclass('public.veiculo_midias') is not null then
+  execute $q$select coalesce(jsonb_object_agg(chave,url),'{}'::jsonb) from (
+    select lower(btrim(m.nome)) chave,min(v.logo_png_url) url
+    from public.veiculo_midias v join public.montadoras m on m.id=v.montadora_id
+    where v.loja_id=$1 and v.status='aprovado' and v.logo_aprovado and v.logo_png_url like 'https://%'
+      and nullif(btrim(v.logo_fonte),'') is not null and nullif(btrim(v.logo_direito_uso),'') is not null
+    group by lower(btrim(m.nome)) having count(distinct m.id)=1 and count(distinct v.logo_png_url)=1
+  ) s$q$ into montadoras using p_loja;
+ end if;
+ return jsonb_build_object('pecas',pecas,'montadoras',montadoras);
+end $$;
+revoke all on function private.ma_catalogo_logos(uuid) from public,anon,authenticated,service_role;
+grant execute on function private.ma_catalogo_logos(uuid) to authenticated;
+
+create function public.ma_catalogo_facetas(
+ p_loja uuid,p_busca text default '',p_modo text default 'texto',
+ p_marca text default null,p_montadora uuid default null,p_categoria uuid default null,p_offset integer default 0)
+returns jsonb language plpgsql stable security invoker set search_path='' as $$
+declare perfil text; termo text; logos jsonb; resultado jsonb;
+begin
+ if auth.uid() is null or not public.pode_administrar_loja(p_loja) then
+  raise exception 'catalogo_nao_autorizado' using errcode='42501';
+ end if;
+ select perfil_ramo into perfil from public.lojas where id=p_loja and ativa;
+ if not found then raise exception 'catalogo_nao_autorizado' using errcode='42501';end if;
+ if p_modo is null or p_modo not in ('texto','oem') or p_offset is null or p_offset<0 or p_offset>1000000
+    or length(coalesce(p_busca,''))>80 or length(coalesce(p_marca,''))>200 then
+  raise exception 'filtro_invalido' using errcode='22023';
+ end if;
+ -- Sem curingas nem operadores fornecidos pelo usuário.
+ termo:=btrim(regexp_replace(coalesce(p_busca,''),'[^[:alnum:] ./-]+',' ','g'));
+ logos:=private.ma_catalogo_logos(p_loja);
+ with recursive
+ nos as materialized(select id,pai_id,nome,slug from public.taxonomia_nos where perfil_ramo=perfil),
+ arvore(filho,ancestral) as (
+  select id,id from nos
+  union
+  select a.filho,n.pai_id from arvore a join nos n on n.id=a.ancestral join nos pai on pai.id=n.pai_id
+ ),
+ base as materialized(
+  select p.id,p.nome,lower(btrim(p.marca)) marca_chave,btrim(p.marca) marca_nome,p.taxonomia_no_id
+  from public.produtos p where p.loja_id=p_loja and p.situacao='A'
+  and ((p_modo='texto' and (termo='' or p.sku ilike '%'||termo||'%' or p.nome ilike '%'||termo||'%' or p.marca ilike '%'||termo||'%' or p.gtin ilike '%'||termo||'%' or p.descricao ilike '%'||termo||'%' or p.descricao_curta ilike '%'||termo||'%' or p.descricao_complementar ilike '%'||termo||'%'))
+    or (p_modo='oem' and termo<>'' and (
+       exists(select 1 from public.produto_codigos c where c.loja_id=p_loja and c.produto_id=p.id and c.tipo='oem' and c.valor ilike '%'||termo||'%')
+       or exists(select 1 from public.produto_aplicacoes a where a.loja_id=p_loja and a.produto_id=p.id and a.codigo_oem ilike '%'||termo||'%'))))
+ ),
+ rel as materialized(
+  select distinct b.id produto_id,m.id,m.nome from base b
+  join public.produto_aplicacoes a on a.produto_id=b.id and a.loja_id=p_loja and a.status='aprovado'
+  join public.marcas m on m.id=coalesce(a.montadora_origem_id,a.marca_veiculo_id) and m.loja_id=p_loja and m.tipo='veiculo' and m.status='aprovado'
+  where a.montadora_origem_id is null or a.marca_veiculo_id is null or a.montadora_origem_id=a.marca_veiculo_id
+ ),
+ filtrados as materialized(
+  select b.* from base b
+  where (p_marca is null or b.marca_chave=p_marca)
+    and (p_montadora is null or exists(select 1 from rel r where r.produto_id=b.id and r.id=p_montadora))
+    and (p_categoria is null or exists(select 1 from arvore a where a.filho=b.taxonomia_no_id and a.ancestral=p_categoria))
+ ),
+ marcas_f as (
+  select marca_chave id,min(marca_nome) nome,count(*) total,logos->'pecas'->>marca_chave logo
+  from base where marca_chave<>'' group by marca_chave
+ ),
+ montadoras_f as (
+  select id,nome,count(distinct produto_id) total,logos->'montadoras'->>lower(btrim(nome)) logo from rel group by id,nome
+ ),
+ categorias_f as (
+  select n.id,n.pai_id,n.nome,n.slug,count(distinct b.id) total
+  from base b join arvore a on a.filho=b.taxonomia_no_id join nos n on n.id=a.ancestral group by n.id,n.pai_id,n.nome,n.slug
+ ),
+ pagina as (select id,nome from filtrados order by nome asc nulls last,id offset p_offset limit 100)
+ select jsonb_build_object('ok',true,'total',(select count(*) from filtrados),
+  'ids',coalesce((select jsonb_agg(id order by nome asc nulls last,id) from pagina),'[]'::jsonb),
+  'marcas',coalesce((select jsonb_agg(to_jsonb(m) order by nome) from marcas_f m),'[]'::jsonb),
+  'montadoras',coalesce((select jsonb_agg(to_jsonb(m) order by nome) from montadoras_f m),'[]'::jsonb),
+  'categorias',coalesce((select jsonb_agg(to_jsonb(c) order by nome) from categorias_f c),'[]'::jsonb)) into resultado;
+ return resultado;
+end $$;
+revoke all on function public.ma_catalogo_facetas(uuid,text,text,text,uuid,uuid,integer) from public,anon,authenticated,service_role;
+grant execute on function public.ma_catalogo_facetas(uuid,text,text,text,uuid,uuid,integer) to authenticated;
