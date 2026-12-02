@@ -2303,7 +2303,6 @@ return { auditarIdentidadeBling: auditarIdentidadeBling };
 const __m23 = (() => {
 const TIPO_MCP = "mcp:cadastro";
 const ehTipoMcp = (tipo)=>tipo === TIPO_MCP || tipo.startsWith(TIPO_MCP + ":");
-const LEASE_MS = 30 * 60 * 1000;
 const COLS = "id,produto_id,tipo,provedor_preferido,status,tentativas,lease_ate,lease_por,criado_em,mcp_agente_autorizado";
 const PROD = "id,bling_id,sku,nome,situacao,taxonomia_no_id,sincronizado_em";
 const abertas = (t)=>t.status === "na_fila" || t.status === "reivindicada";
@@ -2452,54 +2451,47 @@ async function enfileirarPluginMcp(c, loja, ids, autorizacao) {
         ignoradas
     };
 }
-async function concluirPluginMcp(c, loja, dono, o, agora = new Date()) {
-    const ts = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).like("tipo", TIPO_MCP + "%").eq("id", o.tarefa_id).limit(1));
-    const t = ts[0];
-    if (!t || !ehTipoMcp(t.tipo) || t.status !== "reivindicada" || t.lease_por !== dono || t.mcp_agente_autorizado !== dono || t.tentativas !== o.tentativa || !t.lease_ate || Date.parse(t.lease_ate) <= agora.getTime()) return {
-        erro: "Reserva inexistente, vencida ou de outro agente."
-    };
-    let total = 0;
-    if (o.resultado === "propostas") {
-        const { prods, pausados, travados } = await consultarProdutos(c, loja, [
-            t.produto_id
-        ]);
-        if (!okProduto(prods.get(t.produto_id)) || pausados.has(t.produto_id) || travados.has(t.produto_id)) return {
-            erro: "Produto deixou de ser elegível. Informe bloqueado."
-        };
-        const inicio = new Date(Date.parse(t.lease_ate) - LEASE_MS).toISOString();
-        for (const tabela of [
-            "produto_enriquecimento",
-            "produto_codigos",
-            "produto_aplicacoes"
-        ]){
-            const r = await c.from(tabela).select("id", {
-                count: "exact",
-                head: true
-            }).eq("loja_id", loja).eq("produto_id", t.produto_id).eq("status", "a_confirmar").not("fonte", "is", null).gte("coletado_em", inicio);
-            if (r.error || typeof r.count !== "number") throw new Error("Não foi possível comprovar as propostas gravadas.");
-            total += r.count;
-        }
-        if (!total) return {
-            erro: "Nenhuma proposta nova com fonte comprovada na reserva. Tarefa não concluída."
-        };
-    }
-    const estado = o.resultado === "propostas" ? "concluida" : "falhou";
-    const r = lista(await c.from("enriquecimento_tarefas").update({
-        status: estado,
-        concluido_em: agora.toISOString(),
-        lease_ate: null,
-        lease_por: null
-    }).eq("loja_id", loja).eq("id", t.id).like("tipo", TIPO_MCP + "%").eq("status", "reivindicada").eq("lease_por", dono).eq("mcp_agente_autorizado", dono).eq("tentativas", o.tentativa).gt("lease_ate", agora.toISOString()).select(COLS));
-    if (r.length !== 1) return {
-        erro: "Reserva mudou; conclusão não confirmada."
-    };
+async function concluirPluginMcp(c, loja, dono, o) {
+    const r = await c.rpc("mcp_concluir_reserva", {
+        p_loja: loja,
+        p_dono: dono,
+        p_tarefa: o.tarefa_id,
+        p_tentativa: o.tentativa,
+        p_resultado: o.resultado
+    });
+    if (r.error || !r.data || typeof r.data !== "object") throw new Error("Conclusão não confirmada; consulte a fila.");
+    return r.data;
+}
+function adminPropostaMcp(admin, loja, dono, e) {
+    if (!dono && e.tarefa_id == null && e.tentativa == null) return admin;
     return {
-        ok: true,
-        tarefa_id: t.id,
-        status: estado,
-        propostas_registradas: total,
-        cadastro_homologado: false,
-        aviso: "Pesquisa encerrada; propostas continuam a confirmar. Não equivale a cadastro completo nem publicação."
+        from: (t)=>admin.from(t),
+        rpc: async (fn, args)=>{
+            if (!dono || ![
+                "enriquecimento_propor",
+                "codigo_propor",
+                "aplicacao_propor"
+            ].includes(fn)) return {
+                data: null,
+                error: {
+                    message: "Proposta fora do fluxo MCP autorizado."
+                }
+            };
+            const r = await admin.rpc("mcp_propor_reserva", {
+                p_loja: loja,
+                p_dono: dono,
+                p_tarefa: e.tarefa_id ?? null,
+                p_tentativa: e.tentativa ?? null,
+                p_operacao: fn,
+                p_args: args
+            });
+            return r.error || r.data?.ok !== true ? {
+                data: null,
+                error: r.error ?? {
+                    message: r.data?.erro ?? "Proposta não confirmada."
+                }
+            } : r;
+        }
     };
 }
 async function reivindicarPluginMcpIndividual(c, loja, dono, o) {
@@ -2518,7 +2510,7 @@ async function reivindicarPluginMcpIndividual(c, loja, dono, o) {
     return r.data;
 }
 
-return { TIPO_MCP: TIPO_MCP, ehTipoMcp: ehTipoMcp, LEASE_MS: LEASE_MS, idDoCiclo: idDoCiclo, donoMcp: donoMcp, enfileirarPluginMcp: enfileirarPluginMcp, concluirPluginMcp: concluirPluginMcp, reivindicarPluginMcpIndividual: reivindicarPluginMcpIndividual };
+return { TIPO_MCP: TIPO_MCP, ehTipoMcp: ehTipoMcp, idDoCiclo: idDoCiclo, donoMcp: donoMcp, enfileirarPluginMcp: enfileirarPluginMcp, concluirPluginMcp: concluirPluginMcp, adminPropostaMcp: adminPropostaMcp, reivindicarPluginMcpIndividual: reivindicarPluginMcpIndividual };
 })();
 
 // ---------- supabase/functions/_shared/conector/atividade.ts ----------
@@ -3394,7 +3386,7 @@ const FERRAMENTAS_CONECTOR = [
     }), lista(livre, 50), "Leitura da fila por loja, sem execução.", {
         estado: "ativa"
     }),
-    proposta("conecta.enriquecimento.reivindicar", "conecta", "Reserva exclusivamente a tarefa autorizada identificada por tarefa_id, produto_id e SKU; nunca escolhe outra. Retorna ID da tarefa, tentativa, prazo e identidade do produto. Pesquise e proponha com ferramentas existentes; nunca aprove ou publique.", obj({
+    proposta("conecta.enriquecimento.reivindicar", "conecta", "Reserva exclusivamente a tarefa autorizada identificada por tarefa_id, produto_id e SKU; nunca escolhe outra. Retorna ID da tarefa, tentativa, prazo e identidade do produto. Envie tarefa_id e tentativa nas ferramentas de proposta técnica/logística; nunca aprove ou publique.", obj({
         tarefa_id: uuid,
         produto_id: uuid,
         sku
@@ -3485,6 +3477,12 @@ const FERRAMENTAS_CONECTOR = [
     }),
     proposta("conecta.enriquecimento.propor", "conecta", "Propõe um valor de enriquecimento para um campo do produto (entra como a_confirmar, com fonte).", obj({
         sku,
+        tarefa_id: uuid,
+        tentativa: {
+            type: "integer",
+            minimum: 1,
+            maximum: 3
+        },
         campo: txt(undefined, 40),
         valor: txt(undefined, 4000),
         fonte: txt("URL ou documento", 500),
@@ -3503,6 +3501,12 @@ const FERRAMENTAS_CONECTOR = [
     }),
     proposta("conecta.codigo.propor", "engenharia", "Propõe um código de referência (OEM/fabricante/cruzado) com fonte.", obj({
         sku,
+        tarefa_id: uuid,
+        tentativa: {
+            type: "integer",
+            minimum: 1,
+            maximum: 3
+        },
         tipo: txt(undefined, 30),
         valor: txt(undefined, 80),
         fonte: txt(undefined, 500),
@@ -3521,6 +3525,12 @@ const FERRAMENTAS_CONECTOR = [
     }),
     proposta("conecta.aplicacao.propor", "engenharia", "Propõe a aplicação de UMA versão de veículo (marca, modelo, motor, anos com tipo_ano) com base e fonte (tipo, URL ou documento, data). Só o motor ou só o modelo é recusado; só uma pessoa aprova.", obj({
         sku,
+        tarefa_id: uuid,
+        tentativa: {
+            type: "integer",
+            minimum: 1,
+            maximum: 3
+        },
         marca_veiculo: txt(),
         modelo: txt(),
         motorizacao: txt(),
@@ -6151,7 +6161,7 @@ return { resolverDestino: resolverDestino, montarItensCategoria: montarItensCate
 // ---------- supabase/functions/_shared/conector/handlers.ts ----------
 const __m21 = (() => {
 const { auditarIdentidadeBling: auditarIdentidadeBling } = __m22;
-const { donoMcp: donoMcp, reivindicarPluginMcpIndividual: reivindicarPluginMcpIndividual, concluirPluginMcp: concluirPluginMcp } = __m23;
+const { adminPropostaMcp: adminPropostaMcp, donoMcp: donoMcp, reivindicarPluginMcpIndividual: reivindicarPluginMcpIndividual, concluirPluginMcp: concluirPluginMcp } = __m23;
 const { registrarResumo: registrarResumo } = __m24;
 const { projetarDiagnosticoCronologicoDoSku: projetarDiagnosticoCronologicoDoSku } = __m25;
 const { lerContextoDaLoja: lerContextoDaLoja } = __m27;
@@ -6546,9 +6556,9 @@ const HANDLERS = {
         });
     },
     "conecta.proposta.criar": (e, c)=>criarPropostaVersionada(c, e),
-    "conecta.enriquecimento.propor": (e, c)=>proporEnriquecimento(c.admin, c.lojaId, e),
-    "conecta.codigo.propor": (e, c)=>proporCodigo(c.admin, c.lojaId, e),
-    "conecta.aplicacao.propor": (e, c)=>proporAplicacao(c.admin, c.lojaId, e),
+    "conecta.enriquecimento.propor": (e, c)=>proporEnriquecimento(adminPropostaMcp(c.admin, c.lojaId, donoMcp(c), e), c.lojaId, e),
+    "conecta.codigo.propor": (e, c)=>proporCodigo(adminPropostaMcp(c.admin, c.lojaId, donoMcp(c), e), c.lojaId, e),
+    "conecta.aplicacao.propor": (e, c)=>proporAplicacao(adminPropostaMcp(c.admin, c.lojaId, donoMcp(c), e), c.lojaId, e),
     "conecta.imagem.propor": (e, c)=>proporImagem(c.admin, c.lojaId, e, (u)=>baixarImagemOriginal(u, {
                 resolver: resolverDns
             })),

@@ -96,6 +96,35 @@ recusa "$A" "$D2" "$T" "$P" 'TESTE-549/'
 afirma 'quarta tentativa proibida' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 3
 reset
 sql "update public.enriquecimento_tarefas set mcp_agente_autorizado='$D1' where id='$T'" >/dev/null
+# 9: proposta recente avulsa não é evidência; só a credencial/tentativa vigentes.
+concluir(){ psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select public.mcp_concluir_reserva('$A','$1','$T',$2,'$3')"; }
+propor(){ psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select public.mcp_propor_reserva('$A','$1','$T',$2,'codigo_propor',jsonb_build_object('p_loja','$A','p_produto','$P','p_tipo','oem','p_valor','TESTE549-OEM','p_fonte','catálogo sintético','p_confianca',0.8))"; }
+erro_json(){ [[ "$1" == *'"erro"'* ]] || { echo "FALHOU: esperava recusa: $1"; exit 1; }; }
+ok_json(){ [[ "$1" == *'"ok": true'* ]] || { echo "FALHOU: esperava sucesso: $1"; exit 1; }; }
+ok_json "$(claim "$A" "$D1" "$T" "$P" 'TESTE-549/')"
+sql "select public.enriquecimento_propor('$A','$P','peso_kg','1'::jsonb,'documento avulso',0.8)" >/dev/null
+erro_json "$(concluir "$D1" 1 propostas)"
+erro_json "$(propor "$D2" 1)"
+erro_json "$(propor "$D1" 2)"
+sql "update public.produtos set sku='TESTE-549-MUDOU' where id='$P'" >/dev/null
+erro_json "$(propor "$D1" 1)"
+sql "update public.produtos set sku='TESTE-549/' where id='$P'" >/dev/null
+ok_json "$(propor "$D1" 1)"
+erro_json "$(propor "$D1" 1)"
+afirma 'proposta vinculada à tentativa' "$(sql "select count(*) from public.produto_codigos where produto_id='$P' and mcp_tarefa_id='$T' and mcp_tentativa=1 and mcp_agente='$D1'")" 1
+erro_json "$(concluir "$D2" 1 propostas)"
+ok_json "$(concluir "$D1" 1 propostas)"
+afirma 'conclusão com evidência real' "$(sql "select status from public.enriquecimento_tarefas where id='$T'")" concluida
+reset
+# 10: recuperação administrativa não permite roubar reserva ativa nem outra loja.
+encerrar(){ psql -XqAt -v ON_ERROR_STOP=1 -c "set role authenticated; select set_config('request.jwt.claims',jsonb_build_object('sub','$U','role','authenticated')::text,false); select public.mcp_encerrar_tarefa('$1','$2','$3');" | tail -1; }
+ok_json "$(claim "$A" "$D1" "$T" "$P" 'TESTE-549/')"
+erro_json "$(encerrar "$A" "$T" "$P")"
+erro_json "$(encerrar "$A" "$V" "$Q")"
+sql "update public.enriquecimento_tarefas set lease_ate=now()-interval '1 minute' where id='$T'" >/dev/null
+ok_json "$(encerrar "$A" "$T" "$P")"
+afirma 'recuperação preserva vínculo antigo' "$(sql "select status||':'||mcp_agente_autorizado from public.enriquecimento_tarefas where id='$T'")" "falhou:$D1"
+reset
 # Revogação concorrente: a transação de revogação segura a linha antes da reserva.
 psql -XqAt -v ON_ERROR_STOP=1 -c "begin; update public.loja_mcp_chaves set revogada_em=now() where id='${D1#mcp:}'; select pg_sleep(2); commit;" > "$tmp/w" & w=$!
 for i in $(seq 1 100); do

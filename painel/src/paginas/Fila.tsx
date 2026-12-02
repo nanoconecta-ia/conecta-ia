@@ -95,6 +95,15 @@ export function Fila({loja}:{loja:Loja}){
    if(r.error||r.data?.erro)setErro("Não foi possível registrar a decisão.");else recarregar();
   }catch{setErro("Falha ao registrar a decisão.");}finally{setOcupado("");}
  }
+ async function encerrarMcp(tarefa:TarefaMcp){
+  if(!pode||envio||!window.confirm("Encerrar esta tarefa pendente ou vencida? O histórico será preservado. Se necessário, solicite uma nova tarefa ao agente autorizado."))return;
+  setEnvio(true);setAvisoMcp("");
+  try{
+   const r=await supabase.rpc("mcp_encerrar_tarefa",{p_loja:loja.id,p_tarefa:tarefa.id,p_produto:tarefa.produto_id});
+   if(r.error||r.data?.ok!==true){setAvisoMcp("Encerramento não confirmado. Uma reserva ativa não pode ser encerrada.");return;}
+   setAvisoMcp("Tarefa encerrada. Selecione o agente e solicite uma nova pesquisa.");recarregar();
+  }catch{setAvisoMcp("Encerramento não confirmado; consulte a fila.");}finally{setEnvio(false);}
+ }
  async function compartilharMcp(id?:string){
   const alvos=grupos.filter(g=>g.p.situacao==="A"&&!!g.p.sku&&(id?g.p.id===id:idsValidos.includes(g.p.id))).slice(0,id?1:lote);
   if(!pode||envio||!alvos.length||!agenteMcp)return;
@@ -125,6 +134,7 @@ export function Fila({loja}:{loja:Loja}){
    <h2>{ficha.p.nome}</h2><p>SKU: {ficha.p.sku??"Pendente"} · ID Bling: {ficha.p.bling_id??"Pendente"}</p>
    <p style={{color:cores[ficha.qualidade.nivel]}}><strong>{ficha.qualidade.nota}% · {rotulos[ficha.qualidade.nivel]}</strong></p>
    <ul>{ficha.qualidade.criterios.map(([n,ok])=><li key={n}>{ok?"✓":"○"} {n}</li>)}</ul>
+   {ficha.tarefa&&(ficha.tarefa.status==="na_fila"||ficha.tarefa.status==="reivindicada")&&<button type="button" className="sec" disabled={!pode||envio||ficha.tarefa.status==="reivindicada"&&(!ficha.tarefa.lease_ate||Date.parse(ficha.tarefa.lease_ate)>Date.now())} onClick={()=>void encerrarMcp(ficha.tarefa!)}>Encerrar tarefa pendente ou vencida</button>}
    <button disabled={!pode||envio||!agenteMcp||ficha.p.situacao!=="A"||!ficha.p.sku} onClick={()=>void compartilharMcp(ficha.p.id)}>Enriquecer este produto via plugin MCP</button><h3>Dados atuais no espelho</h3><dl className="catalogo-ficha-campos">{[["Marca",ficha.p.marca],["GTIN/EAN",ficha.p.gtin],["Categoria Bling",ficha.p.categoria_bling_id],["Taxonomia",ficha.nos.map(n=>n.nome).join(" › ")],["Peso (kg)",ficha.p.peso_kg],["Largura (cm)",ficha.p.largura_cm],["Altura (cm)",ficha.p.altura_cm],["Profundidade (cm)",ficha.p.profundidade_cm],["Saldo espelhado",ficha.p.estoque],["Última sincronização",ficha.p.sincronizado_em]].map(([n,v])=><div key={n}><dt>{n}</dt><dd>{texto(v)}</dd></div>)}</dl>
    <h4>Descrição curta</h4><p>{txt(ficha.p.descricao_curta)}</p><h4>Descrição complementar</h4><p>{txt(ficha.p.descricao_complementar)}</p>
    <h3>Propostas de campos — antes e depois</h3><div className="rolagem"><table><thead><tr><th>Campo</th><th>Atual</th><th>Proposto</th><th>Fonte / confiança</th><th>Decisão</th></tr></thead><tbody>{ficha.itens.filter(i=>i.status==="a_confirmar").map(i=><tr key={i.id}><td>{i.campo}</td><td>{txt((ficha.p as unknown as Record<string,unknown>)[({marca_peca:"marca",descricao_longa:"descricao_complementar",categoria_sugerida:"categoria_bling_id"} as Record<string,string>)[i.campo]??i.campo])}</td><td>{txt(i.valor)}</td><td>{i.fonte??"Sem fonte"} · {i.confianca==null?"—":Math.round(i.confianca*100)+"%"}</td><td><button disabled={!pode||!!ocupado||!i.fonte} onClick={()=>void decidir(i.id,"aprovar")}>Aprovar</button><button className="perigo" disabled={!pode||!!ocupado} onClick={()=>void decidir(i.id,"rejeitar")}>Rejeitar</button></td></tr>)}</tbody></table></div>

@@ -2,7 +2,6 @@
  // Não chama LLM, não usa QR/NanoShell, não altera cadastro ERP nem aprova dados.
 export const TIPO_MCP = "mcp:cadastro";
 export const ehTipoMcp = (tipo:string) => tipo===TIPO_MCP || tipo.startsWith(TIPO_MCP+":");
-export const LEASE_MS = 30*60*1000;
 type Cliente = {from(tabela:string):any};
 type Produto = {id:string;bling_id:string|null;sku:string|null;nome:string|null;situacao:string;taxonomia_no_id:string|null;sincronizado_em:string|null};
 type Tarefa = {id:string;produto_id:string;tipo:string;provedor_preferido?:string;status:string;tentativas:number;lease_ate:string|null;lease_por:string|null;criado_em:string;mcp_agente_autorizado?:string|null};
@@ -86,27 +85,22 @@ export async function enfileirarPluginMcp(c:Cliente,loja:string,ids:string[],aut
  if(novas.some(n=>!lidas.some(t=>t.id===n.id&&t.produto_id===n.produto_id&&t.mcp_agente_autorizado===autorizacao.agente)))throw new Error("Enfileiramento não confirmado; confira antes de repetir.");
  return {ok:true,criadas:inseridas.length,tarefas:[...jaExistentes,...lidas.map(t=>({produto_id:t.produto_id,tarefa_id:t.id}))],ignoradas};
 }
-export async function concluirPluginMcp(c:Cliente,loja:string,dono:string,o:{tarefa_id:string;tentativa:number;resultado:"propostas"|"bloqueado"},agora=new Date()){
- const ts=lista<Tarefa>(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id",loja).like("tipo",TIPO_MCP+"%").eq("id",o.tarefa_id).limit(1));
- const t=ts[0];
- if(!t||!ehTipoMcp(t.tipo)||t.status!=="reivindicada"||t.lease_por!==dono||t.mcp_agente_autorizado!==dono||t.tentativas!==o.tentativa||!t.lease_ate||Date.parse(t.lease_ate)<=agora.getTime())return {erro:"Reserva inexistente, vencida ou de outro agente."};
- let total=0;
- if(o.resultado==="propostas"){
-  const {prods,pausados,travados}=await consultarProdutos(c,loja,[t.produto_id]);
-  if(!okProduto(prods.get(t.produto_id))||pausados.has(t.produto_id)||travados.has(t.produto_id))return {erro:"Produto deixou de ser elegível. Informe bloqueado."};
-  const inicio=new Date(Date.parse(t.lease_ate)-LEASE_MS).toISOString();
-  // Confirma evidências persistidas no intervalo da reserva; texto da IA não é comprovante.
-  for(const tabela of ["produto_enriquecimento","produto_codigos","produto_aplicacoes"]){
-   const r=await c.from(tabela).select("id",{count:"exact",head:true}).eq("loja_id",loja).eq("produto_id",t.produto_id).eq("status","a_confirmar").not("fonte","is",null).gte("coletado_em",inicio);
-   if(r.error||typeof r.count!=="number")throw new Error("Não foi possível comprovar as propostas gravadas.");
-   total+=r.count;
-  }
-  if(!total)return {erro:"Nenhuma proposta nova com fonte comprovada na reserva. Tarefa não concluída."};
- }
- const estado=o.resultado==="propostas"?"concluida":"falhou";
- const r=lista<Tarefa>(await c.from("enriquecimento_tarefas").update({status:estado,concluido_em:agora.toISOString(),lease_ate:null,lease_por:null}).eq("loja_id",loja).eq("id",t.id).like("tipo",TIPO_MCP+"%").eq("status","reivindicada").eq("lease_por",dono).eq("mcp_agente_autorizado",dono).eq("tentativas",o.tentativa).gt("lease_ate",agora.toISOString()).select(COLS));
- if(r.length!==1)return {erro:"Reserva mudou; conclusão não confirmada."};
- return {ok:true,tarefa_id:t.id,status:estado,propostas_registradas:total,cadastro_homologado:false,aviso:"Pesquisa encerrada; propostas continuam a confirmar. Não equivale a cadastro completo nem publicação."};
+/** Conclusão atômica: somente evidência vinculada à tentativa vigente. */
+export async function concluirPluginMcp(c:{rpc(fn:string,args:Record<string,unknown>):PromiseLike<{data:unknown;error:unknown}>},loja:string,dono:string,o:{tarefa_id:string;tentativa:number;resultado:"propostas"|"bloqueado"}){
+ const r=await c.rpc("mcp_concluir_reserva",{p_loja:loja,p_dono:dono,p_tarefa:o.tarefa_id,p_tentativa:o.tentativa,p_resultado:o.resultado});
+ if(r.error||!r.data||typeof r.data!=="object")throw new Error("Conclusão não confirmada; consulte a fila.");
+ return r.data;
+}
+
+/** Mantém os validadores e RPCs existentes. Somente as três escritas de dados
+ * técnicos/logísticos passam pela RPC que associa evidência à reserva. */
+export function adminPropostaMcp(admin:import("../ia/escrita.ts").AdminRpc,loja:string,dono:string|null,e:Record<string,unknown>):import("../ia/escrita.ts").AdminRpc{
+ if(!dono && e.tarefa_id==null && e.tentativa==null)return admin;
+ return {from:t=>admin.from(t),rpc:async(fn,args)=>{
+  if(!dono || !["enriquecimento_propor","codigo_propor","aplicacao_propor"].includes(fn))return {data:null,error:{message:"Proposta fora do fluxo MCP autorizado."}};
+  const r=await admin.rpc("mcp_propor_reserva",{p_loja:loja,p_dono:dono,p_tarefa:e.tarefa_id??null,p_tentativa:e.tentativa??null,p_operacao:fn,p_args:args});
+  return r.error||r.data?.ok!==true?{data:null,error:r.error??{message:r.data?.erro??"Proposta não confirmada."}}:r;
+ }};
 }
 
 /** Reserva dirigida: somente uma RPC transacional, sem fallback para a fila genérica. */

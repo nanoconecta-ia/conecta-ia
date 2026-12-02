@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {idDoCiclo,donoMcp,enfileirarPluginMcp,concluirPluginMcp} from "./fila_plugin_mcp.ts";
+import {idDoCiclo,donoMcp,enfileirarPluginMcp,concluirPluginMcp,adminPropostaMcp} from "./fila_plugin_mcp.ts";
 type Row=Record<string,any>;
 const loja="a",outro="b",id="p1",dono="mcp:k1",agora=new Date("2026-12-01T17:00:00Z");
 const autorizacao={agente:dono,usuario:"lojista-teste"};
@@ -50,19 +50,26 @@ test("clique repetido reutiliza tarefa e não cruza loja",async()=>{
  assert.equal(a.tarefas[0].tarefa_id,b.tarefas[0].tarefa_id);
  assert.equal(rows.enriquecimento_tarefas.length,1);
 });
-test("conclusão exige vínculo, reserva vigente e evidência",async()=>{
- const {c,rows}=banco();const a=await enfileirarPluginMcp(c,loja,[id],autorizacao);
- const tarefa=rows.enriquecimento_tarefas[0];
- // A reserva transacional real é exercitada no PostgreSQL descartável.
- Object.assign(tarefa,{status:"reivindicada",lease_por:dono,lease_ate:new Date(agora.getTime()+30*60000).toISOString(),tentativas:1});
- const o={tarefa_id:a.tarefas[0].tarefa_id,tentativa:1,resultado:"propostas" as const};
- assert.ok("erro" in await concluirPluginMcp(c,loja,"mcp:k2",o,agora));
- tarefa.mcp_agente_autorizado="mcp:k2";
- assert.ok("erro" in await concluirPluginMcp(c,loja,dono,o,agora));
- tarefa.mcp_agente_autorizado=dono;
- assert.ok("erro" in await concluirPluginMcp(c,loja,dono,o,agora));
- rows.produto_enriquecimento.push({id:"e",loja_id:loja,produto_id:id,status:"a_confirmar",fonte:"documento",coletado_em:agora.toISOString()});
- const fim=await concluirPluginMcp(c,loja,dono,o,agora);assert.equal(fim.status,"concluida");assert.equal(fim.cadastro_homologado,false);
+test("conclusão usa apenas a RPC transacional, sem aceitar evidência local",async()=>{
+ const o={tarefa_id:"tarefa",tentativa:1,resultado:"propostas" as const};
+ let chamadas=0;
+ const c={rpc:async(fn:string,args:Record<string,unknown>)=>{
+  chamadas++;assert.equal(fn,"mcp_concluir_reserva");assert.deepEqual(args,{p_loja:loja,p_dono:dono,p_tarefa:o.tarefa_id,p_tentativa:1,p_resultado:"propostas"});
+  return {data:{erro:"Nenhuma proposta vinculada."},error:null};
+ }};
+ assert.deepEqual(await concluirPluginMcp(c,loja,dono,o),{erro:"Nenhuma proposta vinculada."});assert.equal(chamadas,1);
+});
+test("escrita de proposta usa somente a identidade autenticada e tentativa; falha sem fallback",async()=>{
+ let chamadas=0;
+ const args={p_loja:loja,p_produto:id,p_campo:"peso_kg",p_valor:"1",p_fonte:"documento",p_confianca:0.9};
+ const c={from:()=>{throw new Error("não consultar aqui")},rpc:async(fn:string,e:Record<string,unknown>)=>{
+  chamadas++;assert.equal(fn,"mcp_propor_reserva");assert.deepEqual(e,{p_loja:loja,p_dono:dono,p_tarefa:"tarefa",p_tentativa:2,p_operacao:"enriquecimento_propor",p_args:args});
+  return {data:{erro:"reserva vencida"},error:null};
+ }};
+ const proxy=adminPropostaMcp(c,loja,dono,{tarefa_id:"tarefa",tentativa:2,agente:"impostor"});
+ assert.ok((await proxy.rpc("enriquecimento_propor",args)).error);
+ assert.equal(chamadas,1);assert.ok((await proxy.rpc("publicar_produto",args)).error);assert.equal(chamadas,1);
+ assert.equal(adminPropostaMcp(c,loja,null,{}),c);
 });
 test("pausa e trava impedem enfileirar; agente diferente não recebe tarefa",async()=>{
  const {c,rows}=banco();rows.produto_automacao.push({loja_id:loja,produto_id:id,pausado:true});

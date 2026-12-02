@@ -1,5 +1,5 @@
 import { auditarIdentidadeBling } from "./identidade_bling.ts";
-import { donoMcp, reivindicarPluginMcpIndividual, concluirPluginMcp } from "../agente/fila_plugin_mcp.ts";
+import { adminPropostaMcp, donoMcp, reivindicarPluginMcpIndividual, concluirPluginMcp } from "../agente/fila_plugin_mcp.ts";
 // Handlers das ferramentas ATIVAS do registro. Cada um recebe a entrada já validada pelo esquema e o contexto da loja.
 // Nenhum handler escreve no Bling: as ferramentas "preparar_*" só montam PROPOSTA; quem escreve é o executor, depois da aprovação.
 import { registrarResumo } from "./atividade.ts";
@@ -224,9 +224,9 @@ export const HANDLERS: Record<string, Handler> = {
     return c.dados.prontoPublicacao({ sku: e.sku });
   },
   "conecta.proposta.criar": (e, c) => criarPropostaVersionada(c, e),
-  "conecta.enriquecimento.propor": (e, c) => proporEnriquecimento(c.admin, c.lojaId, e),
-  "conecta.codigo.propor": (e, c) => proporCodigo(c.admin, c.lojaId, e),
-  "conecta.aplicacao.propor": (e, c) => proporAplicacao(c.admin, c.lojaId, e),
+  "conecta.enriquecimento.propor": (e, c) => proporEnriquecimento(adminPropostaMcp(c.admin,c.lojaId,donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null}),e), c.lojaId, e),
+  "conecta.codigo.propor": (e, c) => proporCodigo(adminPropostaMcp(c.admin,c.lojaId,donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null}),e), c.lojaId, e),
+  "conecta.aplicacao.propor": (e, c) => proporAplicacao(adminPropostaMcp(c.admin,c.lojaId,donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null}),e), c.lojaId, e),
   "conecta.imagem.propor": (e, c) => proporImagem(c.admin, c.lojaId, e, (u) => baixarImagemOriginal(u, { resolver: resolverDns })),
   "conecta.midia.anexar_produto": (e, c) => anexarMidiaMcp(c, e, "foto_produto", { resolver: resolverDns, fetchFn: c.fetch }),
   "conecta.banner.anexar": (e, c) => anexarMidiaMcp(c, e, "banner", { resolver: resolverDns, fetchFn: c.fetch }),
