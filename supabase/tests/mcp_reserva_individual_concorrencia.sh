@@ -11,6 +11,8 @@ T=fa492000-0000-0000-0000-000000000001
 V=fa492000-0000-0000-0000-000000000002
 D1=mcp:fa493000-0000-0000-0000-000000000001
 D2=oauth:fa493000-0000-0000-0000-000000000002
+U=fa494000-0000-0000-0000-000000000001
+DEV=fa495000-0000-0000-0000-000000000001
 tmp=$(mktemp -d)
 sql(){ psql -XqAt -v ON_ERROR_STOP=1 -c "$1"; }
 cleanup(){ sql "delete from public.lojas where id in ('$A','$B')" >/dev/null; rm -rf "$tmp"; }
@@ -20,6 +22,10 @@ claim(){ psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select pub
 reset(){ sql "update public.enriquecimento_tarefas set status='na_fila',tentativas=0,lease_por=null,lease_ate=null where id in ('$T','$V')" >/dev/null; }
 recusa(){ local r; r=$(claim "$@"); [[ "$r" == *'"erro"'* ]] || { echo "FALHOU: reserva indevida $r"; exit 1; }; }
 sql "insert into public.lojas(id,nome,slug) values ('$A','Teste MCP A','teste-mcp-549-a'),('$B','Teste MCP B','teste-mcp-549-b');
+insert into public.usuarios_loja(loja_id,user_id,papel) values ('$A','$U','lojista');
+insert into public.loja_mcp_chaves(id,loja_id,nome,hash_chave,escopos,criada_por,expira_em) values ('${D1#mcp:}','$A','CI MCP',repeat('a',64),array['propor'],'$U',now()+interval '1 hour');
+insert into public.pair_dispositivos(id,loja_id,usuario_id,nome,tipo) values ('$DEV','$A','$U','CI OAuth','agente_externo');
+insert into public.pair_sessoes(id,loja_id,usuario_id,dispositivo_id,token_hash,sal_hash,escopos,expira_em,limite_ate,recurso,oauth_cliente_hash) values ('${D2#oauth:}','$A','$U','$DEV',repeat('b',64),repeat('c',64),array['mcp:propor'],now()+interval '1 hour',now()+interval '2 hours','conector-mcp',repeat('d',64));
 insert into public.produtos(id,loja_id,bling_id,sku,nome,situacao) values ('$P','$A','54901','TESTE-549/','Peça sintética','A'),('$Q','$B','54902','TESTE-549/','Outra loja','A');
 insert into public.enriquecimento_tarefas(id,loja_id,produto_id,tipo) values ('$T','$A','$P','mcp:cadastro'),('$V','$B','$Q','mcp:cadastro');" >/dev/null
 
@@ -84,4 +90,18 @@ afirma 'retomada autorizada terceira tentativa' "$(sql "select tentativas from p
 sql "update public.enriquecimento_tarefas set lease_ate=now()-interval '1 minute' where id='$T'" >/dev/null
 recusa "$A" "$D1" "$T" "$P" 'TESTE-549/'
 afirma 'quarta tentativa proibida' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 3
-echo 'Oito cenários de reserva individual verificados.'
+reset
+# Revogação concorrente: a transação de revogação segura a linha antes da reserva.
+psql -XqAt -v ON_ERROR_STOP=1 -c "begin; update public.loja_mcp_chaves set revogada_em=now() where id='${D1#mcp:}'; select pg_sleep(2); commit;" > "$tmp/w" & w=$!
+for i in $(seq 1 100); do
+ [[ "$(sql "select count(*) from pg_locks where relation='public.loja_mcp_chaves'::regclass and mode='RowExclusiveLock' and granted")" != 0 ]] && break
+ sleep 0.02
+done
+[[ "$(sql "select count(*) from pg_locks where relation='public.loja_mcp_chaves'::regclass and mode='RowExclusiveLock' and granted")" != 0 ]]
+recusa "$A" "$D1" "$T" "$P" 'TESTE-549/'
+wait "$w"
+afirma 'chave revogada durante reserva não consome tentativa' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 0
+sql "update public.pair_sessoes set revogado_em=now() where id='${D2#oauth:}'" >/dev/null
+recusa "$A" "$D2" "$T" "$P" 'TESTE-549/'
+afirma 'sessão OAuth revogada não reserva' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 0
+echo 'Oito cenários e verificações de revogação executados.'
