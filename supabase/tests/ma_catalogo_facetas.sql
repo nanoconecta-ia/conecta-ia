@@ -43,6 +43,15 @@ select public.afirma(jsonb_array_length(current_setting('teste.facetas')::jsonb-
 select public.afirma(public.ma_catalogo_facetas('aa100000-0000-0000-0000-000000000001','','texto','erp:Marca especial','aa100000-0000-0000-0000-000000000010','aa100000-0000-0000-0000-000000000004',0)->'ids'='["aa100000-0000-0000-0000-000000000007"]'::jsonb,'filtros combinados encontram peça além da primeira página');
 select public.afirma(public.ma_catalogo_facetas('aa100000-0000-0000-0000-000000000001','OEM-FIX-106','oem','erp:Marca especial')->>'total'='1','OEM combinado com marca');
 select public.afirma(public.ma_catalogo_facetas('aa100000-0000-0000-0000-000000000001','','texto','erp:Marca excluída')->>'total'='0','excluído não entra na navegação ativa');
+-- Contagens disjuntivas: cada faceta ignora somente sua própria seleção.
+select set_config('teste.faceta_marca',public.ma_catalogo_facetas('aa100000-0000-0000-0000-000000000001','','texto','erp:Comum')::text,true);
+select public.afirma(current_setting('teste.faceta_marca')::jsonb->>'total'='105','total aplica marca selecionada');
+select public.afirma(jsonb_array_length(current_setting('teste.faceta_marca')::jsonb->'marcas')=2,'marca ignora própria seleção para permitir troca');
+select public.afirma(jsonb_array_length(current_setting('teste.faceta_marca')::jsonb->'montadoras')=0 and jsonb_array_length(current_setting('teste.faceta_marca')::jsonb->'categorias')=0,'marca estreita outras duas facetas');
+select set_config('teste.faceta_montadora',public.ma_catalogo_facetas('aa100000-0000-0000-0000-000000000001','','texto',null,'aa100000-0000-0000-0000-000000000010')::text,true);
+select public.afirma(current_setting('teste.faceta_montadora')::jsonb->>'total'='1' and jsonb_array_length(current_setting('teste.faceta_montadora')::jsonb->'marcas')=1,'montadora estreita marcas');
+select set_config('teste.faceta_categoria',public.ma_catalogo_facetas('aa100000-0000-0000-0000-000000000001','','texto',null,null,'aa100000-0000-0000-0000-000000000005')::text,true);
+select public.afirma(current_setting('teste.faceta_categoria')::jsonb->>'total'='1' and jsonb_array_length(current_setting('teste.faceta_categoria')::jsonb->'marcas')=1 and jsonb_array_length(current_setting('teste.faceta_categoria')::jsonb->'montadoras')=1,'categoria estreita marca e montadora');
 do $$begin begin perform public.ma_catalogo_facetas('aa100000-0000-0000-0000-000000000002');raise exception 'FALHOU outra loja';exception when insufficient_privilege then null;end;end$$;
 reset role;
 select public.afirma((select count(*) from public.produtos where loja_id='aa100000-0000-0000-0000-000000000001')=107,'consulta não altera produtos');

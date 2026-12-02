@@ -87,22 +87,30 @@ begin
   join public.marcas m on m.id=coalesce(a.montadora_origem_id,a.marca_veiculo_id) and m.loja_id=p_loja and m.tipo='veiculo' and m.status='aprovado'
   where a.montadora_origem_id is null or a.marca_veiculo_id is null or a.montadora_origem_id=a.marca_veiculo_id
  ),
+ -- Facetas disjuntivas: cada dimensão respeita a busca e os outros dois
+ -- filtros, mas ignora a sua própria seleção para permitir trocar de opção.
+ -- A paginação e o total aplicam TODAS as dimensões simultaneamente.
+ elegibilidade as materialized(
+  select b.*,(p_marca is null or b.marca_chave=p_marca) marca_ok,
+    (p_montadora is null or exists(select 1 from rel r where r.produto_id=b.id and r.id=p_montadora)) montadora_ok,
+    (p_categoria is null or exists(select 1 from arvore a where a.filho=b.taxonomia_no_id and a.ancestral=p_categoria)) categoria_ok
+  from base b
+ ),
  filtrados as materialized(
-  select b.* from base b
-  where (p_marca is null or b.marca_chave=p_marca)
-    and (p_montadora is null or exists(select 1 from rel r where r.produto_id=b.id and r.id=p_montadora))
-    and (p_categoria is null or exists(select 1 from arvore a where a.filho=b.taxonomia_no_id and a.ancestral=p_categoria))
+  select e.* from elegibilidade e where marca_ok and montadora_ok and categoria_ok
  ),
  marcas_f as (
   select marca_chave id,min(marca_nome) nome,count(*) total,logos->'pecas'->>lower(btrim(min(marca_nome))) logo
-  from base where marca_chave is not null group by marca_chave
+  from elegibilidade where montadora_ok and categoria_ok and marca_chave is not null group by marca_chave
  ),
  montadoras_f as (
-  select id,nome,count(distinct produto_id) total,logos->'montadoras'->>lower(btrim(nome)) logo from rel group by id,nome
+  select r.id,r.nome,count(distinct r.produto_id) total,logos->'montadoras'->>lower(btrim(r.nome)) logo
+  from rel r join elegibilidade e on e.id=r.produto_id where e.marca_ok and e.categoria_ok group by r.id,r.nome
  ),
  categorias_f as (
-  select n.id,n.pai_id,n.nome,n.slug,count(distinct b.id) total
-  from base b join arvore a on a.filho=b.taxonomia_no_id join nos n on n.id=a.ancestral group by n.id,n.pai_id,n.nome,n.slug
+  select n.id,n.pai_id,n.nome,n.slug,count(distinct e.id) total
+  from elegibilidade e join arvore a on a.filho=e.taxonomia_no_id join nos n on n.id=a.ancestral
+  where e.marca_ok and e.montadora_ok group by n.id,n.pai_id,n.nome,n.slug
  ),
  pagina as (select id,nome from filtrados order by nome asc nulls last,id offset p_offset limit 100)
  select jsonb_build_object('ok',true,'total',(select count(*) from filtrados),
