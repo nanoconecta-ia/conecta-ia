@@ -85,3 +85,41 @@ html[data-cor="mobis"][data-tema="escuro"] .conecta-aprovado-root{--fundo:#17191
  .conecta-aprovado-root [data-conecta-modelo] .ma-mapa-grade{grid-template-columns:minmax(0,1fr);}
  .conecta-aprovado-root [data-conecta-modelo] .ap-taxonomia-ma figcaption{overflow-wrap:anywhere;}
 }
+/* Acabamento das quatro paletas: manter contraste real, inclusive em links
+   herdados do design system, sem tocar na loja nem no alto contraste. */
+html:is([data-cor="hibrido-mobis"],[data-cor="anthropic"]):is([data-tema="claro"]) .conecta-aprovado-root{
+ --menu-fundo:#F0EEE6;--menu-texto:#141413;--menu-suave:#595750;--menu-borda:#D5D1C6;--menu-ativo:#E4DDD2;
+}
+html[data-cor="hibrido-mobis"][data-tema="claro"] .conecta-aprovado-root{--menu-ativo:#F7E0DD;}
+html:is([data-cor="hibrido-mobis"],[data-cor="anthropic"])[data-tema="claro"] .conecta-aprovado-root [data-conecta-modelo] .ap-sidebar{
+ background:var(--menu-fundo)!important;color:var(--menu-texto);border-color:var(--menu-borda);
+}
+html:is([data-cor="hibrido-mobis"],[data-cor="anthropic"])[data-tema="claro"] .conecta-aprovado-root [data-conecta-modelo] .ap-sidebar :is(nav a,.ap-loja-link,.ap-identidade,.ap-perfil,.ap-modulos summary){
+ color:var(--menu-texto)!important;
+}
+html:is([data-cor="hibrido-mobis"],[data-cor="anthropic"])[data-tema="claro"] .conecta-aprovado-root [data-conecta-modelo] .ap-sidebar :is(nav a:hover,nav a[aria-current="page"],.ap-loja-link:hover){
+ color:var(--menu-texto)!important;background:var(--menu-ativo)!important;
+}
+html:is([data-cor="hibrido-mobis"],[data-cor="anthropic"])[data-tema="claro"] .conecta-aprovado-root [data-conecta-modelo] .ap-sidebar :is(.ap-nav-label,.ap-modulos summary,small){color:var(--menu-suave)!important;}
+html:is([data-cor="hibrido-mobis"],[data-cor="anthropic"])[data-tema="claro"] .conecta-aprovado-root [data-conecta-modelo] .ap-sidebar .ap-protecao{
+ background:#FAF9F5!important;color:var(--menu-texto)!important;border-color:#B8B3A7;
+}
+html:is([data-cor="hibrido-mobis"],[data-cor="anthropic"])[data-tema="claro"] .conecta-aprovado-root [data-conecta-modelo] .ap-sidebar .ap-protecao strong{color:var(--menu-texto)!important;}
+html:is([data-cor="hibrido-mobis"],[data-cor="anthropic"])[data-tema="claro"] .conecta-aprovado-root [data-conecta-modelo] .ap-sidebar .marca-conecta-nova strong span{color:#166C83;}
+html:is([data-cor="hibrido-mobis"],[data-cor="anthropic"])[data-tema="claro"] .conecta-aprovado-root [data-conecta-modelo] .ap-sidebar .ap-marca-window{
+ background:#1F2327;border-radius:7px;padding:6px;box-sizing:border-box;
+}
+.conecta-aprovado-root [data-conecta-modelo] .ap-identidade .marca-conecta-nova small{white-space:normal;overflow-wrap:normal;letter-spacing:.25px;line-height:1.4;font-size:8px;}
+.conecta-aprovado-root [data-conecta-modelo] .ap-sidebar nav a span{min-width:0;overflow-wrap:anywhere;}
+html:not([data-tema="contraste"]) .conecta-aprovado-root [data-conecta-modelo] .ap-modelo-atalhos nav a{
+ background:var(--cartao);color:var(--texto)!important;opacity:1;
+}
+html:not([data-tema="contraste"]) .conecta-aprovado-root [data-conecta-modelo] .ap-modelo-atalhos nav a:hover{background:var(--realce);}
+html:not([data-tema="contraste"]) .conecta-aprovado-root [data-conecta-modelo] .ap-taxonomia-ma figcaption{color:#FFFFFF;}
+html[data-cor="mobis"][data-tema="escuro"] .conecta-aprovado-root [data-conecta-modelo]{
+ --marca:#FF9C9D;--marca-forte:#FFC2C3;--marca-texto:#17191C;
+}
+html[data-cor="mobis"][data-tema="escuro"] .conecta-aprovado-root [data-conecta-modelo] .ap-modelo-atalhos nav a:focus-visible,
+html:not([data-tema="contraste"]) .conecta-aprovado-root [data-conecta-modelo] .ap-sidebar a:focus-visible{
+ outline:2px solid var(--marca);outline-offset:-2px;
+}
