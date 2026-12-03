@@ -248,27 +248,27 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
             </a>
             <span className="pelicula pelicula-glass" aria-hidden="true"/>
           </div>
-          <div><small><span className="m2-sku-tecnico">SKU {p.sku}</span>{p.marca?" · "+p.marca:""}</small>
+          <div className="ma-produto-resumo"><small><span className="m2-sku-tecnico">SKU {p.sku}</span>{p.marca?" · "+p.marca:""}</small>
             {p.referencias_aprovadas?.length ? <div className="m2-ref-aprovadas" aria-label={"Referências aprovadas do SKU "+p.sku}>
-              {p.referencias_aprovadas.map((r,i)=><span key={r.tipo+":"+r.valor+":"+i}>
+              {p.referencias_aprovadas.slice(0,1).map((r,i)=><span key={r.tipo+":"+r.valor+":"+i}>
                 <b>{r.tipo==="fabricante"?"FABRICANTE":r.tipo==="oem"?"OEM":r.tipo.toUpperCase()}</b> {r.valor}
-              </span>)}
-            </div>:null}<h3><button type="button" className="ma-ficha-titulo-link" onClick={()=>setSkuAberto(p.sku)}>{fichas.length===1?fichas[0].titulo:p.nome}</button></h3>
+              </span>)}{p.referencias_aprovadas.length>1&&<button type="button" className="ma-ref-mais" onClick={()=>setSkuAberto(p.sku)}>+{p.referencias_aprovadas.length-1} referências</button>}
+            </div>:null}<h3><button type="button" className="ma-ficha-titulo-link" title={fichas.length===1?fichas[0].titulo:p.nome} onClick={()=>setSkuAberto(p.sku)}>{fichas.length===1?fichas[0].titulo:p.nome}</button></h3>
             {fichas.length
-              ? <div style={{margin:"12px 0",borderTop:"1px solid #e0d9ce",paddingTop:12}}>
-                  <p style={{fontWeight:700}}>Páginas por veículo — aplicações aprovadas</p>
+              ? <div className="ma-resumo-aplicacoes">
+                  <p>Aplicações aprovadas: {fichas.length}</p>
                   <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-                    {fichas.map(ap=>
+                    {fichas.slice(0,1).map(ap=>
                       <a key={ap.slug} href={"#/a/"+ap.slug} onClick={e=>abrirFicha(e,p.sku)} onAuxClick={e=>e.preventDefault()}
                         style={{display:"inline-block",padding:"8px 11px",border:"1px solid #E2181A",borderRadius:6,color:"#b50009",fontWeight:700,fontSize:13,textDecoration:"none"}}>
                         {rotuloAplicacao(ap)} · ver ficha ↗
                       </a>)}
                   </div>
                 </div>
-              : p.descricao&&<p>{p.descricao.slice(0,105)}</p>}
+              : null}
             <strong>Preço sob consulta</strong>
-            <p>{f.modelo&&!fichas.length?"Ficha específica em preparação. Confirme a aplicação com a equipe.":"Confirme aplicação e disponibilidade."}</p>
-            <div>{p.whatsapp&&<a href={p.whatsapp} target="_blank" rel="noopener noreferrer">Consultar no WhatsApp ↗</a>}
+            <p className="ma-resumo-nota">{f.modelo&&!fichas.length?"Aplicação a confirmar.":"Confirme a disponibilidade."}</p>
+            <div className="ma-produto-acoes">{p.whatsapp&&<a href={p.whatsapp} target="_blank" rel="noopener noreferrer">Consultar no WhatsApp ↗</a>}
               <button type="button" className="ma-ficha-abrir" onClick={()=>setSkuAberto(p.sku)}>Ver detalhes da peça</button>
             </div>
           </div>

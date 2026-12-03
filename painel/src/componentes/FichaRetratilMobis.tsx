@@ -33,13 +33,13 @@ export function FichaRetratilMobis({slug,sku,fechar}:{slug:string;sku:string;fec
     <header><h2 id="ma-ficha-titulo">Detalhes do produto</h2><button type="button" onClick={fechar} aria-label="Fechar ficha">×</button></header>
     <div className="ma-ficha-retratil-corpo">
       {erro?<p role="alert">Não foi possível consultar a ficha deste SKU. Feche e tente novamente.</p>:!produto?<p role="status">Consultando ficha autorizada…</p>:<>
-        <div className="ma-ficha-retratil-foto"><GaleriaFotosMobis sku={sku} fotos={fotos}/></div>
+        <div className={"ma-ficha-retratil-foto"+(fotos.length?"":" ma-ficha-sem-foto")}><GaleriaFotosMobis sku={sku} fotos={fotos}/></div><div className="ma-ficha-informacoes">
         <h3>{produto.nome}</h3><dl><dt>Marca</dt><dd>{produto.marca||"Em validação"}</dd><dt>SKU</dt><dd className="mono">{sku}</dd></dl>
         <section><h4>Referências aprovadas</h4>{produto.referencias_aprovadas?.length?<ul>{produto.referencias_aprovadas.map((r,i)=><li key={i}>{r.tipo.toUpperCase()}: <span className="mono">{r.valor}</span></li>)}</ul>:<p>Referências em validação.</p>}</section>
         <section><h4>Aplicações aprovadas</h4>{veiculos.length?<ul>{veiculos.map((v,i)=><li key={i}>{linhaCompativel(v)}</li>)}</ul>:<p>Aplicação a confirmar com a loja.</p>}</section>
         <section><h4>Descrição técnica</h4><p>{produto.descricao||"Descrição em preparação."}</p></section>
-        <strong>Preço sob consulta</strong>
-        {produto.whatsapp&&<a className="ma-ficha-wa" href={produto.whatsapp} target="_blank" rel="noopener noreferrer">Consultar peça no WhatsApp</a>}
+        </div><footer className="ma-ficha-acoes"><strong>Preço sob consulta</strong>
+        {produto.whatsapp&&<a className="ma-ficha-wa" href={produto.whatsapp} target="_blank" rel="noopener noreferrer">Consultar peça no WhatsApp</a>}</footer>
       </>}
     </div>
   </dialog>;
