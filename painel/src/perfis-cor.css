@@ -1,6 +1,8 @@
 /* GERADO por painel/src/lib/perfisCorGerador.ts: não edite à mão (o teste confere). Perfis de cor do painel e da esfera do Nano.IA. */
 /* Variáveis da esfera no perfil padrão (terracota); os perfis abaixo as trocam, e o painel e a esfera mudam juntos. */
 :root { --orbe-a:#E05E2B; --orbe-b:#DC9E08; --orbe-m1:#521801; --orbe-m2:#260500; --orbe-m3:#080000; --acento-1:#F6AC78; --acento-2:#D76F3D; --acento-claro:#F7B18A; --acento-rgb:236,143,88; --acento-rgb-2:213,101,49; }
+.amostra-cor[data-cor="hibrido-mobis"] { background:#D40E14; }
+.amostra-cor[data-cor="anthropic"] { background:#B04C26; }
 .amostra-cor[data-cor="mobis"] { background:#D40E14; }
 .amostra-cor[data-cor="terracota"] { background:#AD4C29; }
 .amostra-cor[data-cor="vermelho"] { background:#C72D31; }
@@ -15,6 +17,20 @@
 .amostra-cor[data-cor="cinza"] { background:#686B6D; }
 .amostra-cor[data-cor="chumbo"] { background:#616B79; }
 .amostra-cor[data-cor="branco"] { background:#2B2B2E; }
+html[data-cor="hibrido-mobis"]:not([data-tema="contraste"]) { --marca:#D40E14; --marca-forte:#B2030B; --marca-texto:#FFFFFF; --grafite:#1F2327; --grafite-2:#2A3137; --fundo:#FAF9F5; --cartao:#FFFFFF; --realce:#F0EEE6; --borda:#E8E6DC; --borda-forte:#77756D; --suave:#595750; --texto:#141413; --orbe-a:#F9362F; --orbe-b:#FD8358; --orbe-m1:#5C0204; --orbe-m2:#2B0000; --orbe-m3:#080000; --acento-1:#FDA296; --acento-2:#E15A4E; --acento-claro:#FDB6AC; --acento-rgb:253,162,150; --acento-rgb-2:225,90,78; }
+html[data-cor="hibrido-mobis"]:not([data-tema="contraste"]) :is(.conecta-aprovado-root, .entrada-aprovada) { --marca:#D40E14; --marca-forte:#B2030B; --marca-texto:#FFFFFF; --grafite:#1F2327; }
+html[data-cor="hibrido-mobis"]:not([data-tema="contraste"]) .conecta-aprovado-root .ap-sidebar nav a[aria-current=page] { background:color-mix(in srgb, var(--marca) 38%, #11191e); color:#fff !important; box-shadow:inset 3px 0 var(--marca); }
+html[data-cor="hibrido-mobis"][data-tema="escuro"], html[data-cor="hibrido-mobis"][data-tema="noturno"] { --marca:#FD5F52; --marca-forte:#FD8C7E; --marca-texto:#14110F; --grafite:#190403; --grafite-2:#250E0C; }
+@media (prefers-color-scheme: dark) { html[data-cor="hibrido-mobis"]:not([data-tema]) { --marca:#FD5F52; --marca-forte:#FD8C7E; --marca-texto:#14110F; --grafite:#190403; --grafite-2:#250E0C; } }
+html[data-cor="hibrido-mobis"][data-tema="escuro"] :is(.conecta-aprovado-root, .entrada-aprovada), html[data-cor="hibrido-mobis"][data-tema="noturno"] :is(.conecta-aprovado-root, .entrada-aprovada) { --marca:#FD5F52; --marca-forte:#FD8C7E; --marca-texto:#14110F; }
+@media (prefers-color-scheme: dark) { html[data-cor="hibrido-mobis"]:not([data-tema]) :is(.conecta-aprovado-root, .entrada-aprovada) { --marca:#FD5F52; --marca-forte:#FD8C7E; --marca-texto:#14110F; } }
+html[data-cor="anthropic"]:not([data-tema="contraste"]) { --marca:#B04C26; --marca-forte:#98370C; --marca-texto:#FFFFFF; --grafite:#141413; --grafite-2:#272624; --fundo:#FAF9F5; --cartao:#FFFFFF; --realce:#F0EEE6; --borda:#E8E6DC; --borda-forte:#77756D; --suave:#595750; --texto:#141413; --orbe-a:#E05E2B; --orbe-b:#DC9E08; --orbe-m1:#521801; --orbe-m2:#260500; --orbe-m3:#080000; --acento-1:#FCA586; --acento-2:#D26B46; --acento-claro:#F7BAA5; --acento-rgb:252,165,134; --acento-rgb-2:210,107,70; }
+html[data-cor="anthropic"]:not([data-tema="contraste"]) :is(.conecta-aprovado-root, .entrada-aprovada) { --marca:#B04C26; --marca-forte:#98370C; --marca-texto:#FFFFFF; --grafite:#141413; }
+html[data-cor="anthropic"]:not([data-tema="contraste"]) .conecta-aprovado-root .ap-sidebar nav a[aria-current=page] { background:color-mix(in srgb, var(--marca) 38%, #11191e); color:#fff !important; box-shadow:inset 3px 0 var(--marca); }
+html[data-cor="anthropic"][data-tema="escuro"], html[data-cor="anthropic"][data-tema="noturno"] { --marca:#DF7752; --marca-forte:#FB906A; --marca-texto:#14110F; --grafite:#190501; --grafite-2:#250F07; }
+@media (prefers-color-scheme: dark) { html[data-cor="anthropic"]:not([data-tema]) { --marca:#DF7752; --marca-forte:#FB906A; --marca-texto:#14110F; --grafite:#190501; --grafite-2:#250F07; } }
+html[data-cor="anthropic"][data-tema="escuro"] :is(.conecta-aprovado-root, .entrada-aprovada), html[data-cor="anthropic"][data-tema="noturno"] :is(.conecta-aprovado-root, .entrada-aprovada) { --marca:#DF7752; --marca-forte:#FB906A; --marca-texto:#14110F; }
+@media (prefers-color-scheme: dark) { html[data-cor="anthropic"]:not([data-tema]) :is(.conecta-aprovado-root, .entrada-aprovada) { --marca:#DF7752; --marca-forte:#FB906A; --marca-texto:#14110F; } }
 html[data-cor="mobis"]:not([data-tema="contraste"]) { --marca:#D40E14; --marca-forte:#B2030B; --marca-texto:#FFFFFF; --grafite:#1F2327; --grafite-2:#2A3137; --orbe-a:#F9362F; --orbe-b:#FD7E85; --orbe-m1:#5C0204; --orbe-m2:#2B0000; --orbe-m3:#080000; --acento-1:#FDA296; --acento-2:#E15A4E; --acento-claro:#FDB6AC; --acento-rgb:253,162,150; --acento-rgb-2:225,90,78; }
 html[data-cor="mobis"]:not([data-tema="contraste"]) :is(.conecta-aprovado-root, .entrada-aprovada) { --marca:#D40E14; --marca-forte:#B2030B; --marca-texto:#FFFFFF; --grafite:#1F2327; }
 html[data-cor="mobis"]:not([data-tema="contraste"]) .conecta-aprovado-root .ap-sidebar nav a[aria-current=page] { background:color-mix(in srgb, var(--marca) 38%, #11191e); color:#fff !important; box-shadow:inset 3px 0 var(--marca); }

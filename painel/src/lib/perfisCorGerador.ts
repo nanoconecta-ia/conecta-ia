@@ -7,6 +7,8 @@ import { razao } from "./contraste.ts";
 export interface Perfil { id: string; rotulo: string; descricao: string; h: number; c: number; neutro?: "cinza" | "chumbo" | "branco"; hb?: number; grafiteFixo?: string; grafite2Fixo?: string }
 /** terracota é a base do CSS (sem atributo); os demais escrevem data-cor na raiz. "mobis" é o padrão APLICADO no boot (ver perfilCor.ts). */
 export const PERFIS: Perfil[] = [
+  { id: "hibrido-mobis", rotulo: "Conecta híbrido", descricao: "Marfim e areia com grafite e vermelho Mobis", h: 28, c: 0.22, hb: 40, grafiteFixo: "#1F2327", grafite2Fixo: "#2A3137" },
+  { id: "anthropic", rotulo: "Anthropic Clean", descricao: "Marfim, areia e terracota", h: 40, c: 0.14, hb: 80, grafiteFixo: "#141413", grafite2Fixo: "#272624" },
   { id: "mobis", rotulo: "Mobis", descricao: "Grafite e vermelho Mobis Autopeças", h: 28, c: 0.22, hb: 18, grafiteFixo: "#1F2327", grafite2Fixo: "#2A3137" },
   { id: "terracota", rotulo: "Terracota", descricao: "Padrão do Conecta.IA", h: 40, c: 0.14, hb: 80 },
   { id: "vermelho", rotulo: "Vermelho", descricao: "Acento vermelho", h: 25, c: 0.19, hb: 350 },
@@ -95,6 +97,9 @@ export function gerar(p: Perfil): Gerado {
   } else if (neutro === "chumbo") {
     superficieClara = { "--fundo": "#ECEFF2", "--cartao": "#F6F8FA", "--realce": "#E1E6EB", "--borda": "#CAD2DA", "--borda-forte": "#667380", "--suave": "#4A5561", "--texto": "#171C22" };
     superficieEscura = { "--fundo": "#12171C", "--cartao": "#1B222A", "--realce": "#232C36", "--borda": "#323D49", "--borda-forte": "#8795A4", "--suave": "#A9B5C1", "--texto": "#E6EBF0" };
+  }
+  if (p.id === "hibrido-mobis" || p.id === "anthropic") {
+    superficieClara = { "--fundo":"#FAF9F5","--cartao":"#FFFFFF","--realce":"#F0EEE6","--borda":"#E8E6DC","--borda-forte":"#77756D","--suave":"#595750","--texto":"#141413" };
   }
   return { claro, escuro, orbe, topo, superficieClara, superficieEscura, amostra: claro["--marca"] };
 }

@@ -86,6 +86,33 @@ try{
   const aparencia=painel.locator('.ap-preferencias>summary');
   await aparencia.click();
   await painel.getByLabel('Paleta do Conecta.IA').waitFor({state:'visible'});
+  const seletorModelo=painel.getByLabel('Modelo de trabalho Conecta.IA');
+  const seletorTema=painel.getByLabel('Tema rápido Conecta.IA');
+  assert.equal(await seletorModelo.locator('option').count(),4);
+  assert.equal(await seletorTema.locator('option').count(),5);
+  for(const modelo of ['central','catalogo','porteiro','modular']){
+    await seletorModelo.selectOption(modelo);
+    assert.equal(await painel.getAttribute('data-conecta-modelo'),modelo);
+    assert.ok(await painel.locator('.ap-modelo-atalhos nav a').count()>0);
+    for(const tema of ['hibrido','industrial','clean','premium']){
+      await seletorTema.selectOption(tema);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'dashboard sem overflow '+modelo+' '+tema+' '+width);
+      const contraste=await painel.locator(".ap-modelo-atalhos nav a").evaluateAll(els=>{
+        const lum=c=>{const rgb=c.match(/[\d.]+/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;};
+        return els.map(e=>{const s=getComputedStyle(e),a=lum(s.color),b=lum(s.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);});
+      });
+      assert.ok(contraste.every(v=>v>=4.5),"contraste de atalhos "+tema+" "+modelo+" "+contraste);
+      if(tema==="clean"||tema==="hibrido")assert.equal(await painel.locator(".ap-sidebar").evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(240, 238, 230)","menu marfim");
+      const b=await painel.locator('.ap-preferencias-painel').boundingBox();
+      assert.ok(b&&b.x>=-1&&b.x+b.width<=width+1,'preferências dentro da tela');
+    }
+  }
+  await seletorModelo.selectOption('central');
+  await seletorTema.selectOption('hibrido');
+  await painel.getByLabel('Tipografia Conecta.IA').selectOption('moderna');
+  assert.equal(await painel.getAttribute('data-conecta-tipografia'),'moderna');
+  await painel.getByLabel('Tipografia Conecta.IA').selectOption('ma-display');
+  assert.equal(await painel.locator('.ap-taxonomia-ma img').count(),9);
   assert.equal(await painel.locator('.ap-preferencias').getAttribute('open'),'','aparência abre preferências');
   await aparencia.click();
   assert.equal(await painel.locator('.ap-preferencias').getAttribute('open'),null,'aparência fecha preferências');
