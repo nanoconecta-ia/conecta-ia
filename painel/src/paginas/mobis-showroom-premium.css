@@ -160,3 +160,156 @@ body.mobis-loja-ativa .mobis-v2.m4[data-paleta-publicada="sim"] :is(.m2-cab-seca
 body.mobis-loja-ativa .mobis-v2.m4[data-mobis-tipografia="moderna"]{--ma-display-titulo:"Inter Variable",Inter,Arial,sans-serif;}
 body.mobis-loja-ativa .mobis-v2.m4[data-mobis-tipografia="classica"]{--ma-display-titulo:"Source Serif 4",Georgia,serif;}
 body.mobis-loja-ativa .mobis-v2.m4:is([data-mobis-tipografia="moderna"],[data-mobis-tipografia="classica"]) :is(.gcv3-copy h1,.gcv3-titulo-link,.m2-cab-secao h2,.ma-showroom-sistemas h2,.m2-produto h3,.ma-ficha-retratil h3){font-family:var(--ma-display-titulo)!important;font-style:normal!important;}
+/* PR 557: composições distintas, isoladas dos arranjos manuais e do painel privado. */
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset]{
+  --showroom-acento:var(--mobis-acento,#B8141C);
+  --showroom-botao:var(--mobis-botao,#D91B24);
+}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .m2-paginas button{
+  background:var(--showroom-botao)!important;color:#fff!important;
+}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .m2-catalogo{
+  background:transparent!important;margin:0;min-height:0;padding:0!important;
+}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .m2-produto-grade{
+  display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,205px),1fr));
+  align-items:stretch;
+}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .m2-produto{
+  display:flex;flex-direction:column;min-width:0;overflow:hidden;
+  padding:9px;border-radius:8px;box-sizing:border-box;
+}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .m2-produto>div:last-child{
+  display:flex;flex:1;flex-direction:column;min-width:0;overflow-wrap:anywhere;
+}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .m2-produto>div:last-child>div:last-child{margin-top:auto;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .m2-foto-produto{background:#fff!important;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .m2-produto h3{margin:6px 0;line-height:1.3;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .m2-produto h3 button{min-height:0;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .m2-produto .m2-ref-aprovadas{max-height:110px;overflow:auto;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .m2-produto .ma-ficha-abrir{margin-top:6px;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .ma-showroom-marcas>div:not(.ma-showroom-linhas){
+  grid-template-columns:minmax(120px,175px) minmax(0,1fr);gap:6px;padding:4px;
+}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .ma-showroom-marcas h2{padding:8px!important;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .ma-showroom-marcas .ma-showroom-logos button{padding:4px 10px;min-height:44px;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .ma-showroom-marcas .ma-logo-montadora{padding:0!important;min-width:0;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .ma-showroom-principal{gap:9px;padding-block:10px;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-painel,
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset="oficial"] .gcv3-painel{
+  min-height:0!important;padding:16px 22px!important;gap:16px!important;
+  grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);
+}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-midia,
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset="oficial"] .gcv3-midia{
+  min-height:0!important;height:205px!important;max-height:205px!important;padding:4px!important;border-radius:8px;
+}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-midia img,
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset="oficial"] .gcv3-midia img{max-height:195px!important;object-fit:contain;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-copy,
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset="oficial"] .gcv3-copy{gap:5px;padding:0!important;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-copy h1,
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset="oficial"] .gcv3-copy h1{margin:2px 0!important;font-size:clamp(1.5rem,3.5vw,2.6rem)!important;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset="oficial"] .gcv3-painel{background:#fff!important;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset="oficial"] .gcv3-copy :is(h1,h1 a,p,.gcv3-nota,.gcv3-sku){
+  color:#1F2327!important;-webkit-text-fill-color:#1F2327!important;text-shadow:none!important;
+}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset="oficial"] .gcv3-copy .gcv3-cta{color:#fff!important;-webkit-text-fill-color:#fff!important;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset="oficial"] .gcv3-copy .gcv3-mstyle-logo{display:none;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .ma-showroom-filtros{
+  padding:4px 10px!important;margin:0 0 8px!important;
+}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .ma-showroom-filtros .ms-encontrar{
+  padding:6px!important;box-shadow:none!important;border:0!important;margin:0!important;
+}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .ma-showroom-filtros .ms-encontrar-titulo{margin:0 0 6px!important;display:block;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .ma-showroom-filtros .ms-encontrar-titulo p{margin:0;font-size:.75rem;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .ma-showroom-filtros .ms-encontrar form{
+  display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr)) auto auto!important;gap:6px!important;align-items:end;
+}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .ma-showroom-filtros .ms-encontrar form>*{
+  min-width:0;grid-column:auto!important;width:100%;margin:0!important;
+}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .ma-showroom-filtros .ms-encontrar form button{min-height:44px;padding:6px!important;}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade{
+  width:min(100%,1560px);box-sizing:border-box;margin:auto;padding:12px clamp(10px,2vw,24px);
+  display:grid;grid-template-columns:minmax(210px,250px) minmax(0,1fr);gap:12px;align-items:start;
+}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade[data-preset="impacto"]{grid-template-columns:minmax(230px,270px) minmax(0,1fr);}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade :is(.ma-preset-lateral,.ma-preset-centro){display:grid;gap:10px;min-width:0;}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .m2-wrap{width:100%;max-width:none;box-sizing:border-box;}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade :is(.gcv3,.m2-modulo-empresa,.ma-hmi-categorias){margin:0;padding:10px;max-width:none;box-shadow:none;}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .gcv3>.m2-wrap{padding:0;}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ma-hmi-categorias h2,
+body.mobis-loja-ativa .mobis-v2.m4 .ma-arvore-veiculos h2{font-size:1rem;margin:0 0 8px;}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ms-departamentos-faixa{background:none!important;border:0!important;padding:0;}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ms-departamentos-lista{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:4px;overflow:visible;width:100%;padding:0;margin:0;
+}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ms-departamentos-lista button{
+  display:grid!important;grid-template-columns:42px minmax(0,1fr);align-items:center;gap:8px;min-height:48px;
+  width:100%;min-width:0;padding:4px 8px;text-align:left;justify-items:start;white-space:normal;
+}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ms-departamentos-lista button small{display:none!important;}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ms-dep-icone,
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ms-dep-icone .ma-icone{width:40px!important;height:40px!important;background:transparent!important;box-shadow:none!important;padding:0!important;}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ms-dep-icone img{width:100%!important;height:100%!important;object-fit:contain;}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ms-departamentos-lista button>span:nth-child(2){font-size:.85rem;white-space:normal;overflow-wrap:anywhere;}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ms-encontrar form{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px;}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ms-encontrar-titulo{display:block;}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ms-encontrar{padding:8px!important;}
+body.mobis-loja-ativa .mobis-v2.m4 :is(.ma-arvore-veiculos,.ma-preset-campanhas){
+  background:var(--mobis-superficie,#fff);border:1px solid #CBD5E1;border-radius:8px;padding:8px;min-width:0;
+}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-arvore-veiculos details{padding-left:6px;border-left:1px solid #E2E8F0;}
+body.mobis-loja-ativa .mobis-v2.m4 :is(.ma-arvore-veiculos,.ma-preset-campanhas) summary{cursor:pointer;padding:8px 4px;min-height:44px;font-weight:700;box-sizing:border-box;}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-arvore-veiculos button{display:block;width:100%;min-height:44px;text-align:left;overflow-wrap:anywhere;background:#fff;border:1px solid #CBD5E1;border-radius:4px;padding:5px;color:#1F2327;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset="impacto"] .m2-produto-grade{grid-template-columns:repeat(auto-fill,minmax(min(100%,175px),1fr));}
+@media(max-width:1000px){
+  body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade[data-preset]{grid-template-columns:minmax(0,1fr);}
+  body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ma-preset-centro{order:-1;}
+  body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ms-departamentos-lista{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .ma-showroom-filtros .ms-encontrar form{grid-template-columns:repeat(3,minmax(0,1fr))!important;}
+}
+@media(max-width:600px){
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .ma-showroom-marcas>div:not(.ma-showroom-linhas){grid-template-columns:minmax(0,1fr);}
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .m2-produto-grade{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-painel,
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset="oficial"] .gcv3-painel{
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;padding:9px!important;gap:8px!important;
+  }
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-midia,
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset="oficial"] .gcv3-midia{height:145px!important;max-height:145px!important;order:0;}
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-midia img,
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset="oficial"] .gcv3-midia img{max-height:135px!important;}
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-copy h1,
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset="oficial"] .gcv3-copy h1{font-size:1.2rem!important;overflow-wrap:anywhere;}
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .gcv3-copy p{font-size:.76rem!important;line-height:1.25!important;}
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset] .gcv3-copy .gcv3-cta{font-size:.75rem!important;min-height:44px;padding:5px!important;}
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-navegacao,
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-preset="oficial"] .gcv3-navegacao{grid-column:1/-1;margin:0!important;}
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .ma-showroom-filtros .ms-encontrar form{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+}
+/* Showroom: faixa comercial curta sem sacrificar o alvo de toque. */
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-paginacao{margin-top:5px!important;}
+body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-copy .gcv3-etiqueta{font-size:.72rem;padding:5px 8px;}
+@media(min-width:1001px){
+ body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-painel{padding:12px 20px!important;}
+ body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-copy p{font-size:1rem!important;margin:0!important;}
+ body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-copy .gcv3-cta{min-height:44px;padding:7px 14px!important;}
+}
+@media(max-width:600px){
+ body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-copy .ma-logo-montadora{height:30px!important;min-height:0!important;padding:2px 6px!important;}
+ body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-copy h1{font-size:1.12rem!important;line-height:1.05!important;}
+ body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-copy .gcv3-etiqueta{padding:4px 5px;font-size:.63rem;}
+ body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .gcv3-copy p{margin:0!important;}
+}
+/* Barra de marcas do Híbrido ocupa toda a largura; rodapé institucional após ambas as colunas. */
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade :is(.ma-preset-marcas-topo,.ma-preset-empresa){grid-column:1/-1;}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-atalhos{display:none;}
+@media(max-width:1000px){
+ body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ma-preset-marcas-topo{order:-3;}
+ body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-atalhos{display:flex;order:-2;gap:6px;}
+ body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-atalhos button{flex:1;min-height:44px;border:1px solid #CBD5E1;border-radius:6px;background:#fff;color:#1F2327;font-weight:700;}
+ body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ma-preset-empresa{order:1;}
+}

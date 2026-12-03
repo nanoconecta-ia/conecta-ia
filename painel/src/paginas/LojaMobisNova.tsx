@@ -13,7 +13,7 @@ import { GruposMontadorasMobis } from "../componentes/GruposMontadorasMobis.tsx"
 import { LogoMontadoraMobis } from "../componentes/LogoMontadoraMobis.tsx";
 import { GlassyCarouselMobisV3 } from "../componentes/GlassyCarouselMobisV3.tsx";
 import {CabecalhoMobisV3,DepartamentosMobisV3,AplicacoesMobisV3,SETORES_MOBIS_V3,SETORES_SHOWROOM_MOBIS} from "../componentes/LojaMobisInstitucionalV3.tsx";
-import {intervaloPublico,ordemPublica,modeloVisualDaOrdem,showroomDaOrdem,ordemExibicaoMobis,tipografiaPublica,type BlocoComercial} from "../lib/layoutMobis.ts";
+import {intervaloPublico,ordemPublica,modeloVisualDaOrdem,showroomDaOrdem,ordemExibicaoMobis,tipografiaPublica,MODELOS_VISUAIS_MOBIS,type BlocoComercial} from "../lib/layoutMobis.ts";
 import {paletaPublicada,variaveisPaletaMobis} from "../lib/paletaMobis.ts";
 import fotoHR from "../assets/veiculos-mobis/hyundai-hr.webp";
 import fotoBongo from "../assets/veiculos-mobis/kia-bongo-k2500.webp";
@@ -69,7 +69,7 @@ const VEICULOS=[
   {nome:"Mitsubishi L200",valor:"L200",foto:fotoL200},
 ];
 const brl=(n:number)=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
-const para=(id:string)=>{const alvo=document.getElementById(id);const gaveta=alvo?.closest<HTMLDetailsElement>("details.ma-gaveta-veiculo");if(gaveta)gaveta.open=true;alvo?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});};
+const para=(id:string)=>{const alvo=document.getElementById(id);const gaveta=alvo?.closest<HTMLDetailsElement>("details.ma-gaveta-veiculo, details.ma-preset-campanhas");if(gaveta)gaveta.open=true;alvo?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});};
 /** Links por veículo somente para aplicações tecnicamente aprovadas. */
 const aplicacoesPublicas = (paginas: PaginaAplicacao[] | undefined) =>
   (paginas ?? []).filter(p => p.status === "aprovado" && p.indexavel === true && /^[a-z0-9-]{4,110}$/.test(p.slug));
@@ -83,6 +83,7 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
     media.addEventListener("change",ajustar);
     return ()=>{document.body.classList.remove("mobis-loja-ativa");media.removeEventListener("change",ajustar);};
   },[]);
+  const [gavetaShowroomAberta,setGavetaShowroomAberta]=useState(false);
   const [skuAberto,setSkuAberto]=useState<string|null>(null);
   const [marcaSelecionada,setMarcaSelecionada]=useState("");
   const [montadoraSelecionada,setMontadoraSelecionada]=useState("");
@@ -187,7 +188,7 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
     setDepartamentoPendente(no?null:{chave,nome});
     setCategoria(categoriaEscolhida);
     setF({...f,q:busca.trim(),modelo,motor,ano,categoria:categoriaEscolhida,pagina:1});
-    window.requestAnimationFrame(()=>para(showroom?"m2-catalogo":"ms-aplicacoes"));
+    window.requestAnimationFrame(()=>para(showroom||lateralPreset?"m2-catalogo":"ms-aplicacoes"));
   }
   const whatsapp=linkWhatsAppPublico(dados?.loja.whatsapp,
     "Olá! Vim pelo site da MOBIS AUTOPEÇAS e gostaria de consultar uma peça. Pode confirmar aplicação, preço e disponibilidade?");
@@ -200,6 +201,8 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
   const modeloVisual=modeloVisualDaOrdem(ordemVitrine);
   const showroom=showroomDaOrdem(dados?.layout?.blocos)&&contexto?.tipo!=="empresa";
   const ordemExibida=ordemExibicaoMobis(dados?.layout?.blocos);
+  const preset=MODELOS_VISUAIS_MOBIS.find(m=>m.blocos.join("|")===ordemVitrine.join("|"))?.id;
+  const lateralPreset=preset==="oficial"||preset==="impacto"||preset==="hmi";
   const hmi = modeloVisual === "tecnico" || modeloVisual === "hmi";
   const coresPublicas=paletaPublicada(dados?.paleta);
   // V3 visual somente quando a paleta oficial foi aprovada/publicada pela rotina da loja.
@@ -215,7 +218,7 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
   const linhasMontadora=montadorasVisiveis.find(m=>m.nome===montadoraSelecionada)?.modelos??[];
   const escolherLinha=(v:string)=>{setModelo(v);setMotor("");setF(a=>({...a,modelo:v,motor:"",pagina:1}));para("m2-catalogo");};
   const escolherMarca=(m:string)=>{setMarcaSelecionada(m);setF(a=>({...a,pagina:1}));para("m2-catalogo");};
-  const barraMarcas=<section className="ma-showroom-marcas" id="m2-montadoras" aria-label="Montadoras e fabricantes">
+  const barraMarcas=<section className="ma-showroom-marcas" id={showroom||lateralPreset?"m2-montadoras":"ma-marcas-publicas"} aria-label="Montadoras e fabricantes">
     {montadorasVisiveis.length>0&&<div><h2>Montadoras</h2><div className="ma-showroom-logos">{montadorasVisiveis.map(m=><button type="button" key={m.nome} aria-pressed={montadoraSelecionada===m.nome} onClick={()=>{setMontadoraSelecionada(m.nome);if(m.modelos.length===1)escolherLinha(m.modelos[0]);}}><LogoMontadoraMobis marca={m.nome} logos={dados?.logos_montadoras}/></button>)}</div></div>}
     {linhasMontadora.length>1&&<div className="ma-showroom-linhas"><h3>Escolha o veículo</h3>{linhasMontadora.map(v=><button key={v} type="button" onClick={()=>escolherLinha(v)}>{v}</button>)}</div>}
     {marcasVisiveis.length>0&&<div><h2>Fabricantes de autopeças</h2><div className="ma-showroom-logos"><button type="button" aria-pressed={!marcaAtiva} onClick={()=>escolherMarca("")}>Todas</button>{marcasVisiveis.map(m=><button key={m} type="button" aria-pressed={marcaAtiva===m} onClick={()=>escolherMarca(m)}>{m}</button>)}</div><small>Marcas disponíveis no catálogo público.</small></div>}
@@ -227,7 +230,7 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
       intervalo={intervaloPublico(dados?.layout?.intervalo_segundos)}/></div>,
     catalogo: <>
       <section className="m2-wrap m2-secao m2-catalogo" data-bloco="produtos" id="m2-catalogo" aria-live="polite">
-        <div className="m2-cab-secao"><div><span className="m2-kicker">PEÇAS E COMPONENTES</span><h2>{modeloVisual==="tecnico"?"Destaques da loja":"Produtos no catálogo"}</h2><small>{estado==="carregando"?"Consultando…":estado==="ok"?(dados?.total??0)>0?String(dados?.total??0)+" produtos para consulta":"Novos itens em preparação":""}</small></div></div>
+        <div className="m2-cab-secao"><div><span className="m2-kicker">PEÇAS E COMPONENTES</span><h2>{preset==="impacto"||preset==="hmi"?[dados?.categorias.find(c=>c.slug===f.categoria)?.nome,f.modelo,f.motor].filter(Boolean).join(" · ")||(preset==="impacto"?"Catálogo técnico por veículo":"Peças e componentes"):modeloVisual==="tecnico"?"Destaques da loja":"Produtos no catálogo"}</h2><small>{estado==="carregando"?"Consultando…":estado==="ok"?(dados?.total??0)>0?String(dados?.total??0)+" produtos para consulta":"Novos itens em preparação":""}</small></div></div>
         {(f.q||f.modelo||f.motor||f.ano||f.categoria||marcaAtiva)&&<p className="m2-busca-selecionada">Busca selecionada: {[marcaAtiva,f.q,f.modelo,f.motor,f.ano,dados?.categorias.find(c=>c.slug===f.categoria)?.nome??f.categoria].filter(Boolean).join(" · ")}</p>}
         {estado==="carregando"&&<div className="m2-vazio">Consultando catálogo público autorizado…</div>}
         {(estado==="erro"||estado==="limite")&&<div className="m2-vazio"><strong>Não foi possível carregar o catálogo.</strong><p>{estado==="limite"?"Limite de consultas atingido.":"Tente novamente."}</p><button onClick={()=>setTentativa(x=>x+1)}><ControleMA nome="atualizar"/> Tentar novamente</button></div>}
@@ -273,8 +276,8 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
         {dados&&paginas>1&&<nav className="m2-paginas" aria-label="Páginas de produtos"><button disabled={f.pagina<=1} onClick={()=>setF({...f,pagina:f.pagina-1})}><ControleMA nome="seta-esquerda"/> Anterior</button><span>{f.pagina} / {paginas}</span><button disabled={f.pagina>=paginas} onClick={()=>setF({...f,pagina:f.pagina+1})}>Próxima <ControleMA nome="seta-direita"/></button></nav>}
       </section>
     </>,
-    montadoras: showroom?barraMarcas:<section className="m2-wrap m2-modulo-montadoras" id="m2-montadoras" aria-label="Montadoras e modelos de veículos">
-      {hmi&&<GruposMontadorasMobis logos={dados?.logos_montadoras}/>}
+    montadoras: showroom||lateralPreset?barraMarcas:<section className="m2-wrap m2-modulo-montadoras" id="m2-montadoras" aria-label="Montadoras e modelos de veículos">
+      {barraMarcas}{hmi&&<GruposMontadorasMobis logos={dados?.logos_montadoras}/>}
       <div className="m2-modulo-titulo"><span>CATÁLOGO POR VEÍCULO</span><h2>Linhas de veículos</h2>
         <p>Escolha a linha para buscar produtos. A foto identifica o modelo, não comprova compatibilidade.</p></div>
       <div className="m2-modulo-veiculos">
@@ -308,17 +311,39 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
     departamentoPendente={departamentoPendente}
     onLimpar={()=>{setF(VAZIO);setBusca("");setModelo("");setMotor("");setAno("");setCategoria("");setAbaBusca("descricao");setDepartamentoAtivo(null);setDepartamentoPendente(null);setMarcaSelecionada("");setMontadoraSelecionada("");}}/>;
   const tecnicoNaVitrine=modeloVisual==="tecnico"&&!showroom&&contexto?.tipo!=="empresa";
-  return <div className="mobis-v2 m4" id="m2-topo" data-mobis-layout="aprovado-v2" data-mobis-tipografia={tipografiaPublica(dados?.layout?.tipografia)} data-mobis-modelo={modeloVisual} data-ma-showroom={showroom?"premium":undefined} data-ma-hmi={hmi?"ativo":undefined} data-ma-comercial={tecnicoNaVitrine?"cascata":undefined} data-mobis-site="v3" data-layout-versionado="true" data-mobis-palette="branco-gelo" data-mobis-visual="claro-v4" data-paleta-publicada={coresPublicas?"sim":"nao"} data-mobis-v3-publicada={v3Publicada?"sim":"nao"} style={coresPublicas?variaveisPaletaMobis(coresPublicas) as CSSProperties:undefined}>
+  const cascata=<>{(dados?.categorias_cascata??[]).length>0&&<details className="ma-comercial-subcategorias" open>
+    <summary>Categorias e subcategorias</summary><CascataCategoriasMobis ramos={dados?.categorias_cascata??[]} ativo={f.categoria} onEscolher={slug=>{setCategoria(slug);setDepartamentoAtivo(null);setDepartamentoPendente(null);setF(a=>({...a,categoria:slug,pagina:1}));para("m2-catalogo")}}/>
+  </details>}</>;
+  const gaveta=<details className="ma-gaveta-veiculo ma-showroom-filtros" open={showroom?gavetaShowroomAberta:gavetaAberta} onToggle={e=>showroom?setGavetaShowroomAberta(e.currentTarget.open):setGavetaAberta(e.currentTarget.open)}><summary>Filtrar por veículo e sistema</summary>{filtrosVeiculo}</details>;
+  const sistemasLaterais=<section className="ma-hmi-categorias" aria-label="Sistemas e componentes"><h2>Sistemas e componentes</h2><DepartamentosMobisV3 showroom categorias={dados?.categorias??[]} selecionarDepartamento={selecionarDepartamento} departamentoAtivo={departamentoAtivo??undefined}/>{cascata}</section>;
+  const arvoreVeiculos=<section className="ma-arvore-veiculos" aria-label="Catálogo por veículo"><h2>Catálogo por veículo</h2>
+    {montadorasVisiveis.length===0?<p>Aplicações em organização.</p>:montadorasVisiveis.map((m,i)=><details key={m.nome} open={i===0||m.modelos.includes(f.modelo)}><summary>{m.nome}</summary>{m.modelos.map((v,j)=><details key={v} open={v===f.modelo||(!f.modelo&&i===0&&j===0)}><summary>{v}</summary><button type="button" onClick={()=>escolherLinha(v)}>Todas as motorizações</button>{[...new Set((dados?.veiculos??[]).filter(a=>a.modelo===v).map(a=>a.motor).filter((x):x is string=>!!x))].map(motor=> <button key={motor} type="button" onClick={()=>{setModelo(v);setMotor(motor);setF(a=>({...a,modelo:v,motor,pagina:1}));para("m2-catalogo");}}>{motor}</button>)}</details>)}</details>)}
+  </section>;
+  return <div className="mobis-v2 m4" id="m2-topo" data-mobis-layout="aprovado-v2" data-mobis-tipografia={tipografiaPublica(dados?.layout?.tipografia)} data-mobis-modelo={modeloVisual} data-ma-showroom={showroom?"premium":undefined} data-ma-preset={preset} data-ma-hmi={hmi?"ativo":undefined} data-ma-comercial={tecnicoNaVitrine?"cascata":undefined} data-mobis-site="v3" data-layout-versionado="true" data-mobis-palette="branco-gelo" data-mobis-visual="claro-v4" data-paleta-publicada={coresPublicas?"sim":"nao"} data-mobis-v3-publicada={v3Publicada?"sim":"nao"} style={coresPublicas?variaveisPaletaMobis(coresPublicas) as CSSProperties:undefined}>
     <CabecalhoMobisV3
        busca={busca} onBusca={setBusca} onEnviar={aplicar} whatsapp={whatsapp} exata={abaBusca==="referencia"} onExata={v=>setAbaBusca(v?"referencia":"descricao")}
        ir={irVitrine} categorias={dados?.categorias??[]} selecionarDepartamento={selecionarDepartamento}
-       departamentoAtivo={departamentoAtivo??undefined} bannersPresentes={banners.length>0} buscaNaVitrine={tecnicoNaVitrine||hmi} hmi={hmi}/>
+       departamentoAtivo={departamentoAtivo??undefined} bannersPresentes={banners.length>0} buscaNaVitrine={tecnicoNaVitrine||hmi||lateralPreset} hmi={hmi}/>
     <main>
       {contexto?.tipo==="empresa" ? <EmpresaMobis whatsapp={whatsapp} politicas={dados?.politicas}/> : <>
-              {showroom?<div className="ma-showroom-principal">
-         {ordemExibida.map(id=><div key={id} className="m2-bloco-modular" data-modulo={id}>{id==="catalogo"?<>
-           <details className="ma-gaveta-veiculo ma-showroom-filtros" open={gavetaAberta} onToggle={e=>setGavetaAberta(e.currentTarget.open)}><summary>Filtrar por veículo e sistema</summary>{filtrosVeiculo}</details>{(dados?.categorias_cascata??[]).length>0&&<details className="ma-comercial-subcategorias" open><summary>Categorias e subcategorias</summary><CascataCategoriasMobis ramos={dados?.categorias_cascata??[]} ativo={f.categoria} onEscolher={slug=>{setCategoria(slug);setDepartamentoAtivo(null);setDepartamentoPendente(null);setF(a=>({...a,categoria:slug,pagina:1}));para("m2-catalogo")}}/></details>}
-           {blocosSite[id]}</>:blocosSite[id]}</div>)}
+       {showroom?<div className="ma-showroom-principal">
+         {ordemExibida.map(id=><div key={id} className="m2-bloco-modular" data-modulo={id}>{id==="catalogo"?<>{gaveta}{cascata}{blocosSite[id]}</>:blocosSite[id]}</div>)}
+       </div>:lateralPreset?<div className="ma-preset-grade" data-preset={preset}>
+         {preset==="hmi"&&<div className="m2-bloco-modular ma-preset-marcas-topo" data-modulo="montadoras">{barraMarcas}</div>}
+         <nav className="ma-preset-atalhos" aria-label="Atalhos para filtros"><button type="button" onClick={()=>para("ms-aplicacoes")}>Filtrar por veículo</button><button type="button" onClick={()=>para("ms-departamentos")}>Sistemas</button></nav>
+         <aside className="ma-preset-lateral" aria-label="Navegação lateral do catálogo">
+           {preset==="impacto"&&arvoreVeiculos}
+           {preset==="oficial"&&gaveta}
+           <div className="m2-bloco-modular" data-modulo="taxonomia">{sistemasLaterais}</div>
+           {preset!=="oficial"&&gaveta}
+         </aside>
+         <div className="ma-preset-centro">
+           {preset!=="hmi"&&<div className="m2-bloco-modular" data-modulo="montadoras">{barraMarcas}</div>}
+           {preset==="oficial"&&<div className="m2-bloco-modular" data-modulo="banner">{blocosSite.banner}</div>}
+           <div className="m2-bloco-modular" data-modulo="catalogo">{blocosSite.catalogo}</div>
+           {preset!=="oficial"&&<details className="ma-preset-campanhas"><summary>Destaques por linha de veículo</summary><div className="m2-bloco-modular" data-modulo="banner">{blocosSite.banner}</div></details>}
+         </div>
+         <div className="m2-bloco-modular ma-preset-empresa" data-modulo="empresa">{blocosSite.empresa}</div>
        </div>:tecnicoNaVitrine?<div className="ma-loja-comercial">
          <nav className="ma-comercial-atalhos-mobile" aria-label="Atalhos do catálogo no celular">
            <button type="button" onClick={()=>para("m2-destaques")}><ControleMA nome="imagem"/> Ver destaques</button>
