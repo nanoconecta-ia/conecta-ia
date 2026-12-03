@@ -18,7 +18,7 @@ import {paletaPublicada,variaveisPaletaMobis} from "../lib/paletaMobis.ts";
 import fotoHR from "../assets/veiculos-mobis/hyundai-hr.webp";
 import fotoBongo from "../assets/veiculos-mobis/kia-bongo-k2500.webp";
 import fotoL200 from "../assets/veiculos-mobis/mitsubishi-l200.webp";
-import logoMobis from "../assets/marcas/mobis-mstyle-v3-sem-slogan.svg";
+import logoMobis from "../assets/marcas/mobis-logo-oficial-2027.png";
 import "./loja-mobis-nova.css";
 import "./loja-mobis-branco.css";
 import "./loja-mobis-clara.css";
@@ -299,7 +299,7 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
       </button>)}</div>
     </section>,
     empresa: <section className="m2-wrap m2-modulo-empresa" aria-label="Informações da Mobis Autopeças">
-      <img src={logoMobis} alt="MOBIS AUTOPEÇAS" width={260} height={104} loading="lazy"/>
+      <img src={logoMobis} alt="MOBIS AUTOPEÇAS" width={260} height={87} loading="lazy"/>
       <div><h2>Peças para picapes, vans e utilitários diesel</h2>
         <p>Atendimento técnico para identificar a peça correta. Aplicações, códigos e disponibilidade devem ser confirmados antes da compra.</p>
         <a href="#/loja/mobis/empresa">Conheça a Mobis e nossos canais →</a></div>

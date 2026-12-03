@@ -9,11 +9,11 @@ test("mesmo arquivo MA oficial em todas as páginas do showroom", () => {
   const produto = ler("../componentes/ShowroomProdutoMobis.tsx");
   const aplicacao = ler("../paginas/PaginaAplicacaoMobis.tsx");
   const destaque = ler("../componentes/BannerMobis.tsx");
-  assert.match(marca, /mobis-mstyle-v3-sem-slogan\.svg/);
+  assert.match(marca, /mobis-logo-oficial-2027\.png/);
   assert.match(marca, /<img src=\{logoOficial\}/);
   assert.match(produto, /<MarcaMobisOficial/);
   assert.match(aplicacao, /<MarcaMobisOficial/);
-  assert.match(destaque, /mobis-mstyle-v3-sem-slogan\.svg/);
+  assert.match(destaque, /mobis-logo-oficial-2027\.png/);
   assert.doesNotMatch(destaque, /aria-hidden="true">M<\/span>/);
 });
 
@@ -40,4 +40,13 @@ test("páginas públicas exigem aplicação indexável e homologada", () => {
   const aplicacao = ler("../paginas/PaginaAplicacaoMobis.tsx");
   assert.match(pagina, /a\.status === "aprovado" && a\.indexavel === true/);
   assert.match(aplicacao, /p\.status==="aprovado" && p\.indexavel===true/);
+});
+
+test("PNG oficial Mobis 2027 corresponde ao arquivo aprovado, sem redesenho",async()=>{
+  const {createHash}=await import("node:crypto");
+  const png=readFileSync(new URL("../assets/marcas/mobis-logo-oficial-2027.png",import.meta.url));
+  assert.equal(createHash("sha256").update(png).digest("hex"),"d37d65925c5ff7ed03a5ca8607a4dbb05ad368427f52a3535a31a16ff1f03d21");
+  assert.equal(png.readUInt32BE(16),2172);
+  assert.equal(png.readUInt32BE(20),724);
+  assert.equal(png[25],6,"PNG com canal alfa");
 });

@@ -108,7 +108,7 @@ async function verificarIdentidadeMA(page,modelo){
   assert.equal(await page.locator(".ms-cabecalho .ms-pesquisa").count(),1,"busca única no cabeçalho");
   assert.equal(await raiz.getAttribute("data-mobis-modelo"),modelo,"arranjo autorizado preservado");
   assert.match(await raiz.evaluate(el=>getComputedStyle(el).getPropertyValue("--ma-film-brush").trim()),/repeating-linear-gradient/,"película MA Display aplicada à raiz");
-  assert.match(await raiz.locator(".ms-logo img").getAttribute("src")||"",/mobis-mstyle-v3-sem-slogan/,"logo oficial preservado");
+  assert.match(await raiz.locator(".ms-logo img").getAttribute("src")||"",/mobis-logo-oficial-2027/,"logo oficial preservado");
   assert.equal(await page.locator("[data-acesso-layout], [data-conecta-layout], [data-nano-layout]").count(),0,"vitrine não monta interface privada");
 }
 try {
@@ -293,7 +293,7 @@ try {
       "rgb(25, 33, 42)","menu público sólido e limpo");
     assert.equal(await page.locator(".ms-cabecalho").evaluate(el=>getComputedStyle(el).backgroundColor),
       "rgb(17, 22, 28)","a busca do cabeçalho está na faixa de grafite da V3");
-    assert.ok((await page.locator(".ms-logo img").getAttribute("src")||"").includes("mobis-mstyle-v3-sem-slogan"),
+    assert.ok((await page.locator(".ms-logo img").getAttribute("src")||"").includes("mobis-logo-oficial-2027"),
       "logo horizontal usa variante V3 sem slogan");
     assert.deepEqual(erros,[]);
     await context.close();

@@ -3,7 +3,7 @@ import { IconePeca } from "./IconePeca.tsx";
 import { ControleMA } from "./ControleMA.tsx";
 import { LogoMontadoraMobis } from "./LogoMontadoraMobis.tsx";
 import { identidadeDaMontadora, type IdentidadeMontadora } from "../lib/showroomMobis.ts";
-import marcaMobis from "../assets/marcas/mobis-mstyle-v3-sem-slogan.svg";
+import marcaMobis from "../assets/marcas/mobis-logo-oficial-2027.png";
 import "./glassy-carousel-mobis-v3.css";
 import "./banner-aplicacoes-mstyle.css";
 
