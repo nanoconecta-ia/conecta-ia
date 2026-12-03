@@ -87,7 +87,6 @@ export function CabecalhoMobisV3({busca,onBusca,onEnviar,exata,onExata,whatsapp,
     </div>
     <div className="ms-principal"><div className="ms-container ms-principal-grid">
       <a className="ms-logo" href="#/loja/mobis" aria-label="Mobis Autopeças — página inicial"><img src={logo} width={1983} height={793} alt="MOBIS AUTOPEÇAS — M-STYLE CROMO V3"/></a>
-      {hmi&&<span className="ma-hmi-identidade">MA DISPLAY <small>Catálogo técnico</small></span>}
       <p className="ms-especialidade">Peças para <strong>picapes, vans e utilitários diesel</strong> <small>Aplicação técnica sob consulta</small></p>
       {!buscaNaVitrine&&<BuscaMobisV3 busca={busca} onBusca={onBusca} onEnviar={onEnviar} exata={exata} onExata={onExata}/>}
       <div className="ms-acoes">
