@@ -14,6 +14,10 @@ import marcaMobis from "../assets/marcas/mobis-logo-oficial-2027.png";
 import { urlLojaPublica } from "../lib/lojaHost.ts";
 
 import { ControleMA } from "./ControleMA.tsx";
+import { MODELOS_CONECTA,TEMAS_CONECTA,TIPOGRAFIAS_MOBIS,lerAparencia,gravarAparencia,atalhosConecta,modeloConecta } from "../lib/aparenciaConecta.ts";
+import { tipografiaPublica } from "../lib/layoutMobis.ts";
+import { IconeMA } from "./IconeMA.tsx";
+import "../conecta-identidade-2027.css";
 
 const PRINCIPAIS=[
  ["/","Conecta.IA","inicio"],["/estudio","Estúdio do Nano","nano"],["/conectores","Conectores e agentes","nano"],
@@ -28,6 +32,12 @@ export function PainelAprovado({loja,caminho,menu,children,menuMovel,recolhido,a
  const titulo=caminho==="/"?"Início":caminho==="/estudio"||caminho==="/assistente"?"Estúdio do Nano":caminho==="/demonstracao-cadastro"?"Demonstração do cadastro":menu.find(x=>x[0]===caminho)?.[1]??"Área de trabalho";
  const nano=caminho==="/estudio"||caminho==="/assistente";
  const mobis=loja?.slug==="mobis";
+ const [aparencia,setAparencia]=useState(()=>lerAparencia(armazemLocal()));
+ const mudarAparencia=(modelo:unknown,tipografia:unknown)=>{
+  const nova={modelo:modeloConecta(modelo),tipografia:tipografiaPublica(tipografia)};
+  setAparencia(nova);gravarAparencia(armazemLocal(),nova.modelo,nova.tipografia);
+ };
+ const modeloAtual=MODELOS_CONECTA.find(m=>m.id===aparencia.modelo)!;
  const [perfil,setPerfil]=useState(()=>lerPerfil(armazemLocal()));
  const [tema,setTema]=useState<Preferencia>(()=>lerPreferencia(armazemLocal()));
  const [leitura,setLeitura]=useState<"confortavel"|"ampliada">(()=>{
@@ -36,7 +46,7 @@ export function PainelAprovado({loja,caminho,menu,children,menuMovel,recolhido,a
  const mudarPerfil=(id:string)=>{setPerfil(id);gravarPerfil(armazemLocal(),id);aplicarPerfil(id);};
  const mudarTema=(id:Preferencia)=>{setTema(id);gravarPreferencia(armazemLocal(),id);aplicarTema(id);};
  const mudarLeitura=(id:"confortavel"|"ampliada")=>{setLeitura(id);try{localStorage.setItem("conecta:leitura",id);}catch{/* preferência local facultativa */}};
- return <AtivosMobisSemLegado.Provider value={loja?.slug==="mobis"}><div className={`conecta-aprovado ${menuMovel?"ap-menu-aberto":""} ${recolhido?"ap-recolhido":""}`} data-conecta-layout="aprovado-v2" data-ma-display={loja?.slug==="mobis"?"prismatic":undefined} data-area={nano?"nano":"painel"} data-leitura={leitura} style={{"--res-esq":res.esq+"px","--res-dir":res.dir+"px"} as CSSProperties}>
+ return <AtivosMobisSemLegado.Provider value={loja?.slug==="mobis"}><div className={`conecta-aprovado ${menuMovel?"ap-menu-aberto":""} ${recolhido?"ap-recolhido":""}`} data-conecta-layout="aprovado-v2" data-ma-display={loja?.slug==="mobis"?"prismatic":undefined} data-area={nano?"nano":"painel"} data-leitura={leitura} data-conecta-modelo={aparencia.modelo} data-conecta-tipografia={aparencia.tipografia} style={{"--res-esq":res.esq+"px","--res-dir":res.dir+"px"} as CSSProperties}>
   {menuMovel&&<button className="ap-menu-fundo" aria-label="Fechar menu de navegação" onClick={aoMenu}/>}
   <aside className="ap-sidebar" id="menu-principal" aria-label="Menu principal">
    <a className="ap-identidade" href="#/"><MarcaConectaNova/></a>
@@ -52,6 +62,16 @@ export function PainelAprovado({loja,caminho,menu,children,menuMovel,recolhido,a
     <summary aria-label="Personalizar cores e tamanho de letra">{mobis?<ControleMA nome="ajustes"/>:<>◉ </>}<span>Aparência</span></summary>
     <div className="ap-preferencias-painel">
      <strong>Personalizar painel</strong>
+     <label>Modelo de trabalho<select aria-label="Modelo de trabalho Conecta.IA" value={aparencia.modelo} onChange={e=>mudarAparencia(e.target.value,aparencia.tipografia)}>
+      {MODELOS_CONECTA.map(m=><option key={m.id} value={m.id}>{m.nome}</option>)}
+     </select></label>
+     <label>Tema rápido<select aria-label="Tema rápido Conecta.IA" value={TEMAS_CONECTA.find(t=>t.perfil===perfil&&t.tema===tema)?.id??""} onChange={e=>{const t=TEMAS_CONECTA.find(t=>t.id===e.target.value);if(t){mudarPerfil(t.perfil);mudarTema(t.tema);}}}>
+      <option value="">Personalizado / automático</option>{TEMAS_CONECTA.map(t=><option key={t.id} value={t.id}>{t.nome}</option>)}
+     </select></label>
+     <label>Tipografia<select aria-label="Tipografia Conecta.IA" value={aparencia.tipografia} onChange={e=>mudarAparencia(aparencia.modelo,e.target.value)}>
+      {TIPOGRAFIAS_MOBIS.map(t=><option key={t.id} value={t.id}>{t.nome}</option>)}
+     </select></label>
+     <small>MA Display usa fontes alternativas até a incorporação da fonte licenciada.</small>
      <label>Paleta de cores<select aria-label="Paleta do Conecta.IA" value={perfil} onChange={e=>mudarPerfil(e.target.value)}>
       {PERFIS.map(p=><option value={p.id} key={p.id}>{p.rotulo}</option>)}
      </select></label>
@@ -64,7 +84,13 @@ export function PainelAprovado({loja,caminho,menu,children,menuMovel,recolhido,a
      <small>As preferências ficam neste navegador e não modificam as cores da loja.</small>
     </div>
    </details><span className="ap-ambiente">{loja?.ambiente==="producao"?"Ambiente interno":"Ambiente de teste"}</span><button className="ap-estudio-abrir" onClick={aoAgente} aria-label={nano?"Nano.IA":"Estúdio Nano"}>{mobis?<ControleMA nome="agentes"/>:<AtivoAprovado nome="nano" tamanho={28}/> }<span>{nano?"Nano.IA":"Estúdio Nano"}</span></button></header>
-   <main className="ap-content">{children}</main>
+   <main className="ap-content">
+    {caminho==="/"&&loja&&<section className="ap-modelo-atalhos" aria-label="Atalhos do modelo selecionado">
+      <header><span>WORKSPACE · {modeloAtual.nome}</span><small>{modeloAtual.descricao}</small></header>
+      <nav>{atalhosConecta(aparencia.modelo,menu).map(([r,t])=><a key={r} href={"#"+r} aria-label={"Atalho: "+t}><IconeMA id={r.includes("taxonomia")?"modulo.taxonomia":r.includes("fila")||r.includes("aprovacoes")?"modulo.revisao":r.includes("catalogo")?"modulo.catalogo":r.includes("estudio")||r.includes("conector")?"modulo.nano":"modulo.inicio"} tamanho={28} variante="grafite"/><span>{t}</span></a>)}</nav>
+    </section>}
+    {children}
+   </main>
    <footer className="ap-ledger" role="status" aria-label="Estado do painel"><span>CONECTA.IA · {loja?.nome??"Ambiente autenticado"}</span><span>Interface aprovada · v{rotuloVersao(VERSAO_LOCAL)}</span></footer>
   </div>
  </div></AtivosMobisSemLegado.Provider>;

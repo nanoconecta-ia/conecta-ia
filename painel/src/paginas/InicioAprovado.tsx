@@ -8,6 +8,7 @@ import { iconeDaRaiz, VERSAO_BIBLIOTECA_MA } from "../lib/maIcones.ts";
 import { IndicadoresInicio } from "./IndicadoresInicio.tsx";
 import { FaixaEntradaLojista } from "../componentes/FaixaEntradaLojista.tsx";
 import { urlLojaPublica } from "../lib/lojaHost.ts";
+import { SISTEMAS_MA_VISUAIS } from "../lib/aparenciaConecta.ts";
 const numero=(n:number|null|undefined)=>n==null?"—":n.toLocaleString("pt-BR");
 export function InicioAprovado({loja}:{loja:Loja}){
  const {dados,recarregar}=useWorkspaceDados(loja.id);
@@ -16,6 +17,11 @@ export function InicioAprovado({loja}:{loja:Loja}){
   <IndicadoresInicio fila={dados?.fila} erro={dados?.erro}/>
   <FaixaEntradaLojista lojaId={loja.id} lojaSlug={loja.slug} produtosEspelho={dados?.total} propostasFila={dados?.fila} publicados={dados?.publicados}/>
   {loja.slug==="mobis"&&<MapaOperacionalMobis dados={dados}/>}
+  {loja.slug==="mobis"&&<section className="ap-taxonomia-ma" aria-label="Biblioteca MA Display">
+   <header><h2>Sistemas automotivos · MA Display</h2><a href="#/taxonomia">Abrir taxonomia</a></header>
+   <div>{SISTEMAS_MA_VISUAIS.map(([id,nome])=><figure key={id}><IconeMA id={id} titulo={nome} apresentacao="realista" tamanho={66}/><figcaption>{nome}</figcaption></figure>)}</div>
+   <small>Imagens ilustrativas — referência visual. A classificação e as aplicações permanecem na taxonomia canônica.</small>
+  </section>}
 
   <div className="ap-kicker"><span>Origem, inteligência e experiência comercial</span><b>Dados da loja autenticada · {loja.ambiente==="producao"?"ambiente interno":"ambiente de teste"}</b></div>
   {dados?.erro&&<p role="alert" className="ap-alerta">{dados.erro} <button onClick={recarregar}>Tentar novamente</button></p>}
