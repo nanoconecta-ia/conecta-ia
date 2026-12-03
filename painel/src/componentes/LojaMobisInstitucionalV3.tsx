@@ -4,13 +4,10 @@ import logo from "../assets/marcas/mobis-mstyle-v3-sem-slogan.svg";
 import { IconeRedeMobis } from "./IconeRedeMobis.tsx";
 import { IconeMA } from "./IconeMA.tsx";
 import { ControleMA } from "./ControleMA.tsx";
-import { realistaMA } from "../lib/maIconesRealistas.ts";
 
 /** Vitrine comercial Mobis 2026. Imagens de veículos são referências de LINHA,
  * não evidência de aplicação de uma peça. O catálogo permanece 100% na API pública.
- * Setores com `maId` vinculado à biblioteca canônica usam a variante realista
- * (render ilustrativo marcado "Imagem ilustrativa — referência visual"); os demais
- * continuam no SVG do kit M-STYLE CROMO V3 como fallback natural.
+ * Departamentos da loja usam glifos vetoriais uniformes da biblioteca MA.
  */
 import motorIcon from "../assets/mobis-v3-sistemas/motor.svg";
 import cabecoteIcon from "../assets/mobis-v3-sistemas/cabecote.svg";
@@ -32,10 +29,6 @@ export const SETORES_MOBIS_V3:readonly Setor[]=[
   {nome:"Carroceria",chave:"carroceria",icone:carroceriaIcon,termos:/carroceria|lataria|retrovisor|parachoque/i,maId:"sistema.carroceria"},
   {nome:"Acessórios",chave:"acessorios",icone:acessoriosIcon,termos:/acess[oó]ri|ferramenta/i,maId:"sistema.acessorios"},
 ];
-const normalizar=(t:string)=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-const setorComCategoria=(s:Setor,categorias:readonly Categoria[])=>categorias.find(c=>
-  c.total>0&&(s.termos.test(c.nome)||s.termos.test(c.slug)||
-  (s.chave==="motor"&&normalizar(c.nome)==="motores")));
 
 type Comum={
   busca:string;onBusca:(valor:string)=>void;onEnviar:(event?:FormEvent)=>void;
@@ -49,34 +42,30 @@ type Comum={
 
 export function BuscaMobisV3({busca,onBusca,onEnviar,exata,onExata}:Pick<Comum,"busca"|"onBusca"|"onEnviar"|"exata"|"onExata">){
   return <form className="ms-pesquisa" role="search" aria-label="Buscar peça e referência" onSubmit={onEnviar}>
-        <label className="ms-visualmente-oculto" htmlFor="ms-buscar">Buscar peça, SKU, OEM ou aplicação</label>
-        <input id="ms-buscar" type="search" maxLength={60} value={busca} onChange={e=>onBusca(e.target.value)} placeholder={exata?"SKU, fabricante ou OEM exato":"Peça, SKU, OEM, veículo ou motor"}/>
+        <label className="ms-visualmente-oculto" htmlFor="ms-buscar">Buscar peça, SKU, fabricante, OEM, veículo, motor ou aplicação</label>
+        <input id="ms-buscar" type="search" maxLength={60} value={busca} onChange={e=>onBusca(e.target.value)} placeholder={exata?"SKU, fabricante ou OEM":"Peça, SKU, OEM ou motor"}/>
         <label className="ms-codigo-exato"><input type="checkbox" checked={exata} onChange={e=>onExata(e.target.checked)}/><span>Código exato</span></label>
         <button type="submit" aria-label="Pesquisar peças"><ControleMA nome="busca"/><span>Buscar</span></button>
       </form>;
 }
 
-export function DepartamentosMobisV3({categorias,selecionarDepartamento,departamentoAtivo}:Pick<Comum,"categorias"|"selecionarDepartamento"|"departamentoAtivo">){
+export function DepartamentosMobisV3({selecionarDepartamento,departamentoAtivo}:Pick<Comum,"categorias"|"selecionarDepartamento"|"departamentoAtivo">){
   return <div id="ms-departamentos" className="ms-departamentos-faixa" aria-label="Departamentos de peças">
       <div className="ms-container ms-departamentos-lista">
         {SETORES_MOBIS_V3.map(s=>{
-          const categoria=setorComCategoria(s,categorias);
-          const temRealista=s.maId&&realistaMA(s.maId);
           return <button key={s.chave} type="button" className={departamentoAtivo===s.chave?"ms-departamento-ativo":undefined}
             title={"Filtrar peças do departamento "+s.nome}
             aria-label={"Filtrar produtos de "+s.nome} aria-pressed={departamentoAtivo===s.chave}
             onClick={()=>selecionarDepartamento(s.chave,s.nome)}>
-            {temRealista
-              ? <span style={{width:66,height:66,display:"inline-flex"}}><IconeMA id={s.maId} apresentacao="realista" titulo={s.nome} tamanho={66}/></span>
-              : <img src={s.icone} width={66} height={66} alt="" aria-hidden="true"/>}
-            <span>{s.nome}</span><small>{categoria?"Ver peças":"Filtrar peças"}</small>
+            <span className="ms-dep-icone"><IconeMA id={s.maId} apresentacao="vetor" uso="publico" variante="grafite" titulo={s.nome} tamanho={30}/></span>
+            <span>{s.nome}</span><small>Filtrar peças</small>
           </button>;
         })}
       </div>
     </div>;
 }
 
-export function CabecalhoMobisV3({busca,onBusca,onEnviar,exata,onExata,whatsapp,ir,categorias,selecionarDepartamento,departamentoAtivo,bannersPresentes,buscaNaVitrine,hmi}:Comum){
+export function CabecalhoMobisV3({busca,onBusca,onEnviar,exata,onExata,whatsapp,ir,categorias,selecionarDepartamento,departamentoAtivo,bannersPresentes,buscaNaVitrine}:Comum){
   return <div className="ms-cabecalho" data-bloco="cabecalho" data-mobis-vitrine-completa="v3">
     <div className="ms-faixa-superior">
       <div className="ms-container ms-faixa-interna">
@@ -87,9 +76,8 @@ export function CabecalhoMobisV3({busca,onBusca,onEnviar,exata,onExata,whatsapp,
     </div>
     <div className="ms-principal"><div className="ms-container ms-principal-grid">
       <a className="ms-logo" href="#/loja/mobis" aria-label="Mobis Autopeças — página inicial"><img src={logo} width={1983} height={793} alt="MOBIS AUTOPEÇAS — M-STYLE CROMO V3"/></a>
-      {hmi&&<span className="ma-hmi-identidade">MA DISPLAY <small>Catálogo técnico</small></span>}
       <p className="ms-especialidade">Peças para <strong>picapes, vans e utilitários diesel</strong> <small>Aplicação técnica sob consulta</small></p>
-      {!buscaNaVitrine&&<BuscaMobisV3 busca={busca} onBusca={onBusca} onEnviar={onEnviar} exata={exata} onExata={onExata}/>}
+      <BuscaMobisV3 busca={busca} onBusca={onBusca} onEnviar={onEnviar} exata={exata} onExata={onExata}/>
       <div className="ms-acoes">
         {whatsapp&&<a href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label="Conversar com a Mobis no WhatsApp"><span className="ms-icone-whatsapp" aria-hidden="true"><IconeRedeMobis canal="whatsapp" /></span><small>Contato</small></a>}
       </div>

@@ -140,8 +140,8 @@ export function App() {
 
   const filhoMobis = caminho.match(/^\/a\/([a-z0-9-]{4,110})$/);
   if (filhoMobis) return <PaginaAplicacaoMobis slug={filhoMobis[1]} />;
-  if (caminho === "/ma-display" || caminho === "/loja/mobis/ma-display") return <MADisplayCatalogo />;
-  if (caminho === "/studio-nano" || caminho === "/nano-studio" || caminho === "/estudio-nano-ia") return <EstudioNanoIA />;
+  const rotaInternaMobis = ["/ma-display", "/loja/mobis/ma-display", "/studio-nano", "/nano-studio", "/estudio-nano-ia"].includes(caminho);
+  if (rotaInternaMobis && (hostCliente || entradaPublicaPages || !sessao)) return <LojaMobisNova slug="mobis" />;
   const detalheMobis = caminho.match(/^\/loja\/mobis\/(veiculo|sistema)\/([^/?#]{1,100})$/);
   if (detalheMobis) return <LojaMobisNova key={caminho} slug="mobis"
     contexto={{tipo: detalheMobis[1] as "veiculo"|"sistema", valor:decodeURIComponent(detalheMobis[2])}} />;
@@ -170,6 +170,9 @@ export function App() {
       <button onClick={() => void supabase.auth.signOut().then(() => ir("/"))}>Sair</button>
     </div>;
   }
+  if (rotaInternaMobis && sessao && !emailAutorizado(sessao.user.email)) return <LojaMobisNova slug="mobis" />;
+  if (caminho === "/ma-display" || caminho === "/loja/mobis/ma-display") return <MADisplayCatalogo />;
+  if (caminho === "/studio-nano" || caminho === "/nano-studio" || caminho === "/estudio-nano-ia") return <EstudioNanoIA />;
   const loja = demoAtivo ? demo?.lojaDemo ?? null : lojas?.[0] ?? null;
   const bloqueada = rotaBloqueada(caminho, { conectorAtivo: CONECTOR_ATIVO, centralAtiva: CENTRAL_ATIVA }, ROTAS_DO_CONECTOR, ROTAS_DA_CENTRAL); // backend não publicado ou exige aceite
   const res = { esq: 0, dir: 0 };

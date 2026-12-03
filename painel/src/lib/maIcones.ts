@@ -202,6 +202,7 @@ export const ICONES_MA: readonly IconeMA[] = [
   c("veiculo.furgao", "Furgão", "Furgão fechado (Van é classe distinta, não misturar — norma 28/11)", ["veiculo", "modelo", "carroceria"], "M2 16V6h13l5 5v5H2zM6 16a2 2 0 100 4 2 2 0 000-4zM17 16a2 2 0 100 4 2 2 0 000-4z", "M15 6v5h5"),
   c("veiculo.picape", "Picape", "Picape", ["veiculo", "modelo", "carroceria"], "M2 16v-4h8V8h6l3 4h3v4H2zM6 16a2 2 0 100 4 2 2 0 000-4zM17 16a2 2 0 100 4 2 2 0 000-4z", undefined),
   c("veiculo.caminhao", "Caminhão leve", "Caminhão / chassi-cabine", ["veiculo", "modelo", "carroceria"], "M2 5h11v11H2zM13 9h5l3 4v3h-8M6 16a2 2 0 100 4 2 2 0 000-4zM17 16a2 2 0 100 4 2 2 0 000-4z", "M15 9v4h6"),
+  c("veiculo.pesado", "Caminhões e ônibus", "Transporte pesado", ["veiculo", "carroceria"], "M2 6h11v10H2zM13 9h5l3 4v3h-8M6 16a2 2 0 100 4 2 2 0 000-4zM17 16a2 2 0 100 4 2 2 0 000-4z", "M5 9h5M15 9v4h6"),
   c("veiculo.moto", "Moto", "Motocicleta", ["veiculo", "modelo"], "M5 13a3.5 3.5 0 110 7 3.5 3.5 0 010-7zM19 13a3.5 3.5 0 110 7 3.5 3.5 0 010-7zM5 16.5l4-6h5l5 6M13 10.5l-2-4h-3", undefined),
 
   // Combustível / propulsão (distintos; híbrido só subdivide com documento)

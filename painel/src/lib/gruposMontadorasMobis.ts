@@ -1,7 +1,7 @@
 /** Grupos de apresentação da biblioteca nacional (PR #537).
  * Não são taxonomia de aplicação, estoque, prova de fabricação ou cobertura comercial.
  * Picapes é subdivisão visual; as marcas não são exclusivas de um grupo.
- * Pesados usa o glifo neutro de montadora: caminhão leve não representa caminhão pesado.
+ * Pesados usa glifo vetorial próprio de transporte pesado.
  */
 export const GRUPOS_MONTADORAS_MOBIS = [
   {
@@ -71,7 +71,7 @@ export const GRUPOS_MONTADORAS_MOBIS = [
   {
     "id": "pesados",
     "nome": "Caminhões e ônibus",
-    "icone": "tipo.montadora",
+    "icone": "veiculo.pesado",
     "marcas": [
       "Mercedes-Benz",
       "Volkswagen",

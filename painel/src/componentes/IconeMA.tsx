@@ -24,6 +24,7 @@ export function IconeMA({
   tamanho = 24,
   variante = "aco",
   apresentacao = "vetor",
+  uso,
   titulo,
   className = "",
 }: {
@@ -31,11 +32,12 @@ export function IconeMA({
   tamanho?: number;
   variante?: VarianteMA;
   apresentacao?: ApresentacaoMA;
+  uso?: "publico";
   titulo?: string;
   className?: string;
 }) {
   const ic = id ? iconeMA(id) : undefined;
-  const realista = apresentacao === "realista" ? realistaMA(id) : undefined;
+  const realista = uso !== "publico" && apresentacao === "realista" ? realistaMA(id) : undefined;
   if (realista && ic && ic.estado !== "revogado") {
     const rotulo = titulo ?? ic.rotulo;
     return (

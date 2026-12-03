@@ -5,6 +5,7 @@ import {iconeMA} from "./maIcones.ts";
 import {logoPorNomeMontadoraMobis} from "./logoMontadoraMobis.ts";
 test("grupos nacionais conservam as 51 marcas e usam glifos canônicos",()=>{
  assert.equal(GRUPOS_MONTADORAS_MOBIS.length,7);
+ assert.equal(GRUPOS_MONTADORAS_MOBIS.find(g=>g.id==="pesados")?.icone,"veiculo.pesado");
  assert.equal(new Set(GRUPOS_MONTADORAS_MOBIS.flatMap(g=>[...g.marcas] as string[])).size,51);
  for(const g of GRUPOS_MONTADORAS_MOBIS){assert.ok(iconeMA(g.icone));assert.equal(new Set(g.marcas).size,g.marcas.length);}
 });

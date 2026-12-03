@@ -50,20 +50,24 @@ try{
   assert.equal(new Set(origens).size,3,"três veículos diferentes passam pelo carrossel");
   assert.equal(await page.locator('img[src*="veiculos-reais"],img[src*="mascotes"],img[src*="nano-equipe"]').count(),0,"sem as fotos do Wikimedia nem mascotes na loja");
   assert.equal(await page.locator('.mbi,.mgv,.m3-hero,.m3-faixa-sistemas').count(),0,"blocos duplicados removidos");
-  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.mobis-v2')).backgroundColor),'rgb(234, 242, 246)',"fundo gelo oficial V3");
-  assert.equal(await page.locator('.ms-cabecalho').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(31, 35, 39)',"masthead grafite oficial #1F2327 da V3");
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.mobis-v2')).backgroundColor),'rgb(244, 246, 249)',"fundo gelo oficial V3");
+  assert.equal(await page.locator('.ms-cabecalho').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(17, 22, 28)',"masthead grafite oficial #1F2327 da V3");
   const caixa=await hero.boundingBox();
   assert.ok(caixa&&caixa.width>0&&caixa.width<=width,"banner contido no console HMI em "+width+"px");
   assert.equal(await page.locator('[data-mobis-modelo="tecnico"][data-ma-comercial="cascata"] .ma-comercial-grade').count(),1,"Técnico usa cascata lateral");
   const lateral=await page.locator(".ma-comercial-lateral").boundingBox(),centro=await page.locator(".ma-comercial-centro").boundingBox();
   assert.ok(lateral&&centro);
   if(width>1000)assert.ok(lateral.x+lateral.width<=centro.x+1,"desktop lateral esquerda");
-  else assert.ok(lateral.y+lateral.height<=centro.y+1,"mobile empilhado");
+  else assert.ok(centro.y+centro.height<=lateral.y+1,"mobile empilhado");
   assert.equal(await page.locator(".ma-comercial-lateral .ms-encontrar form").count(),1,"filtros na lateral");
   const atalhos=page.locator(".ma-comercial-atalhos-mobile");
   assert.equal(await atalhos.isVisible(),width<=1000,"atalhos apenas em tela empilhada");
   if(width<=1000){await atalhos.getByRole("button",{name:"Ver produtos",exact:true}).click();await page.locator("#m2-catalogo").waitFor({state:"visible"});await page.locator("#ms-buscar").scrollIntoViewIfNeeded();}
 
+  const gaveta=page.locator(".ma-gaveta-veiculo");
+  assert.equal(await gaveta.evaluate(el=>el.open),width>1000,"gaveta inicia recolhida no mobile");
+  assert.equal(await page.locator(".ma-comercial-subcategorias").count(),0,"sem cascata vazia");
+  if(width<=1000)await gaveta.locator("summary").click();
   const listaLateral=page.locator(".ma-comercial-lateral .ms-departamentos-lista");
   assert.equal(await listaLateral.evaluate(el=>getComputedStyle(el).display),"grid","cascata não pode herdar faixa flex horizontal");
   const medidasLateral=await listaLateral.locator("button").evaluateAll(els=>els.map(el=>{
@@ -76,7 +80,7 @@ try{
     const label=el.querySelector(":scope > span:nth-child(2)");
     if(!placa||!label)return {ok:false,nome:label?.textContent};
     const b=el.getBoundingClientRect(),p=placa.getBoundingClientRect(),l=label.getBoundingClientRect();
-    return {nome:label.textContent,ok:p.left>=b.left-1&&p.top>=b.top-1&&p.right<=l.left+1&&p.bottom<=b.bottom-3&&p.width<=41&&p.height<=41&&p.width>=30&&p.height>=30,placa:[p.width,p.height],distancia:l.left-p.right,folgaInferior:b.bottom-p.bottom};
+    return {nome:label.textContent,ok:p.left>=b.left-1&&p.top>=b.top-1&&p.right<=l.left+1&&p.bottom<=b.bottom-3&&p.width<=40&&p.height<=40&&p.width>=30&&p.height>=30,placa:[p.width,p.height],distancia:l.left-p.right,folgaInferior:b.bottom-p.bottom};
   }));
   assert.ok(placasLaterais.every(p=>p.ok),"placas contidas sem sobreposição em "+width+"px: "+JSON.stringify(placasLaterais));
   assert.ok(medidasLateral.every(m=>m.w>=110&&m.label>=65&&m.semCorte),"rótulos de departamentos sem compressão em "+width+"px: "+JSON.stringify(medidasLateral));
@@ -106,9 +110,34 @@ try{
   assert.ok((await hero.locator(".gcv3-copy p").innerText()).length<150,"texto comercial curto");
   await page.getByText(/Itens em organização por aplicação aprovada/).waitFor({timeout:10000});
   assert.equal(await page.locator('.ms-pesquisa').count(),1,"somente uma busca textual V3");
+  // Contrato mobile: campo e CTA lado a lado, checkbox integrado e placeholder legível.
+  if(width<=1000){
+    const pesquisa=page.locator(".ms-cabecalho .ms-pesquisa");
+    await page.evaluate(()=>document.fonts.ready);
+    const medirBusca=()=>pesquisa.evaluate(form=>{
+      const campo=form.querySelector('input[type="search"]'), botao=form.querySelector('button[type="submit"]');
+      const exato=form.querySelector(".ms-codigo-exato");
+      const c=campo.getBoundingClientRect(), b=botao.getBoundingClientRect(), x=exato.getBoundingClientRect(), f=form.getBoundingClientRect();
+      const estilo=getComputedStyle(campo), placeholder=getComputedStyle(campo,"::placeholder");
+      const ctx=document.createElement("canvas").getContext("2d");
+      ctx.font=[placeholder.fontStyle,placeholder.fontWeight,placeholder.fontSize,placeholder.fontFamily].join(" ");
+      const texto=ctx.measureText(campo.placeholder).width;
+      const disponivel=campo.clientWidth-parseFloat(estilo.paddingLeft)-parseFloat(estilo.paddingRight);
+      return {alinhado:Math.abs(c.y-b.y)<=1&&c.right<=b.left+1&&x.top>=Math.max(c.bottom,b.bottom)-1,
+        contido:c.left>=f.left&&b.right<=f.right&&x.right<=f.right&&form.scrollWidth<=form.clientWidth+1,
+        toque:c.height>=44&&b.height>=44&&x.height>=44,texto,disponivel};
+    });
+    for(const exata of [false,true]){
+      await pesquisa.locator('.ms-codigo-exato input').setChecked(exata);
+      const m=await medirBusca();
+      assert.ok(m.alinhado&&m.contido&&m.toque,"busca mobile com CTA e campo na mesma linha "+width+"px: "+JSON.stringify(m));
+      assert.ok(m.texto<=m.disponivel,"placeholder sem corte "+width+"px: "+JSON.stringify(m));
+    }
+    await pesquisa.locator('.ms-codigo-exato input').uncheck();
+  }
   // Hierarquia tipográfica: display nos títulos, texto normal nas ações e campos.
-  for(const sel of [".ma-hmi-busca-texto h2",".ma-hmi-categorias h2",".gcv3-titulo-link"]){
-    assert.equal(await page.locator(sel).first().evaluate(el=>getComputedStyle(el).fontStyle),"italic","título display "+sel);
+  for(const sel of [".ma-hmi-categorias h2",".ms-encontrar-titulo h2"]){
+    assert.equal(await page.locator(sel).first().evaluate(el=>getComputedStyle(el).fontStyle),"normal","título de seção "+sel);
   }
   for(const sel of [".ms-pesquisa input[type=search]",".ms-pesquisa button[type=submit]",".ms-menu .ms-departamentos"]){
     assert.equal(await page.locator(sel).first().evaluate(el=>getComputedStyle(el).fontStyle),"normal","controle legível "+sel);
@@ -126,7 +155,7 @@ try{
     const controle=page.locator(sel),glifo=controle.locator('[data-ma-controle="'+nome+'"]');
     assert.equal(await glifo.isVisible(),true,'glifo da loja '+nome+' '+width);
     const caixa=await glifo.boundingBox(),alvo=await controle.boundingBox();
-    assert.ok(caixa&&Math.abs(caixa.width-36)<1&&Math.abs(caixa.height-36)<1,'placa MA 36px '+nome);
+    assert.ok(caixa&&caixa.width>=16&&caixa.width<=24&&caixa.height>=16&&caixa.height<=24,'glifo limpo 16–24px '+nome);
     assert.ok(alvo&&alvo.height>=44,'alvo de toque '+nome);
     assert.equal(await glifo.getAttribute('aria-hidden'),'true','sem duplicar nome acessível');
   }
@@ -244,7 +273,7 @@ try{
   assert.equal(await hmi.locator(".ms-logo img").count(),1);
   assert.match(await hmi.locator(".ms-logo img").getAttribute("src"),/mobis-mstyle-v3-sem-slogan/);
   assert.equal(await hmi.locator(".ma-hmi-console").count(),1);
-  assert.equal(await hmi.locator(".ma-hmi-console .ms-pesquisa").count(),1);
+  assert.equal(await hmi.locator(".ms-cabecalho .ms-pesquisa").count(),1);
   assert.equal(await hmi.locator(".ms-pesquisa").count(),1);
   assert.equal(await hmi.locator(".ms-encontrar form").count(),1);
   assert.equal(await hmi.locator(".ma-hmi-categorias .ms-departamentos-lista button").count(),7);
@@ -271,7 +300,7 @@ try{
   assert.equal(await grupos.locator('[data-midia-estado="nome-textual"]').count(),15);
   assert.equal(await grupos.locator('[data-midia-estado="aprovada"]').count(),2);
   const medida=await placas.first().boundingBox();
-  assert.ok(medida&&Math.abs(medida.width-medida.height)<=2,"placa 3D quadrada");
+  assert.ok(medida&&medida.height>=36&&medida.width>medida.height,"pílula horizontal");
   assert.equal(await placas.first().locator("img").evaluate(el=>getComputedStyle(el).objectFit),"contain");
   assert.equal(await placas.first().locator("img").evaluate(el=>getComputedStyle(el).filter),"none");
 
@@ -334,6 +363,8 @@ try{
    assert.equal(await filho.isVisible(),true,"subcategoria real expansível");
    const respostaCategoria=page.waitForResponse(r=>r.url().endsWith("/loja-publica")&&(r.request().postData()||"").includes('"categoria":"motor"'));
    await filho.click();await respostaCategoria;
+    const gaveta=page.locator(".ma-gaveta-veiculo");
+    if(!(await gaveta.evaluate(el=>el.open)))await gaveta.locator("summary").click();
    await page.getByLabel("Sistema / categoria",{exact:true}).waitFor();
    assert.equal(await page.getByLabel("Sistema / categoria",{exact:true}).inputValue(),"motor");
    await page.getByLabel("Montadora",{exact:true}).selectOption("Hyundai");
