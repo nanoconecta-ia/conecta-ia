@@ -78,32 +78,39 @@ export function dadosSupabase(c: ClienteDados, lojaId: string): PortaDados {
         type Tarefa = { id:string; produto_id:string; tipo:string; status:string; criado_em:string };
         const grupos = new Map<string,Tarefa[]>();
         const max = lim(limite,10,50);
-        for (let offset=0; offset<10000 && grupos.size<max; offset+=200) {
+        // Apply limit after preliminary eligibility, preserving historical diagnostics.
+        for (let offset=0; offset<10000; offset+=200) {
           const r=await c.from("enriquecimento_tarefas").select("id, produto_id, tipo, status, criado_em")
             .eq("loja_id",lojaId).eq("status","na_fila").order("criado_em").order("id").range(offset,offset+199);
-          if(r.error||!Array.isArray(r.data))throw new Error("Fila de pesquisa indisponível.");
+          if(r.error||!Array.isArray(r.data))throw new Error("Fila de pesquisa indisponivel.");
           for(const t of r.data as Tarefa[]){
             if(grupos.has(t.produto_id))grupos.get(t.produto_id)!.push(t);
-            else if(grupos.size<max)grupos.set(t.produto_id,[t]);
+            else grupos.set(t.produto_id,[t]);
           }
           if(r.data.length<200)break;
-          if(offset===9800&&grupos.size<max)throw new Error("Cobertura da fila de pesquisa insuficiente.");
+          if(offset===9800)throw new Error("Cobertura da fila de pesquisa insuficiente.");
         }
         if(!grupos.size)return [];
         const ids=[...grupos.keys()];
-        const [p,pausas]=await Promise.all([
-          c.from("produtos").select("id, bling_id, sku, nome, situacao, taxonomia_no_id").eq("loja_id",lojaId).in("id",ids),
-          c.from("produto_automacao").select("produto_id").eq("loja_id",lojaId).eq("pausado",true).in("produto_id",ids),
-        ]);
-        if(p.error||pausas.error||!Array.isArray(p.data)||!Array.isArray(pausas.data))throw new Error("Identidade ou pausas da fila indisponíveis.");
-        const porId=new Map<string,Record<string,unknown>>(p.data.map((v:{id:string})=>[v.id,v]));
-        const bloqueados=new Set(pausas.data.map((v:{produto_id:string})=>v.produto_id));
-        return ids.map(id=>{
+        const porId=new Map<string,Record<string,unknown>>();
+        const bloqueados=new Set<string>();
+        for(let offset=0;offset<ids.length;offset+=100){
+          const lote=ids.slice(offset,offset+100);
+          const [p,pausas]=await Promise.all([
+            c.from("produtos").select("id, bling_id, sku, nome, situacao, taxonomia_no_id").eq("loja_id",lojaId).in("id",lote),
+            c.from("produto_automacao").select("produto_id").eq("loja_id",lojaId).eq("pausado",true).in("produto_id",lote),
+          ]);
+          if(p.error||pausas.error||!Array.isArray(p.data)||!Array.isArray(pausas.data))throw new Error("Identidade ou pausas da fila indisponíveis.");
+          for(const v of p.data)porId.set(v.id,v);
+          for(const v of pausas.data)bloqueados.add(v.produto_id);
+        }
+        const resultados=ids.map(id=>{
           const produto=porId.get(id);
-          if(!produto)throw new Error("Tarefa sem produto identificável nesta loja.");
-          return {produto, tarefas:grupos.get(id), elegivel:produto.situacao==="A"&&!!produto.sku&&!!produto.bling_id&&!bloqueados.has(id),
-            pausado:bloqueados.has(id), aviso:"Consulta de tarefas; nenhuma reivindicação, aprovação ou execução realizada."};
+          if(!produto)throw new Error("Tarefa sem produto identificavel nesta loja.");
+          return {produto, tarefas:grupos.get(id), elegivel:produto.situacao==="A"&&typeof produto.sku==="string"&&!!produto.sku.trim()&&!!produto.bling_id&&!bloqueados.has(id),
+            pausado:bloqueados.has(id), aviso:"Elegibilidade preliminar; o Porteiro revalida identidade, conflitos e autorizacao na reivindicacao. Nenhuma execucao realizada."};
         });
+        return resultados.sort((a,b)=>Number(b.elegivel)-Number(a.elegivel)).slice(0,max);
       }
       // Mantém a resposta legada por campo e acrescenta identidade inequívoca.
       // Não usar relacionamento sem escopo: lê produtos explicitamente da mesma loja.

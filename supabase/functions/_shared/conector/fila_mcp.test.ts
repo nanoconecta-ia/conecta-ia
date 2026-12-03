@@ -33,3 +33,13 @@ test("falha de leitura não vira fila vazia",async()=>{
  await assert.rejects(dadosSupabase(db("produto_enriquecimento"),"A").itensPendentes(),/indisponível/);
  await assert.rejects(dadosSupabase(db("produto_automacao"),"A").itensPendentes(10,"pesquisa"),/indisponíveis/);
 });
+
+test("limite nao esconde ativos atras de excluidos e pausados",async()=>{
+ const p=rows.produtos.length,t=rows.enriquecimento_tarefas.length;
+ try{
+  rows.produtos.push({id:"ex",loja_id:"A",bling_id:"3",sku:"EX",situacao:"E"},{id:"ok",loja_id:"A",bling_id:"4",sku:"OK",situacao:"A"});
+  rows.enriquecimento_tarefas.push({id:"te",loja_id:"A",produto_id:"ex",status:"na_fila"},{id:"to",loja_id:"A",produto_id:"ok",status:"na_fila"});
+  const r=await dadosSupabase(db(),"A").itensPendentes(1,"pesquisa") as any[];
+  assert.equal(r.length,1);assert.equal(r[0].produto.id,"ok");assert.equal(r[0].elegivel,true);
+ }finally{rows.produtos.length=p;rows.enriquecimento_tarefas.length=t;}
+});
