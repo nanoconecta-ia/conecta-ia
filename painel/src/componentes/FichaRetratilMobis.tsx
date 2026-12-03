@@ -1,0 +1,46 @@
+import {useEffect,useRef,useState} from "react";
+import {SUPABASE_URL,SUPABASE_CHAVE_PUBLICAVEL} from "../config.ts";
+import {GaleriaFotosMobis} from "./GaleriaFotosMobis.tsx";
+import {linhaCompativel,type FichaVeiculo,type FichaProduto} from "../lib/ficha.ts";
+type Produto=FichaProduto&{consulta_previa?:boolean;referencias_aprovadas?:{tipo:string;valor:string}[]};
+type Resposta={produtos?:Produto[];ficha?:{veiculos?:FichaVeiculo[];fotos?:string[]};loja?:{slug:string}};
+export function FichaRetratilMobis({slug,sku,fechar}:{slug:string;sku:string;fechar:()=>void}){
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [dados,setDados]=useState<Resposta|null>(null);
+  const [erro,setErro]=useState(false);
+  useEffect(()=>{
+    const el=dialog.current;if(!el)return;
+    const foco=document.activeElement as HTMLElement|null;
+    const overflow=document.body.style.overflow;document.body.style.overflow="hidden";el.showModal();
+    return()=>{if(el.open)el.close();document.body.style.overflow=overflow;foco?.focus({preventScroll:true});};
+  },[]);
+  useEffect(()=>{
+    const ctrl=new AbortController();
+    setDados(null);setErro(false);
+    void fetch(SUPABASE_URL+"/functions/v1/loja-publica",{
+      method:"POST",signal:ctrl.signal,headers:{"content-type":"application/json",apikey:SUPABASE_CHAVE_PUBLICAVEL},
+      body:JSON.stringify({slug,sku,q:sku,referencia_exata:true})
+    }).then(async r=>{if(!r.ok)throw Error("consulta");return await r.json() as Resposta;})
+      .then(j=>{if(ctrl.signal.aborted)return;if(j.loja?.slug!==slug||!j.produtos?.some(p=>p.sku===sku))throw Error("SKU");setDados(j);})
+      .catch(()=>{if(!ctrl.signal.aborted)setErro(true);});
+    return()=>ctrl.abort();
+  },[slug,sku]);
+  const produto=dados?.produtos?.find(p=>p.sku===sku);
+  const fotos=produto?[...new Set([produto.imagem,...(dados?.ficha?.fotos??[])].filter((f):f is string=>typeof f==="string"&&!!f))]:[];
+  const veiculos=produto?.consulta_previa?[]:dados?.ficha?.veiculos??[];
+  return <dialog ref={dialog} className="ma-ficha-retratil" aria-labelledby="ma-ficha-titulo" onCancel={e=>{e.preventDefault();fechar();}}
+    onClick={e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)fechar();}}}>
+    <header><h2 id="ma-ficha-titulo">Detalhes do produto</h2><button type="button" onClick={fechar} aria-label="Fechar ficha">×</button></header>
+    <div className="ma-ficha-retratil-corpo">
+      {erro?<p role="alert">Não foi possível consultar a ficha deste SKU. Feche e tente novamente.</p>:!produto?<p role="status">Consultando ficha autorizada…</p>:<>
+        <div className="ma-ficha-retratil-foto"><GaleriaFotosMobis sku={sku} fotos={fotos}/></div>
+        <h3>{produto.nome}</h3><dl><dt>Marca</dt><dd>{produto.marca||"Em validação"}</dd><dt>SKU</dt><dd className="mono">{sku}</dd></dl>
+        <section><h4>Referências aprovadas</h4>{produto.referencias_aprovadas?.length?<ul>{produto.referencias_aprovadas.map((r,i)=><li key={i}>{r.tipo.toUpperCase()}: <span className="mono">{r.valor}</span></li>)}</ul>:<p>Referências em validação.</p>}</section>
+        <section><h4>Aplicações aprovadas</h4>{veiculos.length?<ul>{veiculos.map((v,i)=><li key={i}>{linhaCompativel(v)}</li>)}</ul>:<p>Aplicação a confirmar com a loja.</p>}</section>
+        <section><h4>Descrição técnica</h4><p>{produto.descricao||"Descrição em preparação."}</p></section>
+        <strong>Preço sob consulta</strong>
+        {produto.whatsapp&&<a className="ma-ficha-wa" href={produto.whatsapp} target="_blank" rel="noopener noreferrer">Consultar peça no WhatsApp</a>}
+      </>}
+    </div>
+  </dialog>;
+}

@@ -24,7 +24,7 @@ if (!base) {
   await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
   base = `http://127.0.0.1:${server.address().port}/`;
 }
-const dir = root + "evidencias-vitrine-teste/";
+const dir = process.env.MOBIS_EVIDENCIAS_DIR || root + "evidencias-vitrine-teste/";
 await mkdir(dir, { recursive: true });
 const browser = await chromium.launch({headless:true, executablePath:process.env.CHROMIUM_EXECUTABLE || undefined, args:["--no-sandbox"]});
 const resultados = [];
@@ -60,7 +60,11 @@ async function abrir(flags, width = 1280, erro = false, cenarioFlash = false, fa
       loja:{nome:"Mobis Autopeças",slug:"mobis",whatsapp:"5562991654515",...flags},
       layout:{blocos:flags.layoutOrdem??["banner","montadoras","taxonomia","catalogo","empresa"],intervalo_segundos:flags.layoutIntervalo??6},
       paleta:flags.paleta??null,
-      produtos:flags.previaSimulada
+      marcas_publicas:flags.marcasSimuladas||flags.marcasReferencia||flags.visualSimulado?["MARCA-A","MARCA-B"]:[],
+      produtos:flags.visualSimulado?["Cabeçote","Turbina","Bomba de óleo","Jogo de juntas","Filtro de óleo","Radiador"].map((nome,i)=>({sku:"VISUAL-TESTE-"+i,nome:"TESTE · "+nome,marca:i%2?"MARCA-B":"MARCA-A",preco:null,imagem:null,descricao:"Amostra de interface simulada",whatsapp:null})).filter(p=>!pedido.sku||p.sku===pedido.sku):flags.marcasSimuladas?(pedido.marca==="MARCA-B"
+        ?Array.from({length:pedido.pagina===2?1:24},(_,i)=>({sku:"B-"+((pedido.pagina===2?24:0)+i),nome:"Peça B",marca:"MARCA-B",preco:null,imagem:null,whatsapp:null}))
+        :[{sku:"A-0",nome:"Peça A",marca:"MARCA-A",preco:null,imagem:null,whatsapp:null}])
+        :flags.previaSimulada
         ? [{sku:"CI003696",nome:"Motor parcial D4CB",marca:"TRIM-GO",preco:null,em_estoque:null,
             imagem:null,descricao:null,consulta_previa:true,whatsapp:"https://wa.me/5562991654515"}]
         : cenarioFlash && pedido.sku==="CI003000"
@@ -78,11 +82,11 @@ async function abrir(flags, width = 1280, erro = false, cenarioFlash = false, fa
         {slug:"kia-bongo-motor-d4cb",titulo:"Motor parcial 2.5 D4CB para Kia Bongo",modelo:"Kia Bongo K2500",status:"aprovado",indexavel:true},
         {slug:"pendente-nao-publicado",titulo:"Aplicação em estudo",modelo:"Outro",status:"a_confirmar"}]} : flags.previaSimulada ? {CI003696:[{slug:"legada-sem-prova",titulo:"Aplicação legada",modelo:"Hyundai HR",status:"aprovado",indexavel:false}]} : {},
       veiculos:[{modelo:"Hyundai HR",motor:"2.5 16V",de:2013,ate:2022},{modelo:"Kia Bongo K2500",motor:"2.5 16V",de:2013,ate:2022}],
-      categorias:flags.categoriaSimulada ? [{nome:"Motor",slug:"motor",total:1}] : [], total:flags.previaSimulada?1:0, pagina:1, por_pagina:24
+      categorias:flags.categoriaSimulada ? [{nome:"Motor",slug:"motor",total:1}] : [], total:flags.visualSimulado?6:flags.marcasSimuladas?(pedido.marca==="MARCA-B"?25:26):flags.previaSimulada?1:0, pagina:pedido.pagina??1, por_pagina:24
     })});
   });
   await page.goto(base + "#/loja/mobis");
-  if(flags.previaSimulada) await page.locator(".m2-produto").waitFor();
+  if(flags.previaSimulada||flags.marcasSimuladas||flags.visualSimulado) await page.locator(".m2-produto").first().waitFor();
   else if(erro) await page.locator(".m2-catalogo").getByText("Não foi possível carregar o catálogo.", {exact:true}).waitFor();
   else await page.locator(".m2-catalogo-discreto").getByText(/Itens em organização por aplicação aprovada/).waitFor();
   const gaveta=page.locator(".ma-gaveta-veiculo");
@@ -130,7 +134,7 @@ try {
       });
       for(const k of ["titulo","especialidade","contato"]){
         if(k==="contato"&&!cores[k])continue;
-        const esperada=k==="titulo"?"rgb(31, 35, 39)":"rgb(245, 247, 249)";
+        const esperada=k==="titulo"?"rgb(255, 255, 255)":"rgb(245, 247, 249)";
         assert.equal(cores[k]?.cor,esperada,"contraste HMI: "+k+" / "+width);
         assert.equal(cores[k]?.pintura,esperada,"pintura real HMI: "+k+" / "+width);
       }
@@ -173,19 +177,84 @@ try {
       ["impacto",["banner","catalogo","montadoras","taxonomia","empresa"]],
       ["hmi",["banner","taxonomia","catalogo","montadoras","empresa"]],
     ]) {
-      const {context,page,erros}=await abrir({ambiente:"teste",venda_habilitada:false,layoutOrdem:blocos},390);
-      assert.equal(await page.locator(".mobis-v2.m4").getAttribute("data-mobis-modelo"),modelo);
-      const real=await page.locator("main .m2-bloco-modular").evaluateAll(els=>els.map(el=>el.getAttribute("data-modulo")));
-      assert.deepEqual(real,blocos);
-      // Modelo 02 (técnico) move os 7 sistemas para a faixa de departamentos; os demais mantêm a grade dedicada.
-      assert.equal(await page.locator((modelo==="tecnico"||modelo==="hmi")?".ms-departamentos-lista button":".m2-modulo-sistemas-grid button").count(),7,"os 7 sistemas do veículo aparecem no modelo "+modelo);
-      assert.equal(await page.locator(".m2-produto").count(),0,"modelo visual não pode liberar produto não publicado");
-      await verificarIdentidadeMA(page,modelo);
-      await page.reload();
-      await page.locator(".m2-catalogo-discreto").getByText(/Itens em organização por aplicação aprovada/).waitFor();
-      await verificarIdentidadeMA(page,modelo);
-      assert.deepEqual(erros,[],"modelo "+modelo+" sem exceção no navegador");
-      await context.close();
+      for(const width of [390,1280]){
+        const {context,page,erros,consultas}=await abrir({ambiente:"teste",venda_habilitada:false,layoutOrdem:blocos,marcasReferencia:true},width);
+        await verificarIdentidadeMA(page,modelo);
+        const real=await page.locator("main .m2-bloco-modular").evaluateAll(els=>els.map(el=>el.getAttribute("data-modulo")));
+        const ordem=modelo==="tecnico"?["banner","taxonomia","montadoras","catalogo","empresa"]:modelo==="oficial"?["taxonomia","montadoras","banner","catalogo","empresa"]:modelo==="hmi"?["montadoras","taxonomia","catalogo","banner","empresa"]:["taxonomia","montadoras","catalogo","banner","empresa"];
+        assert.deepEqual(real,ordem,"composição do preset "+modelo);
+        assert.equal(await page.locator(".ms-departamentos-lista button").count(),9);
+        assert.equal(await page.locator(".ms-encontrar form").count(),1);
+        assert.equal(await page.locator(".ma-showroom-marcas").count(),1);
+        assert.equal(await page.locator(".m2-produto").count(),0,"sem produto inventado");
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+        if(modelo==="oficial"||modelo==="tecnico"){
+          const cores=await page.locator(".gcv3-titulo-link").evaluate(e=>({cor:getComputedStyle(e).color,pintura:getComputedStyle(e).webkitTextFillColor}));
+          const cor=modelo==="oficial"?"rgb(31, 35, 39)":"rgb(255, 255, 255)";
+          assert.deepEqual(cores,{cor,pintura:cor},"título legível");
+          if(modelo==="tecnico"){
+            const painel=await page.locator(".gcv3-painel").boundingBox();
+            assert.ok(painel.height<=310,"banner compacto: "+painel.height);
+          }
+        }else{
+          assert.equal(await page.locator(".ma-preset-campanhas").evaluate(e=>e.open),false,"catálogo antes de campanhas");
+        }
+        if(modelo!=="tecnico"){
+          const lateral=await page.locator(".ma-preset-lateral").boundingBox(), centro=await page.locator(".ma-preset-centro").boundingBox();
+          assert.ok(width===1280?lateral.x+lateral.width<=centro.x+1:centro.y+centro.height<=lateral.y+1,"hierarquia responsiva");
+          assert.equal(await page.locator(".ma-arvore-veiculos").count(),modelo==="impacto"?1:0);
+        }
+        await page.evaluate(async()=>{await document.fonts.ready;for(const i of document.images){i.loading="eager";try{await i.decode()}catch{}}});
+        const imagens=await page.locator(".ms-dep-icone img").evaluateAll(els=>els.map(i=>i.naturalWidth>0));
+        assert.equal(imagens.length,9,"nove ícones 3D originais");assert.ok(imagens.every(Boolean));
+        if(width===390){
+          for(const nome of ["Arrefecimento","Lubrificantes"]){
+            const rotulo=page.locator(".ms-departamentos-lista button").getByText(nome,{exact:true});
+            const medida=await rotulo.evaluate(el=>{
+              const range=document.createRange();range.selectNodeContents(el);
+              const rects=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
+              const botao=el.closest("button").getBoundingClientRect();
+              return {linhas:new Set(rects.map(r=>Math.round(r.top))).size,
+                contido:rects.every(r=>r.left>=botao.left-1&&r.right<=botao.right+1)};
+            });
+            assert.ok(medida.linhas===1&&medida.contido,modelo+" "+nome+" integral: "+JSON.stringify(medida));
+          }
+        }
+        const gaveta=page.locator(".ma-gaveta-veiculo");
+        if(await gaveta.evaluate(e=>e.open))await gaveta.locator("summary").click();
+        await page.evaluate(()=>scrollTo(0,0));
+        await page.screenshot({path:dir+"modelo-"+modelo+"-"+width+"-SIMULADO.png",fullPage:true});
+        await consultar(page,()=>page.getByRole("button",{name:"MARCA-B",exact:true}).click(),q=>q.marca==="MARCA-B"&&q.pagina===1);
+        assert.ok(consultas.some(q=>q.marca==="MARCA-B"),"filtro chega ao servidor");
+        await page.reload();
+        await page.locator(".m2-catalogo-discreto").getByText(/Itens em organização por aplicação aprovada/).waitFor();
+        await verificarIdentidadeMA(page,modelo);
+        assert.deepEqual(erros,[]);
+        await context.close();
+        const visual=await abrir({ambiente:"teste",venda_habilitada:false,layoutOrdem:blocos,visualSimulado:true},width);
+        await visual.page.locator(".m2-produto").nth(5).waitFor();
+        assert.equal(await visual.page.locator(".m2-produto").count(),6);
+        const painel=visual.page.locator(".ma-gaveta-veiculo");
+        if(modelo==="tecnico"&&await painel.evaluate(e=>e.open))await painel.locator("summary").click();
+        await visual.page.evaluate(async()=>{await document.fonts.ready;for(const i of document.images){i.loading="eager";try{await i.decode()}catch{}};scrollTo(0,0)});
+        const semFotos=await visual.page.locator(".m2-foto-produto:has(.m2-sem-foto-real)").evaluateAll(els=>els.map(e=>{
+          const quadro=e.getBoundingClientRect(),aviso=e.querySelector(".m2-sem-foto-real").getBoundingClientRect();
+          return {altura:quadro.height,contido:aviso.top>=quadro.top-1&&aviso.bottom<=quadro.bottom+1,branco:getComputedStyle(e).backgroundColor};
+        }));
+        assert.equal(semFotos.length,6);
+        assert.ok(semFotos.every(m=>m.altura<=125&&m.contido&&m.branco==="rgb(255, 255, 255)"),"reserva de foto compacta "+modelo+" "+width+": "+JSON.stringify(semFotos));
+        const medidas=await visual.page.locator(".m2-produto").evaluateAll(els=>els.map(e=>({x:e.getBoundingClientRect().x,y:e.getBoundingClientRect().y})));
+        assert.ok(medidas[1].x>medidas[0].x&&Math.abs(medidas[1].y-medidas[0].y)<=1,"grade de produtos responsiva");
+        await visual.page.screenshot({path:dir+"modelo-"+modelo+"-"+width+"-CATALOGO-SIMULADO.png",fullPage:true});
+        const urlAntes=visual.page.url(),abasAntes=visual.context.pages().length;
+        await visual.page.locator(".ma-ficha-abrir").first().click();
+        await visual.page.locator(".ma-ficha-retratil h3").waitFor();
+        assert.equal(visual.page.url(),urlAntes);assert.equal(visual.context.pages().length,abasAntes);
+        await visual.page.screenshot({path:dir+"modelo-"+modelo+"-"+width+"-FICHA-SIMULADA.png"});
+        await visual.page.getByRole("button",{name:"Fechar ficha",exact:true}).click();
+        assert.deepEqual(visual.erros,[]);
+        await visual.context.close();
+      }
     }
   }
   {
@@ -197,8 +266,8 @@ try {
       "somente paleta publicada pela API é aplicada à Mobis");
     assert.equal(await root.evaluate(el=>getComputedStyle(el).getPropertyValue("--mobis-botao").trim()),"#444c54");
     // Marca V3: gradiente vermelho no modelo Oficial; no Modelo 02 (técnico) o botão de busca é o vermelho sólido #e2181a.
-    assert.ok(await page.locator(".ms-pesquisa button").first().evaluate(el=>{const s=getComputedStyle(el);return s.backgroundImage.includes("linear-gradient")||s.backgroundColor==="rgb(217, 27, 36)";}),
-      "a busca usa o vermelho comercial da marca V3");
+    assert.ok(await page.locator(".ms-pesquisa button").first().evaluate(el=>{const s=getComputedStyle(el);return s.backgroundColor==="rgb(68, 76, 84)";}),
+      "a busca respeita a paleta publicada");
     assert.equal(await page.locator(".ms-cabecalho").evaluate(el=>getComputedStyle(el).backgroundColor),
       "rgb(17, 22, 28)","identidade do cabeçalho V3 não altera o ponteiro da paleta antiga");
     assert.deepEqual(erros,[]);
@@ -360,6 +429,14 @@ try {
     assert.equal(await page.locator(".m2-foto-produto").evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(255, 255, 255)","fundo branco puro no catálogo");
     assert.equal(await page.locator(".m2-foto-link").getAttribute("href"),"#/p/mobis/CI003696","foto da peça abre ficha do SKU físico, não WhatsApp nem aplicação legada sem prova");
     assert.equal(await page.locator('a[href*="legada-sem-prova"]').count(),0,"aprovação legada sem indexação não cria link para página filha");
+    const antes=page.url(),abas=context.pages().length;
+    await page.locator(".m2-foto-link").click();
+    await page.getByRole("dialog",{name:"Detalhes do produto"}).waitFor();
+    await page.locator(".ma-ficha-retratil h3").waitFor();
+    assert.equal(page.url(),antes,"ficha não navega");
+    assert.equal(context.pages().length,abas,"ficha não abre aba");
+    await page.getByRole("button",{name:"Fechar ficha",exact:true}).click();
+    assert.equal(await page.locator(".ma-ficha-retratil").count(),0);
 
     assert.equal(await page.locator(".gcv3-cta").getAttribute("href"),"#/loja/mobis/veiculo/HR",
       "produto de prévia nunca entra no banner automaticamente: só aparecem os veículos institucionais");
@@ -397,6 +474,24 @@ try {
     assert.deepEqual(erros,[],"sem exceções JavaScript no retry");
     resultados.push({resiliencia:"HTTP 503 transitório recuperado com uma nova tentativa — SIMULADO"});
     await context.close();
+  }
+  {
+    const {context,page,consultas,erros}=await abrir({ambiente:"producao",venda_habilitada:false,marcasSimuladas:true},390);
+    assert.equal(await page.locator(".m2-produto").count(),1);
+    const marca=page.getByRole("button",{name:"MARCA-B",exact:true});
+    await marca.click();
+    await page.locator('[data-sku-fisico="B-0"]').waitFor();
+    assert.equal(await page.locator(".m2-produto").count(),24);
+    assert.ok(consultas.some(q=>q.marca==="MARCA-B"&&q.pagina===1));
+    await page.locator(".m2-paginas").getByRole("button",{name:/Próxima/}).click();
+    await page.locator('[data-sku-fisico="B-24"]').waitFor();
+    assert.equal(await page.locator(".m2-produto").count(),1);
+    assert.ok(consultas.some(q=>q.marca==="MARCA-B"&&q.pagina===2));
+    await page.getByRole("button",{name:"Todas",exact:true}).click();
+    await page.locator('[data-sku-fisico="A-0"]').waitFor();
+    assert.deepEqual(erros,[]);
+    await context.close();
+    resultados.push({marcas:"Faceta global, filtro servidor, página 2 e limpeza - SIMULADO"});
   }
   resultados.push({guardas:"produto sintético ausente em todos os ambientes, inclusive em falha de API",filtros:"cascata única, limpar filtros, busca textual e SKU/OEM exato verificados"});
   console.log(JSON.stringify(resultados,null,2));

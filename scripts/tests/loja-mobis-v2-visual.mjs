@@ -3,8 +3,9 @@ import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import assert from "node:assert/strict";
-const root=new URL("../../",import.meta.url).pathname,painel=root+"painel/";
-const require=createRequire(painel+"package.json"),{chromium}=require("playwright");
+import {fileURLToPath} from "node:url";
+const root=fileURLToPath(new URL("../../",import.meta.url)),painel=root+"painel/";
+const require=createRequire(painel+"package.json"),{chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const base="http://127.0.0.1:4243";
 const payload={
   loja:{nome:"Mobis Autopeças — TESTE SINTÉTICO",slug:"mobis",ambiente:"teste",modo_venda:"catalogo",whatsapp:"5562991654515",venda_habilitada:false},
@@ -26,7 +27,7 @@ try{
    if(url.hostname==="127.0.0.1")return route.continue();
    if(url.hostname.endsWith("supabase.co")&&url.pathname.endsWith("/functions/v1/loja-publica")){
      const body=JSON.parse(req.postData()||"{}");requests.push(body);
-     return route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify(payload)});
+     return route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify({...payload,layout:{blocos:["montadoras","banner","taxonomia","catalogo","empresa"],intervalo_segundos:6}})});
    }
    // Nenhum contato com plataformas reais neste teste.
    return route.abort();
@@ -255,7 +256,7 @@ try{
   const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:"block"});
   const page=await context.newPage(),errors=[],requests=[];
   page.on("pageerror",err=>errors.push(err.message));
-  const fixture={...payload,layout:{blocos:["banner","taxonomia","catalogo","montadoras","empresa"],intervalo_segundos:6},logos_montadoras:{Hyundai:"https://logos-teste.invalid/hyundai.png",Kia:"https://logos-teste.invalid/kia.png"}};
+  const fixture={...payload,layout:{blocos:["banner","taxonomia","catalogo","montadoras","empresa"],intervalo_segundos:6},veiculos:[{modelo:"HR",motor:"D4CB",de:2013,ate:2022},{modelo:"Bongo",motor:"D4BH",de:2006,ate:2011}],marcas_publicas:["MARCA-A"],logos_montadoras:{Hyundai:"https://logos-teste.invalid/hyundai.png",Kia:"https://logos-teste.invalid/kia.png"}};
   await page.route("**/*",async route=>{
    const req=route.request(),url=new URL(req.url());
    if(url.hostname==="127.0.0.1")return route.continue();
@@ -272,12 +273,13 @@ try{
   await hmi.waitFor();
   assert.equal(await hmi.locator(".ms-logo img").count(),1);
   assert.match(await hmi.locator(".ms-logo img").getAttribute("src"),/mobis-mstyle-v3-sem-slogan/);
-  assert.equal(await hmi.locator(".ma-hmi-console").count(),1);
+  assert.equal(await hmi.locator(".ma-preset-grade[data-preset=hmi]").count(),1);
   assert.equal(await hmi.locator(".ms-cabecalho .ms-pesquisa").count(),1);
   assert.equal(await hmi.locator(".ms-pesquisa").count(),1);
   assert.equal(await hmi.locator(".ms-encontrar form").count(),1);
-  assert.equal(await hmi.locator(".ma-hmi-categorias .ms-departamentos-lista button").count(),7);
+  assert.equal(await hmi.locator(".ma-hmi-categorias .ms-departamentos-lista button").count(),9);
   assert.equal(await hmi.locator(".ms-departamentos-lista").count(),1);
+  await hmi.locator(".ma-preset-campanhas summary").click();
   const marca=hmi.locator(".gcv3 .ma-logo-montadora");
   await hmi.locator(".gcv3-paginacao .gcv3-ponto").nth(0).click();
   assert.equal(await marca.getAttribute("data-montadora-nome"),"Hyundai");
@@ -289,36 +291,15 @@ try{
   assert.equal(await marca.getAttribute("data-montadora-nome"),"Mitsubishi");
   assert.equal(await marca.locator("img").count(),0,"sem logo aprovado, não inventar imagem");
   assert.equal(await marca.innerText(),"Mitsubishi");
-  assert.equal(await hmi.locator(".m2-modulo-veiculos .ma-logo-montadora img").count(),2);
-  const grupos=hmi.locator(".ma-grupos-montadoras");
-  assert.equal(await grupos.locator("[data-ma-grupo]").count(),7);
-  assert.equal(await grupos.locator('[data-ma-grupo="utilitarios-diesel"]').getAttribute("aria-pressed"),"true");
-  assert.equal(await grupos.locator("#ma-grupos-marcas .ma-logo-montadora").count(),17);
-  assert.equal(await grupos.locator("#ma-grupos-marcas .ma-logo-montadora img").count(),2);
-  const placas=grupos.locator("#ma-grupos-marcas .ma-logo-montadora");
-  assert.equal(await placas.filter({has:page.locator("img")}).count(),2);
-  assert.equal(await grupos.locator('[data-midia-estado="nome-textual"]').count(),15);
-  assert.equal(await grupos.locator('[data-midia-estado="aprovada"]').count(),2);
-  const medida=await placas.first().boundingBox();
-  assert.ok(medida&&medida.height>=36&&medida.width>medida.height,"pílula horizontal");
-  assert.equal(await placas.first().locator("img").evaluate(el=>getComputedStyle(el).objectFit),"contain");
-  assert.equal(await placas.first().locator("img").evaluate(el=>getComputedStyle(el).filter),"none");
-
-  await grupos.locator('[data-ma-grupo="eletrificados-novas-marcas"]').click();
-  assert.equal(await grupos.locator('[data-ma-grupo="eletrificados-novas-marcas"]').getAttribute("aria-pressed"),"true");
-  assert.equal(await grupos.locator("#ma-grupos-marcas .ma-logo-montadora").count(),14);
-  assert.equal(await grupos.locator("#ma-grupos-marcas .ma-logo-montadora img").count(),0,"sem logotipo aprovado não inventar imagem");
-  assert.equal(await grupos.locator("#ma-grupos-marcas").getByText("BYD",{exact:true}).count(),1);
-  await grupos.locator('[data-ma-grupo="utilitarios-diesel"]').click();
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"grupos nacionais sem overflow");
-
-  await hmi.locator(".gcv3-paginacao .gcv3-ponto").nth(0).click();
-
-  const hero=await hmi.locator(".ma-hmi-console > [data-bloco='banner']").boundingBox();
-  const busca=await hmi.locator(".ma-hmi-buscas").boundingBox();
-  assert.ok(hero&&busca);
-  if(width===1280)assert.ok(busca.x>=hero.x+hero.width-1,"desktop lado a lado");
-  else assert.ok(busca.y>=hero.y+hero.height-1,"mobile empilhado");
+  const barra=hmi.locator(".ma-showroom-marcas");
+  assert.equal(await barra.locator(".ma-logo-montadora").count(),2,"somente montadoras com aplicações públicas");
+  assert.equal(await barra.locator(".ma-logo-montadora img").count(),2,"logotipos aprovados");
+  assert.equal(await barra.getByRole("button",{name:"MARCA-A",exact:true}).count(),1);
+  await hmi.locator(".ma-preset-campanhas summary").click();
+  const lateral=await hmi.locator(".ma-preset-lateral").boundingBox(),centro=await hmi.locator(".ma-preset-centro").boundingBox();
+  assert.ok(lateral&&centro);
+  if(width===1280)assert.ok(lateral.x+lateral.width<=centro.x+1,"departamentos à esquerda");
+  else assert.ok(centro.y+centro.height<=lateral.y+1,"produtos antes dos filtros no mobile");
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"HMI sem overflow "+width);
   await page.screenshot({path:root+"evidencias-chat/loja-mobis-hmi-"+width+"-SIMULADO.png",fullPage:width===390});
   await hmi.locator(".ms-codigo-exato input[type=checkbox]").check();

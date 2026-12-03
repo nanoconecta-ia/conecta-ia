@@ -15,13 +15,13 @@ export const PADRAO_LAYOUT = {
  * arranjos oficiais; ordens manuais continuam válidas e usam o estilo técnico.
  */
 export const MODELOS_VISUAIS_MOBIS = [
-  { id:"oficial", numero:"01", nome:"Oficial", descricao:"Gelo claro, vitrine institucional e navegação simples",
+  { id:"oficial", numero:"01", nome:"Marketplace Comercial", descricao:"Filtros laterais, marcas e catálogo comercial",
     blocos:["banner","taxonomia","montadoras","catalogo","empresa"] },
-  { id:"tecnico", numero:"02", nome:"Técnico", descricao:"MA Display HMI · busca técnica integrada, sistemas e veículos",
+  { id:"tecnico", numero:"02", nome:"Showroom Premium", descricao:"Banner, sistemas 3D, montadoras e fabricantes",
     blocos:["banner","montadoras","taxonomia","catalogo","empresa"] },
-  { id:"impacto", numero:"03", nome:"Impacto", descricao:"Destaques amplos, ofertas autorizadas e vitrine comercial",
+  { id:"impacto", numero:"03", nome:"Catálogo Técnico", descricao:"Navegação por veículo, sistema e componentes",
     blocos:["banner","catalogo","montadoras","taxonomia","empresa"] },
-  { id:"hmi", numero:"04", nome:"MA Display HMI", descricao:"Painel industrial, busca junto ao banner e navegação técnica",
+  { id:"hmi", numero:"04", nome:"Híbrido Moderno", descricao:"Departamentos e catálogo com ficha integrada",
     blocos:["banner","taxonomia","catalogo","montadoras","empresa"] },
 ] as const satisfies readonly {id:string;numero:string;nome:string;descricao:string;blocos:readonly BlocoComercial[]}[];
 export type ModeloVisualMobis = (typeof MODELOS_VISUAIS_MOBIS)[number]["id"];
@@ -52,4 +52,22 @@ export function moverBloco(ordem:readonly BlocoComercial[],de:number,para:number
   const copia=[...ordem];
   if(!Number.isInteger(de)||!Number.isInteger(para)||de<0||para<0||de>=copia.length||para>=copia.length)return copia;
   const [movido]=copia.splice(de,1);copia.splice(para,0,movido);return copia;
+}
+
+/** Preserva IDs e ponteiros das versões existentes. */
+export function showroomDaOrdem(valor:unknown):boolean{
+  return ordemPublica(valor).join("|")===PADRAO_LAYOUT.blocos.join("|");
+}
+export function ordemExibicaoMobis(valor:unknown):BlocoComercial[]{
+  return showroomDaOrdem(valor)?["banner","taxonomia","montadoras","catalogo","empresa"]:ordemPublica(valor);
+}
+
+export const TIPOGRAFIAS_MOBIS=[
+  {id:"ma-display",nome:"MA Display — referência",fonte:'"Eurostile Next Heavy","Arial Black","Inter Variable",Inter,Arial,sans-serif'},
+  {id:"moderna",nome:"Moderna — Inter",fonte:'"Inter Variable",Inter,Arial,sans-serif'},
+  {id:"classica",nome:"Clássica — Source Serif 4",fonte:'"Source Serif 4",Georgia,serif'},
+] as const;
+export type TipografiaMobis=typeof TIPOGRAFIAS_MOBIS[number]["id"];
+export function tipografiaPublica(v:unknown):TipografiaMobis{
+  return TIPOGRAFIAS_MOBIS.find(t=>t.id===v)?.id??"ma-display";
 }

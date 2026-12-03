@@ -30,6 +30,15 @@ export const SETORES_MOBIS_V3:readonly Setor[]=[
   {nome:"Acessórios",chave:"acessorios",icone:acessoriosIcon,termos:/acess[oó]ri|ferramenta/i,maId:"sistema.acessorios"},
 ];
 
+export const SETORES_SHOWROOM_MOBIS:readonly Setor[]=[
+  ...SETORES_MOBIS_V3.filter(s=>s.chave==="motor"||s.chave==="cabecote"),
+  {nome:"Freios",chave:"freios",icone:"",termos:/freio|pastilha|disco/i,maId:"sistema.freios"},
+  ...SETORES_MOBIS_V3.filter(s=>s.chave==="suspensao"),
+  {nome:"Arrefecimento",chave:"arrefecimento",icone:"",termos:/arrefec|radiador|termostat/i,maId:"sistema.arrefecimento"},
+  ...SETORES_MOBIS_V3.filter(s=>s.chave==="eletrica"||s.chave==="transmissao").reverse(),
+  {nome:"Filtros",chave:"filtros",icone:"",termos:/filtro|filtragem/i,maId:"sistema.filtros"},
+  {nome:"Lubrificantes",chave:"lubrificantes",icone:"",termos:/lubrifica|fluido|graxa/i,maId:"sistema.lubrificantes"},
+];
 type Comum={
   busca:string;onBusca:(valor:string)=>void;onEnviar:(event?:FormEvent)=>void;
   exata:boolean;onExata:(valor:boolean)=>void;
@@ -49,15 +58,15 @@ export function BuscaMobisV3({busca,onBusca,onEnviar,exata,onExata}:Pick<Comum,"
       </form>;
 }
 
-export function DepartamentosMobisV3({selecionarDepartamento,departamentoAtivo}:Pick<Comum,"categorias"|"selecionarDepartamento"|"departamentoAtivo">){
+export function DepartamentosMobisV3({selecionarDepartamento,departamentoAtivo,showroom=false}:Pick<Comum,"categorias"|"selecionarDepartamento"|"departamentoAtivo">&{showroom?:boolean}){
   return <div id="ms-departamentos" className="ms-departamentos-faixa" aria-label="Departamentos de peças">
       <div className="ms-container ms-departamentos-lista">
-        {SETORES_MOBIS_V3.map(s=>{
+        {(showroom?SETORES_SHOWROOM_MOBIS:SETORES_MOBIS_V3).map(s=>{
           return <button key={s.chave} type="button" className={departamentoAtivo===s.chave?"ms-departamento-ativo":undefined}
             title={"Filtrar peças do departamento "+s.nome}
             aria-label={"Filtrar produtos de "+s.nome} aria-pressed={departamentoAtivo===s.chave}
             onClick={()=>selecionarDepartamento(s.chave,s.nome)}>
-            <span className="ms-dep-icone"><IconeMA id={s.maId} apresentacao="vetor" uso="publico" variante="grafite" titulo={s.nome} tamanho={30}/></span>
+            <span className="ms-dep-icone"><IconeMA id={s.maId} apresentacao="realista" variante="grafite" titulo={s.nome} tamanho={showroom?80:36}/></span>
             <span>{s.nome}</span><small>Filtrar peças</small>
           </button>;
         })}
