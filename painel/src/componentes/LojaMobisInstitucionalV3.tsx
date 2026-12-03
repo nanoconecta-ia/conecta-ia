@@ -1,6 +1,6 @@
 import {useState, type FormEvent} from "react";
 import {MONTADORAS_MOBIS, modelosAprovadosDaMontadora, type MontadoraMobis} from "../lib/blocosCatalogoMobis.ts";
-import logo from "../assets/marcas/mobis-mstyle-v3-sem-slogan.svg";
+import logo from "../assets/marcas/mobis-logo-oficial-2027.png";
 import { IconeRedeMobis } from "./IconeRedeMobis.tsx";
 import { IconeMA } from "./IconeMA.tsx";
 import { ControleMA } from "./ControleMA.tsx";
@@ -84,7 +84,7 @@ export function CabecalhoMobisV3({busca,onBusca,onEnviar,exata,onExata,whatsapp,
       </div>
     </div>
     <div className="ms-principal"><div className="ms-container ms-principal-grid">
-      <a className="ms-logo" href="#/loja/mobis" aria-label="Mobis Autopeças — página inicial"><img src={logo} width={1983} height={793} alt="MOBIS AUTOPEÇAS — M-STYLE CROMO V3"/></a>
+      <a className="ms-logo" href="#/loja/mobis" aria-label="Mobis Autopeças — página inicial"><img src={logo} width={2172} height={724} alt="MOBIS AUTOPEÇAS — logotipo oficial"/></a>
       <p className="ms-especialidade">Peças para <strong>picapes, vans e utilitários diesel</strong> <small>Aplicação técnica sob consulta</small></p>
       <BuscaMobisV3 busca={busca} onBusca={onBusca} onEnviar={onEnviar} exata={exata} onExata={onExata}/>
       <div className="ms-acoes">

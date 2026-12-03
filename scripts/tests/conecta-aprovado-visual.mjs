@@ -59,7 +59,7 @@ async function verificarMAPrivado(page,area){
  assert.equal(await shell.count(),1,'shell MA Display único');
  assert.equal(await shell.getAttribute('data-area'),area,'área operacional correta');
  assert.match(await shell.evaluate(el=>getComputedStyle(el).getPropertyValue('--ma-film-brush').trim()),/repeating-linear-gradient/,'película MA Display presente');
- assert.match(await shell.locator('.ap-loja-marca img').getAttribute('src')||'',/mobis-mstyle-v3-sem-slogan/,'logotipo oficial Mobis preservado');
+ assert.match(await shell.locator('.ap-loja-marca img').getAttribute('src')||'',/mobis-logo-oficial-2027/,'logotipo oficial Mobis preservado');
  assert.equal(await page.locator('.topo-premium,.layout-premium,.menu-premium,.estudio-agente,.dock-agente,.balao-genesis').count(),0,'interfaces legadas ausentes');
  assert.equal(await page.locator('[data-mobis-site="v3"]').count(),0,'painel privado não monta vitrine pública');
 }

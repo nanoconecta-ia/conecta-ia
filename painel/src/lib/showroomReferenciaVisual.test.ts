@@ -20,7 +20,7 @@ test("logotipo corporativo é o MA original do projeto e não letra improvisada"
   const componente=ler("../componentes/ShowroomProdutoMobis.tsx");
   const marca=ler("../componentes/MarcaMobisOficial.tsx");
   assert.match(componente,/<MarcaMobisOficial/);
-  assert.match(marca,/mobis-mstyle-v3-sem-slogan\.svg/);
+  assert.match(marca,/mobis-logo-oficial-2027\.png/);
 });
 
 test("arte de referência não autoriza OEM, SKUs avulsos ou aplicações comerciais", () => {

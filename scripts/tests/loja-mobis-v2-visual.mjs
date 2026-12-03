@@ -272,7 +272,7 @@ try{
   const hmi=page.locator('[data-mobis-modelo="hmi"]');
   await hmi.waitFor();
   assert.equal(await hmi.locator(".ms-logo img").count(),1);
-  assert.match(await hmi.locator(".ms-logo img").getAttribute("src"),/mobis-mstyle-v3-sem-slogan/);
+  assert.match(await hmi.locator(".ms-logo img").getAttribute("src"),/mobis-logo-oficial-2027/);
   assert.equal(await hmi.locator(".ma-preset-grade[data-preset=hmi]").count(),1);
   assert.equal(await hmi.locator(".ms-cabecalho .ms-pesquisa").count(),1);
   assert.equal(await hmi.locator(".ms-pesquisa").count(),1);

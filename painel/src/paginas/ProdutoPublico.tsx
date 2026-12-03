@@ -5,8 +5,8 @@ import { AtivosMobisSemLegado } from "../componentes/AtivoAprovado.tsx";
 import { FichaProduto } from "../componentes/FichaProduto.tsx";
 import { RodapeMobisEnxuto } from "../componentes/RodapeMobisEnxuto.tsx";
 import type { PoliticasLojaPublicas } from "../componentes/RodapeLoja.tsx";
-import logoMobis from "../assets/marcas/mobis-mstyle-v3-sem-slogan.svg";
-import logoMobisOficial from "../assets/marcas/mobis-mstyle-v3-logo.png";
+import logoMobis from "../assets/marcas/mobis-logo-oficial-2027.png";
+
 import { fichaPilotoMobis } from "../lib/fichaPilotoMobis.ts";
 import "./produto-publico-mobis.css";
 import "../ma-display-prismatic.css";
@@ -54,7 +54,7 @@ export function ProdutoPublico({ slug, sku }: { slug: string; sku: string }) {
     <AtivosMobisSemLegado.Provider value={slug === MOBIS.slug}><main className={slug === MOBIS.slug ? `produto-publico-mobis${piloto ? " ficha-mobis-piloto" : ""}` : undefined}>
       {slug === MOBIS.slug && <header className="produto-publico-mobis-cab">
         <a href="#/loja/mobis" aria-label="Voltar à loja Mobis Autopeças">
-          <img src={piloto ? logoMobisOficial : logoMobis} alt="MOBIS AUTOPEÇAS" /></a>
+          <img src={logoMobis} alt="MOBIS AUTOPEÇAS" /></a>
         {piloto && <span className="ficha-mobis-catalogo">Catálogo<br/>Conecta.IA</span>}
         <a href="#/loja/mobis">← Voltar à loja</a>
       </header>}

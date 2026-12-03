@@ -10,7 +10,7 @@ import "../contraste-wcag-pr427.css";
 import "../ma-display-prismatic.css";
 import { PERFIS, lerPerfil, gravarPerfil, aplicarPerfil } from "../lib/perfilCor.ts";
 import { PREFERENCIAS, lerPreferencia, armazemLocal, aplicarTema, gravarPreferencia, type Preferencia } from "../lib/tema.ts";
-import marcaMobis from "../assets/marcas/mobis-mstyle-v3-sem-slogan.svg";
+import marcaMobis from "../assets/marcas/mobis-logo-oficial-2027.png";
 import { urlLojaPublica } from "../lib/lojaHost.ts";
 
 import { ControleMA } from "./ControleMA.tsx";

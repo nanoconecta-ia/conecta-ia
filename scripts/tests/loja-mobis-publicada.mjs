@@ -2,9 +2,11 @@
 import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-const root=new URL("../../",import.meta.url).pathname;
-const require=createRequire(root+"painel/package.json"),{chromium}=require("playwright");
-const base="https://nanoconecta-ia.github.io/conecta-ia/";
+import {createHash} from "node:crypto";
+import {fileURLToPath} from "node:url";
+const root=fileURLToPath(new URL("../../",import.meta.url));
+const require=createRequire(root+"painel/package.json"),{chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
+const base="https://www.mobisautopecas.com.br/";
 const esperado=process.env.GITHUB_SHA?.slice(0,7);
 assert.ok(esperado,"GITHUB_SHA identifica o release esperado");
 let versao;
@@ -15,7 +17,7 @@ for(let i=0;i<18;i++){
 }
 assert.equal(versao?.commit,esperado,"version.json deve corresponder ao commit publicado");
 const dir=root+"evidencias-publicacao/";await mkdir(dir,{recursive:true});
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE||undefined});
 const resultados=[];
 try{
  for(const width of [360,390,412,1280]){
@@ -29,8 +31,21 @@ try{
   await page.goto(base+"?release="+esperado+"#/loja/mobis");
   await page.locator('[data-mobis-layout="aprovado-v2"]').waitFor();
   assert.equal(await page.locator('[data-mobis-modelo="tecnico"]').count(),1,"Modelo 02 Técnico deve ser a vitrine inicial sem publicação alternativa");
-  const ordemEntrada=await page.locator('main [data-bloco="banner"],main [data-bloco="busca"],main #ms-departamentos,main [data-bloco="filtros"]').evaluateAll(els=>els.map(el=>el.getAttribute("data-bloco")??el.id));
-  assert.deepEqual(ordemEntrada,["busca","ms-departamentos","filtros","banner"],"Modelo 02 comercial: busca, lateral e vitrine central");
+  assert.equal(await page.locator('[data-ma-showroom="premium"]').count(),1,"Showroom Premium aprovado");
+  const ordemEntrada=await page.locator('main .m2-bloco-modular').evaluateAll(els=>els.map(el=>el.getAttribute("data-modulo")));
+  assert.deepEqual(ordemEntrada,["banner","taxonomia","montadoras","catalogo","empresa"],"Modelo 02: composição aprovada");
+  assert.equal(await page.locator(".ms-cabecalho .ms-pesquisa").count(),1,"busca única no cabeçalho");
+  assert.equal(await page.locator('a[href*="conecta.html"]').count(),0,"sem link administrativo público");
+  assert.equal(await page.locator('.ms-cabecalho').getByText("MA DISPLAY",{exact:false}).count(),0);
+  for(const seletor of [".ms-logo img",".m4-rodape-marca img",".m2-modulo-empresa img"]){
+    const logo=page.locator(seletor);
+    assert.equal(await logo.count(),1,"logo único em "+seletor);
+    const dadosLogo=await logo.evaluate(async el=>{el.loading="eager";await el.decode();return {src:el.currentSrc,w:el.naturalWidth,h:el.naturalHeight};});
+    assert.match(dadosLogo.src,/mobis-logo-oficial-2027/);
+    assert.equal(dadosLogo.w,2172);assert.equal(dadosLogo.h,724);
+    const arquivo=await page.request.get(dadosLogo.src);assert.ok(arquivo.ok());
+    assert.equal(createHash("sha256").update(await arquivo.body()).digest("hex"),"d37d65925c5ff7ed03a5ca8607a4dbb05ad368427f52a3535a31a16ff1f03d21","PNG oficial aprovado");
+  }
   assert.equal(await page.locator('[data-mobis-palette="branco-gelo"]').count(),1,"publicação usa paleta branca");
   // Modelo claro v4: banner fluido com a imagem do veículo correto de cada modelo; sem as fotos do Wikimedia nem mascotes.
   assert.equal(await page.locator('[data-mobis-visual="claro-v4"]').count(),1,"layout claro publicado");
@@ -52,13 +67,17 @@ try{
   assert.equal(await page.locator('img[src*="veiculos-reais"],img[src*="mascotes"],img[src*="nano-equipe"]').count(),0,"sem as fotos do Wikimedia nem mascotes na loja");
   assert.equal(await page.locator('.mbi,.mgv,.m3-hero,.m3-faixa-sistemas').count(),0,"blocos duplicados removidos");
 
-  assert.equal(await page.locator('.ms-cabecalho').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(31, 35, 39)',"cabeçalho do Modelo 02 usa o grafite oficial #1F2327");
-   assert.equal(await page.locator('.ms-departamentos-lista button').count(),7,"sete ícones de sistema na vitrine V3");
+  assert.equal(await page.locator('.ms-cabecalho').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(17, 22, 28)',"cabeçalho do Modelo 02 usa o grafite aprovado #11161C");
+   assert.equal(await page.locator('.ms-departamentos-lista button').count(),9,"nove ícones de sistema no Showroom Premium");
   assert.equal(await page.locator(".v-hero").count(),0);
   const r=await consulta;assert.equal(r.status(),200,"catálogo público deve carregar");
   const dados=await r.json();assert.equal(dados.loja.slug,"mobis");
   assert.equal(dados.loja.ambiente,"teste","loja deve permanecer em teste");
   assert.notEqual(dados.loja.venda_habilitada,true,"vendas não podem estar habilitadas");
+  assert.ok(dados.produtos.every(p=>p.preco==null&&p.estoque==null),"sem preço ou estoque público");
+  assert.equal(await page.locator(".ma-showroom-marcas").count(),1,"barra dinâmica de marcas");
+  const icones=await page.locator(".ma-showroom-sistemas .ms-dep-icone img").evaluateAll(async els=>Promise.all(els.map(async el=>{el.loading="eager";await el.decode();return el.naturalWidth>0})));
+  assert.equal(icones.length,9);assert.ok(icones.every(Boolean),"nove ícones 3D carregados");
   assert.equal(await page.locator(".m2-aviso-teste").count(),0,"aviso de ambiente de teste removido da vitrine (pedido do dono)");
   for(const bloco of ["cabecalho","banner","filtros","produtos","rodape"]){
     assert.equal(await page.locator('[data-bloco="'+bloco+'"]').count(),1,"bloco real V3 "+bloco);
