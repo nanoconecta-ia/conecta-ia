@@ -2,7 +2,7 @@
   "versao": 1,
   "entrada": "supabase/functions/assistente/index.ts",
   "externo": "npm:@supabase/supabase-js@2.117.3",
-  "artefato_sha256": "ae6ef36c00299abeb691560d8029ffce5d64790d4f7a7d88cc92f540265b44b0",
+  "artefato_sha256": "7014a1c5619a632efc018f667bb727b9e1e3278d8db71ea22d86d5601562f901",
   "fontes": [
     {
       "path": "supabase/functions/_shared/intencoes.ts",
@@ -210,7 +210,7 @@
     },
     {
       "path": "supabase/functions/_shared/conector/dados.ts",
-      "sha256": "a65d660ebf572f5ad00930a6c6ee47f3174e9b32ba225d66530b051231bdc23c"
+      "sha256": "dfd7afaac3db6375df4ae0ddc3ee17487c57dd1a795d6ba3f36f8527f2ad3e2f"
     },
     {
       "path": "supabase/functions/_shared/bling_token.ts",
@@ -281,8 +281,12 @@
       "sha256": "b7f5c01cc15a976b74ced0e56ec2615b6fa927d10df1bc93af838bd391a6ab18"
     },
     {
+      "path": "supabase/functions/_shared/assistente/engenharia_comandos.ts",
+      "sha256": "2aecdfae4baccda74b9d9e61369937600811891845fe7135aac86e6e61dd933b"
+    },
+    {
       "path": "supabase/functions/_shared/assistente/chat.ts",
-      "sha256": "6e9e1376c2565ca587b9782b2c18978f9d117f01ece6804d916f066e4a0eadce"
+      "sha256": "5e06d47d049200851b9882ae711630de508578e9629fbd99afc4b24a5fbbb143"
     },
     {
       "path": "supabase/functions/_shared/ia/adaptadores_stream.ts",
