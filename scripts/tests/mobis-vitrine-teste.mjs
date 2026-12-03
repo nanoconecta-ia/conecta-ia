@@ -207,6 +207,19 @@ try {
         await page.evaluate(async()=>{await document.fonts.ready;for(const i of document.images){i.loading="eager";try{await i.decode()}catch{}}});
         const imagens=await page.locator(".ms-dep-icone img").evaluateAll(els=>els.map(i=>i.naturalWidth>0));
         assert.equal(imagens.length,9,"nove ícones 3D originais");assert.ok(imagens.every(Boolean));
+        if(width===390){
+          for(const nome of ["Arrefecimento","Lubrificantes"]){
+            const rotulo=page.locator(".ms-departamentos-lista button").getByText(nome,{exact:true});
+            const medida=await rotulo.evaluate(el=>{
+              const range=document.createRange();range.selectNodeContents(el);
+              const rects=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
+              const botao=el.closest("button").getBoundingClientRect();
+              return {linhas:new Set(rects.map(r=>Math.round(r.top))).size,
+                contido:rects.every(r=>r.left>=botao.left-1&&r.right<=botao.right+1)};
+            });
+            assert.ok(medida.linhas===1&&medida.contido,modelo+" "+nome+" integral: "+JSON.stringify(medida));
+          }
+        }
         const gaveta=page.locator(".ma-gaveta-veiculo");
         if(await gaveta.evaluate(e=>e.open))await gaveta.locator("summary").click();
         await page.evaluate(()=>scrollTo(0,0));
@@ -224,6 +237,12 @@ try {
         const painel=visual.page.locator(".ma-gaveta-veiculo");
         if(modelo==="tecnico"&&await painel.evaluate(e=>e.open))await painel.locator("summary").click();
         await visual.page.evaluate(async()=>{await document.fonts.ready;for(const i of document.images){i.loading="eager";try{await i.decode()}catch{}};scrollTo(0,0)});
+        const semFotos=await visual.page.locator(".m2-foto-produto:has(.m2-sem-foto-real)").evaluateAll(els=>els.map(e=>{
+          const quadro=e.getBoundingClientRect(),aviso=e.querySelector(".m2-sem-foto-real").getBoundingClientRect();
+          return {altura:quadro.height,contido:aviso.top>=quadro.top-1&&aviso.bottom<=quadro.bottom+1,branco:getComputedStyle(e).backgroundColor};
+        }));
+        assert.equal(semFotos.length,6);
+        assert.ok(semFotos.every(m=>m.altura<=125&&m.contido&&m.branco==="rgb(255, 255, 255)"),"reserva de foto compacta "+modelo+" "+width+": "+JSON.stringify(semFotos));
         const medidas=await visual.page.locator(".m2-produto").evaluateAll(els=>els.map(e=>({x:e.getBoundingClientRect().x,y:e.getBoundingClientRect().y})));
         assert.ok(medidas[1].x>medidas[0].x&&Math.abs(medidas[1].y-medidas[0].y)<=1,"grade de produtos responsiva");
         await visual.page.screenshot({path:dir+"modelo-"+modelo+"-"+width+"-CATALOGO-SIMULADO.png",fullPage:true});

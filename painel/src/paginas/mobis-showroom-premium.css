@@ -313,3 +313,31 @@ body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-atalhos{display:none;}
  body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-atalhos button{flex:1;min-height:44px;border:1px solid #CBD5E1;border-radius:6px;background:#fff;color:#1F2327;font-weight:700;}
  body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ma-preset-empresa{order:1;}
 }
+/* Acabamento: somente a reserva de foto ausente encolhe; imagens reais mantêm a área branca. */
+body.mobis-loja-ativa .mobis-v2.m4 .m2-produto .m2-foto-produto:has(.m2-sem-foto-real){
+  height:auto!important;min-height:0!important;padding:6px!important;box-sizing:border-box;
+}
+body.mobis-loja-ativa .mobis-v2.m4 .m2-produto .m2-foto-produto:has(.m2-sem-foto-real) .m2-foto-link{
+  height:auto!important;min-height:0!important;min-width:0;
+}
+body.mobis-loja-ativa .mobis-v2.m4 .m2-produto .m2-sem-foto-real{
+  box-sizing:border-box;width:100%;min-width:0;min-height:68px;
+  gap:4px;padding:7px 5px!important;line-height:1.3;overflow-wrap:anywhere;
+}
+body.mobis-loja-ativa .mobis-v2.m4 .m2-produto .m2-sem-foto-real small{font-size:.72rem;line-height:1.25;}
+@media(max-width:600px){
+  /* Texto integral, sem hifenização ou fragmentação de nomes técnicos. */
+  body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ms-departamentos-lista button{
+    grid-template-columns:30px minmax(0,1fr);gap:5px;padding:4px 5px;
+  }
+  body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ms-dep-icone,
+  body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ms-dep-icone .ma-icone{
+    width:30px!important;height:30px!important;
+  }
+  body.mobis-loja-ativa .mobis-v2.m4 .ma-preset-grade .ms-departamentos-lista button>span:nth-child(2),
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-showroom="premium"] .ma-showroom-sistemas .ms-departamentos-lista button>span:nth-child(2){
+    font-size:.70rem!important;letter-spacing:normal;line-height:1.25;
+    white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important;hyphens:none;
+  }
+  body.mobis-loja-ativa .mobis-v2.m4 .m2-produto .m2-foto-produto:has(.m2-sem-foto-real){padding:4px!important;}
+}
