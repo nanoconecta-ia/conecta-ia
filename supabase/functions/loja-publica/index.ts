@@ -139,12 +139,20 @@ Deno.serve(async (req) => {
   // filtros calculados do dado aprovado (categorias com ícone, montadoras, fabricantes); falha aqui não derruba a vitrine
   const { data: filtros } = await sb.rpc("filtros_da_vitrine", { p_loja: loja.id });
 
+  // Faceta baseada em marca comercial do cadastro público, não equivalência OEM.
+  const {data: marcasBrutas} = loja.slug === "mobis" ? await sb.rpc("marcas_publicas_da_loja",{p_loja:loja.id}) : {data:[]};
+  const marcas_publicas: string[] = Array.isArray(marcasBrutas)?marcasBrutas.filter((m:unknown):m is string=>typeof m==="string"&&m.length>0&&m.length<=120):[];
+  const marcaSolicitada = loja.slug === "mobis" && c?.marca !== undefined && c.marca !== "";
+  if(marcaSolicitada && (typeof c.marca!=="string" || !marcas_publicas.includes(c.marca)))
+    return json({erro:"Marca não disponível no catálogo público."},400);
+
   let consulta = sb.from("produtos").select("nome, sku, preco, estoque, marca, descricao_curta, sincronizado_em, publicado, exibicao_teste, taxonomia_no_id", { count: "exact" })
     .eq("loja_id", loja.id);
   consulta = modoPreviaCatalogo
     ? consulta.eq("exibicao_teste", true).eq("situacao", "A")
     : consulta.eq("publicado", true).eq("situacao", "A");
-  consulta = consulta.order("nome").range((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA - 1);
+  if(marcaSolicitada) consulta=consulta.eq("marca",c.marca);
+  consulta = consulta.order("nome").order("id").range((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA - 1);
   // Espelho de códigos: apenas vínculos realmente aprovados podem levar a um
   // produto; candidato ou pendente não serve como atalho de correspondência.
   let idsPorReferencia: string[] = [];
@@ -327,7 +335,7 @@ Deno.serve(async (req) => {
       .select("versao_id").eq("loja_id",loja.id).maybeSingle();
     if (atual?.versao_id) {
       const {data: versao} = await sb.from("loja_layout_versoes")
-        .select("blocos,intervalo_segundos,tipografia").eq("loja_id",loja.id).eq("id",atual.versao_id).maybeSingle();
+        .select("blocos,intervalo_segundos,tipografia").eq("loja_id",loja.id).eq("id",atual.versao_id).not("aprovado_em","is",null).maybeSingle();
       const ids = versao?.blocos;
       if(Array.isArray(ids) && ids.length === 5 &&
         ids.every((x:unknown)=>typeof x==="string" && padrao.includes(x)) &&
@@ -354,5 +362,5 @@ Deno.serve(async (req) => {
         paleta=Object.fromEntries(campos.map(c=>[c,publicavel[c]]));
     }
   }
-  return json({ loja: { nome: loja.nome, slug: loja.slug, ...faseCliente, whatsapp: /^55\d{10,11}$/.test(String(loja.whatsapp ?? "").replace(/\D/g, "")) ? String(loja.whatsapp).replace(/\D/g, "") : null }, tema, layout, paleta, logos_montadoras, politicas: politicasAprovadas ?? null, produtos, paginas_aplicacao: paginasPorSku, banners, total: count ?? produtos.length, pagina, por_pagina: POR_PAGINA, veiculos: opcoesVeiculo(apls), tipos: tiposDoVeiculo(apls), ficha, categorias, categorias_cascata, filtros: filtros ?? null });
+  return json({ loja: { nome: loja.nome, slug: loja.slug, ...faseCliente, whatsapp: /^55\d{10,11}$/.test(String(loja.whatsapp ?? "").replace(/\D/g, "")) ? String(loja.whatsapp).replace(/\D/g, "") : null }, tema, layout, paleta, logos_montadoras, politicas: politicasAprovadas ?? null, produtos, paginas_aplicacao: paginasPorSku, banners, total: count ?? produtos.length, pagina, por_pagina: POR_PAGINA, veiculos: opcoesVeiculo(apls), tipos: tiposDoVeiculo(apls), ficha, categorias, categorias_cascata, marcas_publicas, filtros: filtros ?? null });
 });

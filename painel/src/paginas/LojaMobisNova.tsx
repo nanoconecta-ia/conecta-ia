@@ -55,6 +55,7 @@ type Resposta = {
   total:number;pagina:number;por_pagina:number;
   layout?:{blocos:string[];intervalo_segundos:number;tipografia?:string};
   paleta?:unknown;
+  marcas_publicas?:string[];
   logos_montadoras?:Record<string,string>
 };
 type Filtros={q:string;modelo:string;motor:string;ano:string;categoria:string;pagina:number};
@@ -115,7 +116,7 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
             headers:{"content-type":"application/json",apikey:SUPABASE_CHAVE_PUBLICAVEL},
             body:JSON.stringify({slug,q:f.q||undefined,referencia_exata:abaBusca==="referencia" && !!f.q,
               modelo:f.modelo||undefined,motor:f.motor||undefined,ano:f.ano?Number(f.ano):undefined,
-              categoria:f.categoria||undefined,pagina:f.pagina})
+              categoria:f.categoria||undefined,marca:marcaSelecionada||undefined,pagina:f.pagina})
           });
           if(!ativo)return;
           if(resposta.status===404){setEstado("naoachada");return;}
@@ -140,7 +141,7 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
       }
     })();
     return()=>{ativo=false;tentativaAtiva?.abort()};
-  },[slug,f,abaBusca,tentativa]);
+  },[slug,f,abaBusca,tentativa,marcaSelecionada]);
   useEffect(()=>{
     if(!dados)return;
     document.title="MOBIS AUTOPEÇAS | Picapes, vans e utilitários";
@@ -161,7 +162,7 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
     return()=>window.clearTimeout(id);
   },[busca]);
   function aplicar(e?:FormEvent){
-    e?.preventDefault();setMarcaSelecionada("");
+    e?.preventDefault();
     setF({q:busca.trim(),modelo,motor,ano,categoria,pagina:1});
     para("m2-catalogo");
   }
@@ -182,7 +183,7 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
     const no=categorias.find(c=>normalizar(c.slug)===chave)
       ??categorias.find(c=>setor.termos.test(c.nome)||setor.termos.test(c.slug));
     const categoriaEscolhida=no?.slug??chave;
-    setMarcaSelecionada("");setDepartamentoAtivo(chave);
+    setDepartamentoAtivo(chave);
     setDepartamentoPendente(no?null:{chave,nome});
     setCategoria(categoriaEscolhida);
     setF({...f,q:busca.trim(),modelo,motor,ano,categoria:categoriaEscolhida,pagina:1});
@@ -207,16 +208,17 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
     coresPublicas.cor_fundo==="#eaf2f6" &&
     coresPublicas.cor_botao==="#e2181a" &&
     coresPublicas.cor_acento==="#e2181a";
-  const marcasVisiveis=[...new Set((dados?.produtos??[]).map(p=>p.marca?.trim()).filter((x):x is string=>!!x))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
-  const marcaAtiva=marcasVisiveis.includes(marcaSelecionada)?marcaSelecionada:"";
-  const produtosVisiveis=(dados?.produtos??[]).filter(p=>!marcaAtiva||p.marca?.trim()===marcaAtiva);
+  const marcasVisiveis=[...new Set((dados?.marcas_publicas??[]).filter(m=>typeof m==="string"&&!!m.trim()))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+  const marcaAtiva=marcaSelecionada;
+  const produtosVisiveis=(dados?.produtos??[]).filter(p=>!marcaAtiva||p.marca===marcaAtiva);
   const montadorasVisiveis=MONTADORAS_MOBIS.map(m=>({nome:m.nome,modelos:modelosAprovadosDaMontadora(m.nome,opcoes)})).filter(m=>m.modelos.length>0);
   const linhasMontadora=montadorasVisiveis.find(m=>m.nome===montadoraSelecionada)?.modelos??[];
-  const escolherLinha=(v:string)=>{setMarcaSelecionada("");setModelo(v);setMotor("");setF(a=>({...a,modelo:v,motor:"",pagina:1}));para("m2-catalogo");};
+  const escolherLinha=(v:string)=>{setModelo(v);setMotor("");setF(a=>({...a,modelo:v,motor:"",pagina:1}));para("m2-catalogo");};
+  const escolherMarca=(m:string)=>{setMarcaSelecionada(m);setF(a=>({...a,pagina:1}));para("m2-catalogo");};
   const barraMarcas=<section className="ma-showroom-marcas" id="m2-montadoras" aria-label="Montadoras e fabricantes">
     {montadorasVisiveis.length>0&&<div><h2>Montadoras</h2><div className="ma-showroom-logos">{montadorasVisiveis.map(m=><button type="button" key={m.nome} aria-pressed={montadoraSelecionada===m.nome} onClick={()=>{setMontadoraSelecionada(m.nome);if(m.modelos.length===1)escolherLinha(m.modelos[0]);}}><LogoMontadoraMobis marca={m.nome} logos={dados?.logos_montadoras}/></button>)}</div></div>}
     {linhasMontadora.length>1&&<div className="ma-showroom-linhas"><h3>Escolha o veículo</h3>{linhasMontadora.map(v=><button key={v} type="button" onClick={()=>escolherLinha(v)}>{v}</button>)}</div>}
-    {marcasVisiveis.length>0&&<div><h2>Fabricantes de autopeças</h2><div className="ma-showroom-logos"><button type="button" aria-pressed={!marcaAtiva} onClick={()=>setMarcaSelecionada("")}>Todas</button>{marcasVisiveis.map(m=><button key={m} type="button" aria-pressed={marcaAtiva===m} onClick={()=>{setMarcaSelecionada(m);para("m2-catalogo");}}>{m}</button>)}</div><small>Marcas dos produtos nesta página de resultados.</small></div>}
+    {marcasVisiveis.length>0&&<div><h2>Fabricantes de autopeças</h2><div className="ma-showroom-logos"><button type="button" aria-pressed={!marcaAtiva} onClick={()=>escolherMarca("")}>Todas</button>{marcasVisiveis.map(m=><button key={m} type="button" aria-pressed={marcaAtiva===m} onClick={()=>escolherMarca(m)}>{m}</button>)}</div><small>Marcas disponíveis no catálogo público.</small></div>}
   </section>;
   const abrirFicha=(e:MouseEvent,sku:string)=>{e.preventDefault();setSkuAberto(sku);};
   const blocosSite:Record<BlocoComercial,ReactNode>={
@@ -225,13 +227,13 @@ export function LojaMobisNova({slug,contexto}:{slug:string;contexto?:{tipo:"veic
       intervalo={intervaloPublico(dados?.layout?.intervalo_segundos)}/></div>,
     catalogo: <>
       <section className="m2-wrap m2-secao m2-catalogo" data-bloco="produtos" id="m2-catalogo" aria-live="polite">
-        <div className="m2-cab-secao"><div><span className="m2-kicker">PEÇAS E COMPONENTES</span><h2>{modeloVisual==="tecnico"?"Destaques da loja":"Produtos no catálogo"}</h2><small>{estado==="carregando"?"Consultando…":estado==="ok"?(dados?.total??0)>0?String(marcaAtiva?produtosVisiveis.length:dados?.total??0)+" produtos para consulta":"Novos itens em preparação":""}</small></div></div>
-        {(f.q||f.modelo||f.motor||f.ano||f.categoria)&&<p className="m2-busca-selecionada">Busca selecionada: {[f.q,f.modelo,f.motor,f.ano,dados?.categorias.find(c=>c.slug===f.categoria)?.nome??f.categoria].filter(Boolean).join(" · ")}</p>}
+        <div className="m2-cab-secao"><div><span className="m2-kicker">PEÇAS E COMPONENTES</span><h2>{modeloVisual==="tecnico"?"Destaques da loja":"Produtos no catálogo"}</h2><small>{estado==="carregando"?"Consultando…":estado==="ok"?(dados?.total??0)>0?String(dados?.total??0)+" produtos para consulta":"Novos itens em preparação":""}</small></div></div>
+        {(f.q||f.modelo||f.motor||f.ano||f.categoria||marcaAtiva)&&<p className="m2-busca-selecionada">Busca selecionada: {[marcaAtiva,f.q,f.modelo,f.motor,f.ano,dados?.categorias.find(c=>c.slug===f.categoria)?.nome??f.categoria].filter(Boolean).join(" · ")}</p>}
         {estado==="carregando"&&<div className="m2-vazio">Consultando catálogo público autorizado…</div>}
         {(estado==="erro"||estado==="limite")&&<div className="m2-vazio"><strong>Não foi possível carregar o catálogo.</strong><p>{estado==="limite"?"Limite de consultas atingido.":"Tente novamente."}</p><button onClick={()=>setTentativa(x=>x+1)}><ControleMA nome="atualizar"/> Tentar novamente</button></div>}
         {estado==="naoachada"&&<div className="m2-vazio">Loja não encontrada.</div>}
         {estado==="ok"&&dados?.produtos.length===0&&<p className="m2-catalogo-discreto" role="status">
-          {Object.entries(f).some(([k,v])=>k!=="pagina"&&Boolean(v))
+          {(!!marcaAtiva||Object.entries(f).some(([k,v])=>k!=="pagina"&&Boolean(v)))
             ?"Ainda não há peças liberadas para esses filtros."
             :"Itens em organização por aplicação aprovada."}
         </p>}

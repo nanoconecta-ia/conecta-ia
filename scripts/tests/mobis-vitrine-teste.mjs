@@ -60,7 +60,11 @@ async function abrir(flags, width = 1280, erro = false, cenarioFlash = false, fa
       loja:{nome:"Mobis Autopeças",slug:"mobis",whatsapp:"5562991654515",...flags},
       layout:{blocos:flags.layoutOrdem??["banner","montadoras","taxonomia","catalogo","empresa"],intervalo_segundos:flags.layoutIntervalo??6},
       paleta:flags.paleta??null,
-      produtos:flags.previaSimulada
+      marcas_publicas:flags.marcasSimuladas?["MARCA-A","MARCA-B"]:[],
+      produtos:flags.marcasSimuladas?(pedido.marca==="MARCA-B"
+        ?Array.from({length:pedido.pagina===2?1:24},(_,i)=>({sku:"B-"+((pedido.pagina===2?24:0)+i),nome:"Peça B",marca:"MARCA-B",preco:null,imagem:null,whatsapp:null}))
+        :[{sku:"A-0",nome:"Peça A",marca:"MARCA-A",preco:null,imagem:null,whatsapp:null}])
+        :flags.previaSimulada
         ? [{sku:"CI003696",nome:"Motor parcial D4CB",marca:"TRIM-GO",preco:null,em_estoque:null,
             imagem:null,descricao:null,consulta_previa:true,whatsapp:"https://wa.me/5562991654515"}]
         : cenarioFlash && pedido.sku==="CI003000"
@@ -78,11 +82,11 @@ async function abrir(flags, width = 1280, erro = false, cenarioFlash = false, fa
         {slug:"kia-bongo-motor-d4cb",titulo:"Motor parcial 2.5 D4CB para Kia Bongo",modelo:"Kia Bongo K2500",status:"aprovado",indexavel:true},
         {slug:"pendente-nao-publicado",titulo:"Aplicação em estudo",modelo:"Outro",status:"a_confirmar"}]} : flags.previaSimulada ? {CI003696:[{slug:"legada-sem-prova",titulo:"Aplicação legada",modelo:"Hyundai HR",status:"aprovado",indexavel:false}]} : {},
       veiculos:[{modelo:"Hyundai HR",motor:"2.5 16V",de:2013,ate:2022},{modelo:"Kia Bongo K2500",motor:"2.5 16V",de:2013,ate:2022}],
-      categorias:flags.categoriaSimulada ? [{nome:"Motor",slug:"motor",total:1}] : [], total:flags.previaSimulada?1:0, pagina:1, por_pagina:24
+      categorias:flags.categoriaSimulada ? [{nome:"Motor",slug:"motor",total:1}] : [], total:flags.marcasSimuladas?(pedido.marca==="MARCA-B"?25:26):flags.previaSimulada?1:0, pagina:pedido.pagina??1, por_pagina:24
     })});
   });
   await page.goto(base + "#/loja/mobis");
-  if(flags.previaSimulada) await page.locator(".m2-produto").waitFor();
+  if(flags.previaSimulada||flags.marcasSimuladas) await page.locator(".m2-produto").first().waitFor();
   else if(erro) await page.locator(".m2-catalogo").getByText("Não foi possível carregar o catálogo.", {exact:true}).waitFor();
   else await page.locator(".m2-catalogo-discreto").getByText(/Itens em organização por aplicação aprovada/).waitFor();
   const gaveta=page.locator(".ma-gaveta-veiculo");
@@ -405,6 +409,24 @@ try {
     assert.deepEqual(erros,[],"sem exceções JavaScript no retry");
     resultados.push({resiliencia:"HTTP 503 transitório recuperado com uma nova tentativa — SIMULADO"});
     await context.close();
+  }
+  {
+    const {context,page,consultas,erros}=await abrir({ambiente:"producao",venda_habilitada:false,marcasSimuladas:true},390);
+    assert.equal(await page.locator(".m2-produto").count(),1);
+    const marca=page.getByRole("button",{name:"MARCA-B",exact:true});
+    await marca.click();
+    await page.locator('[data-sku-fisico="B-0"]').waitFor();
+    assert.equal(await page.locator(".m2-produto").count(),24);
+    assert.ok(consultas.some(q=>q.marca==="MARCA-B"&&q.pagina===1));
+    await page.locator(".m2-paginas").getByRole("button",{name:/Próxima/}).click();
+    await page.locator('[data-sku-fisico="B-24"]').waitFor();
+    assert.equal(await page.locator(".m2-produto").count(),1);
+    assert.ok(consultas.some(q=>q.marca==="MARCA-B"&&q.pagina===2));
+    await page.getByRole("button",{name:"Todas",exact:true}).click();
+    await page.locator('[data-sku-fisico="A-0"]').waitFor();
+    assert.deepEqual(erros,[]);
+    await context.close();
+    resultados.push({marcas:"Faceta global, filtro servidor, página 2 e limpeza - SIMULADO"});
   }
   resultados.push({guardas:"produto sintético ausente em todos os ambientes, inclusive em falha de API",filtros:"cascata única, limpar filtros, busca textual e SKU/OEM exato verificados"});
   console.log(JSON.stringify(resultados,null,2));
