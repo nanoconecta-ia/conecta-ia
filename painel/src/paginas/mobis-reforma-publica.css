@@ -1,0 +1,139 @@
+/* Reforma pública Mobis. Sem alterar tokens de película, logos, fotos ou painel interno. */
+body.mobis-loja-ativa {
+  background:#F4F6F9 !important;
+  background-image:none !important;
+  padding-bottom:0 !important;
+}
+body.mobis-loja-ativa .mobis-v2.m4 {
+  background:#F4F6F9 !important;
+  color:#0F172A;
+  font-family:Inter,"Inter Variable",system-ui,sans-serif;
+}
+.mobis-v2.m4[data-mobis-site="v3"] :is(h2,#m2-empresa,#m2-empresa h1,#m2-empresa p,#m2-empresa h3):not(.gcv3-copy *) {
+  font-family:Inter,"Inter Variable",system-ui,sans-serif !important;
+  font-style:normal !important;
+}
+body.mobis-loja-ativa .mobis-v2.m4 :is(.ms-cabecalho,.ms-principal,.ms-faixa-superior) {
+  background:#11161C !important;color:#F5F7F9;
+  box-shadow:none;
+}
+body.mobis-loja-ativa .mobis-v2.m4 :is(.ms-navegacao,.m4-rodape-enxuto) {
+  background:#19212A !important;color:#F5F7F9;
+}
+.mobis-v2.m4 .ms-menu {scrollbar-width:none;}
+.mobis-v2.m4 .ms-menu::-webkit-scrollbar {display:none;}
+body.mobis-loja-ativa .mobis-v2.m4 .ms-menu :is(button,a) {
+  background:transparent !important;border:0 !important;box-shadow:none !important;
+  color:#F5F7F9 !important;min-height:44px;border-radius:6px;
+}
+body.mobis-loja-ativa .mobis-v2.m4 .ms-menu :is(button,a):hover {background:#303B47 !important;}
+body.mobis-loja-ativa .mobis-v2.m4 .ms-principal-grid {
+  display:grid !important;grid-template-columns:minmax(150px,240px) minmax(130px,190px) minmax(0,1fr) auto;
+  align-items:center;gap:12px;min-width:0;
+}
+body.mobis-loja-ativa .mobis-v2.m4 .ms-principal-grid .ms-pesquisa {
+  width:100%;min-width:0;max-width:none;margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:4px;
+  background:#19212A !important;border:1px solid #475569;border-radius:10px;padding:4px;box-sizing:border-box;
+}
+.mobis-v2.m4 .ms-principal-grid .ms-pesquisa input[type="search"] {flex:1 1 130px;min-width:0;max-width:100%;min-height:44px;}
+body.mobis-loja-ativa .mobis-v2.m4 .ms-codigo-exato {
+  background:#19212A !important;color:#F5F7F9 !important;
+  -webkit-text-fill-color:#F5F7F9;border:0 !important;box-shadow:none !important;margin:0;
+}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-controle-glifo {
+  width:18px !important;height:18px !important;min-width:0;min-height:0;flex:0 0 18px;
+  background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important;color:inherit !important;
+}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-controle-glifo svg {width:18px !important;height:18px !important;}
+body.mobis-loja-ativa .mobis-v2.m4 :is(.ma-hmi-categorias,.ma-hmi-buscas,.ms-encontrar,.ma-grupos-montadoras,.ma-grupos-marcas,.ma-gaveta-veiculo,.m2-produto,.ma-comercial-subcategorias) {
+  background:#FFFFFF !important;color:#0F172A !important;border:1px solid #E2E8F0 !important;
+  border-radius:12px !important;box-shadow:0 2px 8px rgba(15,23,42,.05) !important;min-width:0;
+}
+body.mobis-loja-ativa .mobis-v2.m4 :is(.ma-hmi-categorias,.ms-encontrar-titulo,.ma-grupos-montadoras,.m2-cab-secao,.m2-modulo-titulo) h2 {
+  color:#0F172A !important;font-weight:700 !important;background:none !important;border:0 !important;
+  border-left:3px solid #D91B24 !important;padding-left:10px !important;box-shadow:none !important;
+  -webkit-text-fill-color:currentColor;
+}
+.mobis-v2.m4 :is(.ma-hmi-categorias,.ms-encontrar-titulo,.ma-grupos-montadoras,.m2-cab-secao,.m2-modulo-titulo) h2::before,
+.mobis-v2.m4 :is(.ma-hmi-categorias,.ms-encontrar-titulo,.ma-grupos-montadoras,.m2-cab-secao,.m2-modulo-titulo) h2::after {content:none !important;}
+body.mobis-loja-ativa .mobis-v2.m4 :is(.ma-grupos-montadoras p,.ma-grupos-marcas h3,.ms-encontrar p,.ms-encontrar label,.ma-grupos-grade button strong,.ma-grupos-grade button small) {color:#334155 !important;}
+body.mobis-loja-ativa .mobis-v2.m4 :is(.ms-departamentos-lista,.m2-modulo-sistemas-grid,.ma-grupos-grade) button {
+  background:#FFFFFF !important;border:1px solid #E2E8F0 !important;color:#0F172A !important;
+  box-shadow:none !important;border-radius:8px;min-height:58px;
+}
+body.mobis-loja-ativa .mobis-v2.m4 :is(.ms-departamentos-lista,.m2-modulo-sistemas-grid,.ma-grupos-grade) button[aria-pressed="true"] {
+  border-color:#D91B24 !important;background:#FEF2F2 !important;color:#991B1B !important;
+}
+body.mobis-loja-ativa .mobis-v2.m4 :is(.ms-departamentos-lista,.m2-modulo-sistemas-grid) button small {color:inherit !important;}
+body.mobis-loja-ativa .mobis-v2.m4 .ms-dep-icone {
+  display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;
+  width:36px !important;height:36px !important;flex:0 0 36px;
+  background:#F8FAFC !important;border:1px solid #E2E8F0 !important;border-radius:8px !important;
+}
+body.mobis-loja-ativa .mobis-v2.m4 .ms-dep-icone .ma-icone {
+  width:30px !important;height:30px !important;min-width:0;min-height:0;padding:0;
+  background:transparent !important;border:0 !important;box-shadow:none !important;
+}
+body.mobis-loja-ativa .mobis-v2.m4 .ms-dep-icone .ma-icone svg {width:22px !important;height:22px !important;}
+body.mobis-loja-ativa .mobis-v2.m4 :is(.ms-pesquisa,.ms-encontrar) button[type="submit"] {
+  background:#D91B24 !important;color:#FFFFFF !important;border:0 !important;
+  box-shadow:none !important;min-height:44px;border-radius:8px;
+}
+body.mobis-loja-ativa .mobis-v2.m4 :is(.ms-pesquisa,.ms-encontrar) button[type="submit"]:hover {background:#B8141C !important;}
+body.mobis-loja-ativa .mobis-v2.m4 .m2-produto :is(a,button) {color:#334155;border-color:#CBD5E1;}
+body.mobis-loja-ativa .mobis-v2.m4 .m2-produto :is(.m2-sku-tecnico,.m2-ref-aprovadas span) {
+  background:#F1F5F9 !important;border:1px solid #CBD5E1 !important;color:#334155 !important;
+}
+body.mobis-loja-ativa .mobis-v2.m4 .m2-produto .m2-sem-foto-real {
+  background:#F8FAFC !important;border:1px dashed #CBD5E1 !important;color:#475569 !important;
+}
+body.mobis-loja-ativa .mobis-v2.m4 .m2-foto-produto {background:#FFFFFF !important;}
+body.mobis-loja-ativa .mobis-v2.m4 .m2-produto a[href*="wa.me"],
+body.mobis-loja-ativa .mobis-v2.m4 .m2-produto a[href*="whatsapp.com"] {
+  background:#15803D !important;border-color:#15803D !important;color:#FFFFFF !important;
+  border-radius:8px;box-shadow:none;
+}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-grupos-logos {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr)) !important;
+}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-grupos-logos .ma-logo-montadora {
+  aspect-ratio:auto !important;height:44px !important;padding:6px 12px !important;
+  border-radius:8px !important;border:1px solid #CBD5E1 !important;background:#FFFFFF !important;
+  box-shadow:none !important;white-space:nowrap;min-width:0;
+}
+.mobis-v2.m4 .ma-grupos-logos .ma-logo-montadora::before,
+.mobis-v2.m4 .ma-grupos-logos .ma-logo-montadora::after {content:none !important;}
+body.mobis-loja-ativa .mobis-v2.m4 .ma-grupos-logos .ma-logo-montadora-texto {white-space:nowrap;overflow-wrap:normal;word-break:normal;color:#0F172A;}
+.mobis-v2.m4 .ma-gaveta-veiculo {padding:10px;}
+.mobis-v2.m4 .ma-gaveta-veiculo summary {cursor:pointer;font-weight:700;min-height:44px;padding:8px 2px;box-sizing:border-box;}
+.mobis-v2.m4 .ma-gaveta-veiculo .ms-aplicacoes {position:static;margin:0;padding:0;border:0;box-shadow:none;}
+.mobis-v2.m4 .ma-gaveta-veiculo .ms-container {width:100%;padding:0;box-sizing:border-box;}
+.mobis-v2.m4 .ma-gaveta-veiculo .ms-encontrar form {grid-template-columns:minmax(0,1fr) !important;}
+@media(max-width:1000px){
+  body.mobis-loja-ativa .mobis-v2.m4 .ma-comercial-grade {grid-template-columns:minmax(0,1fr);}
+  .mobis-v2.m4 .ma-comercial-centro {order:-1;}
+  body.mobis-loja-ativa .mobis-v2.m4 .ms-principal-grid {grid-template-columns:minmax(0,1fr) auto;}
+  body.mobis-loja-ativa .mobis-v2.m4 .ms-principal-grid .ms-pesquisa {grid-column:1/-1;grid-row:2;}
+  body.mobis-loja-ativa .mobis-v2.m4 .ms-principal-grid .ms-acoes {grid-column:2;grid-row:1;}
+  body.mobis-loja-ativa .mobis-v2.m4 .ms-principal-grid .ms-especialidade {display:none;}
+  body.mobis-loja-ativa .mobis-v2.m4 .gcv3-navegacao {
+    position:static !important;inset:auto !important;transform:none !important;display:flex;
+    justify-content:space-between;gap:8px;margin:6px 0;pointer-events:auto;
+  }
+  body.mobis-loja-ativa .mobis-v2.m4 .gcv3-navegacao button {position:static !important;transform:none !important;min-height:44px;min-width:44px;}
+}
+@media(max-width:480px){
+  body.mobis-loja-ativa .mobis-v2.m4[data-ma-comercial="cascata"] .ma-comercial-lateral .ms-departamentos-lista button {
+    grid-template-columns:36px minmax(0,1fr);gap:2px 4px;padding:5px;
+  }
+}
+/* Neutraliza dimensões legadas da placa na cascata, mantendo a coluna de texto. */
+body.mobis-loja-ativa .mobis-v2.m4[data-mobis-modelo="tecnico"][data-ma-comercial="cascata"] main .ma-comercial-lateral .ms-departamentos-lista button>.ms-dep-icone {
+  width:36px !important;height:36px !important;
+}
+body.mobis-loja-ativa .mobis-v2.m4[data-mobis-modelo="tecnico"][data-ma-comercial="cascata"] main .ma-comercial-lateral .ms-departamentos-lista button>.ms-dep-icone .ma-icone {
+  width:30px !important;height:30px !important;
+}
+body.mobis-loja-ativa .mobis-v2.m4[data-mobis-modelo="tecnico"][data-ma-comercial="cascata"] main .ma-comercial-lateral .ms-departamentos-lista button>.ms-dep-icone .ma-icone svg {
+  width:22px !important;height:22px !important;
+}

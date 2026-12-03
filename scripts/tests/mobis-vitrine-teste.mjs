@@ -85,6 +85,8 @@ async function abrir(flags, width = 1280, erro = false, cenarioFlash = false, fa
   if(flags.previaSimulada) await page.locator(".m2-produto").waitFor();
   else if(erro) await page.locator(".m2-catalogo").getByText("Não foi possível carregar o catálogo.", {exact:true}).waitFor();
   else await page.locator(".m2-catalogo-discreto").getByText(/Itens em organização por aplicação aprovada/).waitFor();
+  const gaveta=page.locator(".ma-gaveta-veiculo");
+  if(await gaveta.count() && !(await gaveta.evaluate(el=>el.open)))await gaveta.locator("summary").click();
   return {context,page,consultas,erros};
 }
 async function consultar(page, acao, criterio) {
@@ -97,6 +99,9 @@ async function verificarIdentidadeMA(page,modelo){
   const raiz=page.locator(".mobis-v2.m4[data-mobis-site=\"v3\"]");
   await raiz.waitFor();
   assert.equal(await raiz.count(),1,"uma única raiz da vitrine atual");
+  assert.equal(await page.locator('a[href*="conecta.html"]').count(),0,"sem link administrativo na loja");
+  assert.equal(await page.locator(".ms-cabecalho").getByText("MA DISPLAY",{exact:false}).count(),0,"sem identidade interna no cabeçalho");
+  assert.equal(await page.locator(".ms-cabecalho .ms-pesquisa").count(),1,"busca única no cabeçalho");
   assert.equal(await raiz.getAttribute("data-mobis-modelo"),modelo,"arranjo autorizado preservado");
   assert.match(await raiz.evaluate(el=>getComputedStyle(el).getPropertyValue("--ma-film-brush").trim()),/repeating-linear-gradient/,"película MA Display aplicada à raiz");
   assert.match(await raiz.locator(".ms-logo img").getAttribute("src")||"",/mobis-mstyle-v3-sem-slogan/,"logo oficial preservado");
@@ -130,7 +135,7 @@ try {
         assert.equal(cores[k]?.pintura,esperada,"pintura real HMI: "+k+" / "+width);
       }
       assert.equal(cores.codigo?.cor,"rgb(245, 247, 249)","busca exata legível");
-      assert.equal(cores.codigo?.fundo,"rgb(31, 35, 39)","fundo grafite da busca exata");
+      assert.equal(cores.codigo?.fundo,"rgb(25, 33, 42)","fundo grafite da busca exata");
     }
     assert.equal(await page.locator(".m2-aviso-teste").count(),0,"aviso de ambiente de teste removido da vitrine (pedido do dono)");
     assert.equal(await page.getByText("Prévia da loja", {exact:false}).count(),0,"legenda de prévia removida do carrossel (pedido do dono)");
@@ -192,10 +197,10 @@ try {
       "somente paleta publicada pela API é aplicada à Mobis");
     assert.equal(await root.evaluate(el=>getComputedStyle(el).getPropertyValue("--mobis-botao").trim()),"#444c54");
     // Marca V3: gradiente vermelho no modelo Oficial; no Modelo 02 (técnico) o botão de busca é o vermelho sólido #e2181a.
-    assert.ok(await page.locator(".ms-pesquisa button").first().evaluate(el=>{const s=getComputedStyle(el);return s.backgroundImage.includes("linear-gradient")||s.backgroundColor==="rgb(226, 24, 26)";}),
+    assert.ok(await page.locator(".ms-pesquisa button").first().evaluate(el=>{const s=getComputedStyle(el);return s.backgroundImage.includes("linear-gradient")||s.backgroundColor==="rgb(217, 27, 36)";}),
       "a busca usa o vermelho comercial da marca V3");
     assert.equal(await page.locator(".ms-cabecalho").evaluate(el=>getComputedStyle(el).backgroundColor),
-      "rgb(31, 35, 39)","identidade do cabeçalho V3 não altera o ponteiro da paleta antiga");
+      "rgb(17, 22, 28)","identidade do cabeçalho V3 não altera o ponteiro da paleta antiga");
     assert.deepEqual(erros,[]);
     await context.close();
   }
@@ -204,7 +209,7 @@ try {
     assert.equal(await page.locator(".mobis-v2.m4").getAttribute("data-paleta-publicada"),"nao",
       "rascunho ou ausência de paleta não muda site");
     assert.equal(await page.locator(".ms-cabecalho").evaluate(el=>getComputedStyle(el).backgroundColor),
-      "rgb(31, 35, 39)","na ausência de paleta, a marca institucional continua grafite");
+      "rgb(17, 22, 28)","na ausência de paleta, a marca institucional continua grafite");
     assert.deepEqual(erros,[]);
     await context.close();
   }
@@ -215,10 +220,10 @@ try {
     const root=page.locator(".mobis-v2.m4");
     assert.equal(await root.getAttribute("data-mobis-v3-publicada"),"sim",
       "V3 só ativa com a paleta oficial entregue pela API");
-    assert.equal(await page.locator(".ms-navegacao").evaluate(el=>getComputedStyle(el).backgroundImage.includes("linear-gradient")),
-      true,"o menu completo da V3 apresenta o degradê vermelho Mobis");
+    assert.equal(await page.locator(".ms-navegacao").evaluate(el=>getComputedStyle(el).backgroundColor),
+      "rgb(25, 33, 42)","menu público sólido e limpo");
     assert.equal(await page.locator(".ms-cabecalho").evaluate(el=>getComputedStyle(el).backgroundColor),
-      "rgb(31, 35, 39)","a busca do cabeçalho está na faixa de grafite da V3");
+      "rgb(17, 22, 28)","a busca do cabeçalho está na faixa de grafite da V3");
     assert.ok((await page.locator(".ms-logo img").getAttribute("src")||"").includes("mobis-mstyle-v3-sem-slogan"),
       "logo horizontal usa variante V3 sem slogan");
     assert.deepEqual(erros,[]);
@@ -282,6 +287,14 @@ try {
     await page.goto("https://www.mobisautopecas.com.br/#/estudio");
     await page.locator('[data-mobis-layout="aprovado-v2"]').waitFor();
     assert.equal(await page.locator('[data-acesso-layout="aprovado-v2"]').count(),0,"raiz pública continua loja mesmo com hash administrativo");
+    for (const hash of ["#/ma-display","#/loja/mobis/ma-display","#/studio-nano","#/nano-studio","#/estudio-nano-ia"]) {
+      for(const origem of [base,"https://www.mobisautopecas.com.br/"]){
+        await page.goto(origem+hash);
+        await page.locator('[data-mobis-layout="aprovado-v2"]').waitFor();
+        assert.equal(await page.getByText(/Conecta\.IA online|INTERFACE HM/).count(),0,"rota interna não expõe painel: "+hash);
+        await verificarIdentidadeMA(page,"tecnico");
+      }
+    }
     await context.unrouteAll({behavior:"ignoreErrors"});
     await context.close();
     resultados.push({separacao:"raiz pública = loja; conecta.html exige sessão em início, Nano e catálogo"});

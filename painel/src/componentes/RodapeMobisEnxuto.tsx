@@ -63,6 +63,8 @@ export function RodapeMobisEnxuto({
     const alvo = document.getElementById(id);
     if (!alvo) return;
     evento.preventDefault();
+    const gaveta = alvo.closest<HTMLDetailsElement>("details.ma-gaveta-veiculo");
+    if (gaveta) gaveta.open = true;
     alvo.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
