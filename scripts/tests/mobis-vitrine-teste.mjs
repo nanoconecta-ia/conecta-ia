@@ -29,7 +29,7 @@ await mkdir(dir, { recursive: true });
 const browser = await chromium.launch({headless:true, executablePath:process.env.CHROMIUM_EXECUTABLE || undefined, args:["--no-sandbox"]});
 const resultados = [];
 async function abrir(flags, width = 1280, erro = false, cenarioFlash = false, falhaTransitoria = false) {
-  const context = await browser.newContext({viewport:{width,height:900}, serviceWorkers:"block", reducedMotion:"reduce"});
+  const context = await browser.newContext({viewport:{width,height:900}, hasTouch:width<=600, serviceWorkers:"block", reducedMotion:"reduce"});
   const page = await context.newPage(), consultas = [], erros = [];
   page.on("pageerror", e => erros.push(e.message));
   await page.route("**/*.supabase.co/**", async route => {
@@ -61,7 +61,7 @@ async function abrir(flags, width = 1280, erro = false, cenarioFlash = false, fa
       layout:{blocos:flags.layoutOrdem??["banner","montadoras","taxonomia","catalogo","empresa"],intervalo_segundos:flags.layoutIntervalo??6},
       paleta:flags.paleta??null,
       marcas_publicas:flags.marcasSimuladas||flags.marcasReferencia||flags.visualSimulado?["MARCA-A","MARCA-B"]:[],
-      produtos:flags.visualSimulado?["Cabeçote","Turbina","Bomba de óleo","Jogo de juntas","Filtro de óleo","Radiador"].map((nome,i)=>({sku:"VISUAL-TESTE-"+i,nome:"TESTE · "+nome,marca:i%2?"MARCA-B":"MARCA-A",preco:null,imagem:null,descricao:"Amostra de interface simulada",whatsapp:null})).filter(p=>!pedido.sku||p.sku===pedido.sku):flags.marcasSimuladas?(pedido.marca==="MARCA-B"
+      produtos:flags.visualSimulado?["Cabeçote","Turbina","Bomba de óleo","Jogo de juntas","Filtro de óleo","Radiador"].map((nome,i)=>({sku:"VISUAL-TESTE-"+i,nome:"TESTE · "+nome,marca:i%2?"MARCA-B":"MARCA-A",preco:null,imagem:null,descricao:"Amostra de interface simulada",whatsapp:null,referencias_aprovadas:Array.from({length:12},(_,j)=>({tipo:"oem",valor:"REF-"+(j+1)}))})).filter(p=>!pedido.sku||p.sku===pedido.sku):flags.marcasSimuladas?(pedido.marca==="MARCA-B"
         ?Array.from({length:pedido.pagina===2?1:24},(_,i)=>({sku:"B-"+((pedido.pagina===2?24:0)+i),nome:"Peça B",marca:"MARCA-B",preco:null,imagem:null,whatsapp:null}))
         :[{sku:"A-0",nome:"Peça A",marca:"MARCA-A",preco:null,imagem:null,whatsapp:null}])
         :flags.previaSimulada
@@ -243,6 +243,26 @@ try {
         }));
         assert.equal(semFotos.length,6);
         assert.ok(semFotos.every(m=>m.altura<=125&&m.contido&&m.branco==="rgb(255, 255, 255)"),"reserva de foto compacta "+modelo+" "+width+": "+JSON.stringify(semFotos));
+        assert.equal(await visual.page.locator(".ma-ref-mais").count(),6);
+        assert.equal(await visual.page.locator(".m2-produto .m2-ref-aprovadas").evaluateAll(els=>els.every(e=>!["auto","scroll"].includes(getComputedStyle(e).overflowY))),true,"referências sem rolagem interna");
+        assert.ok(await visual.page.locator(".m2-produto").evaluateAll(els=>els.every(e=>e.offsetHeight<=500)),"cards compactos");
+        for(const id of ["sistema.motor","sistema.arrefecimento","sistema.transmissao","sistema.filtros","sistema.lubrificantes"]){
+          const img=visual.page.locator('.ms-dep-icone [data-ma-icone="'+id+'"] img');
+          assert.equal(await img.count(),1);
+          assert.match(await img.evaluate(e=>getComputedStyle(e).clipPath),/^polygon\(/,"recorte externo "+id);
+        }
+        if(width===390){
+          await visual.page.locator(".m2-produto").first().evaluate(e=>e.scrollIntoView({block:"start"}));
+          const alvo=await visual.page.locator(".m2-produto").first().boundingBox();
+          const x=Math.round(alvo.x+alvo.width/2), y=Math.min(700,Math.round(alvo.y+alvo.height-10));
+          const antes=await visual.page.evaluate(()=>scrollY);
+          const cdp=await visual.context.newCDPSession(visual.page);
+          await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]});
+          for(let i=1;i<=9;i++){await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x,y:y-i*24}]});await visual.page.waitForTimeout(20);}
+          await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+          await visual.page.waitForFunction(n=>scrollY>n+40,antes);
+          await cdp.detach();
+        }
         const medidas=await visual.page.locator(".m2-produto").evaluateAll(els=>els.map(e=>({x:e.getBoundingClientRect().x,y:e.getBoundingClientRect().y})));
         assert.ok(medidas[1].x>medidas[0].x&&Math.abs(medidas[1].y-medidas[0].y)<=1,"grade de produtos responsiva");
         await visual.page.screenshot({path:dir+"modelo-"+modelo+"-"+width+"-CATALOGO-SIMULADO.png",fullPage:true});
@@ -250,6 +270,10 @@ try {
         await visual.page.locator(".ma-ficha-abrir").first().click();
         await visual.page.locator(".ma-ficha-retratil h3").waitFor();
         assert.equal(visual.page.url(),urlAntes);assert.equal(visual.context.pages().length,abasAntes);
+        const tamanhoFicha=await visual.page.locator(".ma-ficha-retratil").boundingBox();
+        assert.ok(tamanhoFicha.width>=width*(width===390?.99:.60)-1,"ficha ampliada");
+        assert.ok(await visual.page.locator(".ma-ficha-sem-foto").evaluate(e=>e.offsetHeight<=125),"ficha sem foto compacta");
+        assert.equal(await visual.page.locator(".ma-ficha-informacoes section").first().locator("li").count(),12,"referências completas na ficha");
         await visual.page.screenshot({path:dir+"modelo-"+modelo+"-"+width+"-FICHA-SIMULADA.png"});
         await visual.page.getByRole("button",{name:"Fechar ficha",exact:true}).click();
         assert.deepEqual(visual.erros,[]);
