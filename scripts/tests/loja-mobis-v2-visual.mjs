@@ -110,6 +110,31 @@ try{
   assert.ok((await hero.locator(".gcv3-copy p").innerText()).length<150,"texto comercial curto");
   await page.getByText(/Itens em organização por aplicação aprovada/).waitFor({timeout:10000});
   assert.equal(await page.locator('.ms-pesquisa').count(),1,"somente uma busca textual V3");
+  // Contrato mobile: campo e CTA lado a lado, checkbox integrado e placeholder legível.
+  if(width<=1000){
+    const pesquisa=page.locator(".ms-cabecalho .ms-pesquisa");
+    await page.evaluate(()=>document.fonts.ready);
+    const medirBusca=()=>pesquisa.evaluate(form=>{
+      const campo=form.querySelector('input[type="search"]'), botao=form.querySelector('button[type="submit"]');
+      const exato=form.querySelector(".ms-codigo-exato");
+      const c=campo.getBoundingClientRect(), b=botao.getBoundingClientRect(), x=exato.getBoundingClientRect(), f=form.getBoundingClientRect();
+      const estilo=getComputedStyle(campo), placeholder=getComputedStyle(campo,"::placeholder");
+      const ctx=document.createElement("canvas").getContext("2d");
+      ctx.font=[placeholder.fontStyle,placeholder.fontWeight,placeholder.fontSize,placeholder.fontFamily].join(" ");
+      const texto=ctx.measureText(campo.placeholder).width;
+      const disponivel=campo.clientWidth-parseFloat(estilo.paddingLeft)-parseFloat(estilo.paddingRight);
+      return {alinhado:Math.abs(c.y-b.y)<=1&&c.right<=b.left+1&&x.top>=Math.max(c.bottom,b.bottom)-1,
+        contido:c.left>=f.left&&b.right<=f.right&&x.right<=f.right&&form.scrollWidth<=form.clientWidth+1,
+        toque:c.height>=44&&b.height>=44&&x.height>=44,texto,disponivel};
+    });
+    for(const exata of [false,true]){
+      await pesquisa.locator('.ms-codigo-exato input').setChecked(exata);
+      const m=await medirBusca();
+      assert.ok(m.alinhado&&m.contido&&m.toque,"busca mobile com CTA e campo na mesma linha "+width+"px: "+JSON.stringify(m));
+      assert.ok(m.texto<=m.disponivel,"placeholder sem corte "+width+"px: "+JSON.stringify(m));
+    }
+    await pesquisa.locator('.ms-codigo-exato input').uncheck();
+  }
   // Hierarquia tipográfica: display nos títulos, texto normal nas ações e campos.
   for(const sel of [".ma-hmi-categorias h2",".ms-encontrar-titulo h2"]){
     assert.equal(await page.locator(sel).first().evaluate(el=>getComputedStyle(el).fontStyle),"normal","título de seção "+sel);

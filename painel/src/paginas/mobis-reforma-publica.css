@@ -113,7 +113,25 @@ body.mobis-loja-ativa .mobis-v2.m4 .ma-grupos-logos .ma-logo-montadora-texto {wh
   body.mobis-loja-ativa .mobis-v2.m4 .ma-comercial-grade {grid-template-columns:minmax(0,1fr);}
   .mobis-v2.m4 .ma-comercial-centro {order:-1;}
   body.mobis-loja-ativa .mobis-v2.m4 .ms-principal-grid {grid-template-columns:minmax(0,1fr) auto;}
-  body.mobis-loja-ativa .mobis-v2.m4 .ms-principal-grid .ms-pesquisa {grid-column:1/-1;grid-row:2;}
+  /* Busca mobile: campo e CTA na mesma linha; modo exato integrado abaixo. */
+  body.mobis-loja-ativa .mobis-v2.m4 .ms-principal-grid .ms-pesquisa {
+    grid-column:1/-1;grid-row:2;display:grid !important;
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:auto auto;gap:4px;align-items:stretch;
+  }
+  body.mobis-loja-ativa .mobis-v2.m4 .ms-principal-grid .ms-pesquisa input[type="search"] {
+    grid-column:1;grid-row:1;width:100%;min-width:0;max-width:100%;
+    box-sizing:border-box;height:44px;min-height:44px;padding-inline:10px;
+    border-radius:6px;font-size:14px;
+  }
+  body.mobis-loja-ativa .mobis-v2.m4 .ms-principal-grid .ms-pesquisa button[type="submit"] {
+    grid-column:2;grid-row:1;min-height:44px;min-width:84px;
+    padding-inline:10px;white-space:nowrap;align-self:stretch;
+  }
+  body.mobis-loja-ativa .mobis-v2.m4 .ms-principal-grid .ms-pesquisa .ms-codigo-exato {
+    grid-column:1/-1;grid-row:2;min-height:44px;justify-content:flex-start;
+    padding:4px 10px;box-sizing:border-box;white-space:nowrap;
+  }
   body.mobis-loja-ativa .mobis-v2.m4 .ms-principal-grid .ms-acoes {grid-column:2;grid-row:1;}
   body.mobis-loja-ativa .mobis-v2.m4 .ms-principal-grid .ms-especialidade {display:none;}
   body.mobis-loja-ativa .mobis-v2.m4 .gcv3-navegacao {

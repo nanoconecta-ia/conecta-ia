@@ -42,8 +42,8 @@ type Comum={
 
 export function BuscaMobisV3({busca,onBusca,onEnviar,exata,onExata}:Pick<Comum,"busca"|"onBusca"|"onEnviar"|"exata"|"onExata">){
   return <form className="ms-pesquisa" role="search" aria-label="Buscar peça e referência" onSubmit={onEnviar}>
-        <label className="ms-visualmente-oculto" htmlFor="ms-buscar">Buscar peça, SKU, OEM ou aplicação</label>
-        <input id="ms-buscar" type="search" maxLength={60} value={busca} onChange={e=>onBusca(e.target.value)} placeholder={exata?"SKU, fabricante ou OEM exato":"Peça, SKU, OEM, veículo ou motor"}/>
+        <label className="ms-visualmente-oculto" htmlFor="ms-buscar">Buscar peça, SKU, fabricante, OEM, veículo, motor ou aplicação</label>
+        <input id="ms-buscar" type="search" maxLength={60} value={busca} onChange={e=>onBusca(e.target.value)} placeholder={exata?"SKU, fabricante ou OEM":"Peça, SKU, OEM ou motor"}/>
         <label className="ms-codigo-exato"><input type="checkbox" checked={exata} onChange={e=>onExata(e.target.checked)}/><span>Código exato</span></label>
         <button type="submit" aria-label="Pesquisar peças"><ControleMA nome="busca"/><span>Buscar</span></button>
       </form>;
