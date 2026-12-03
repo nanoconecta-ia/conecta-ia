@@ -321,20 +321,20 @@ Deno.serve(async (req) => {
   // Layout público: somente ponteiro publicado + cinco IDs conhecidos.
   // Nunca enviar versões, editores, autores, auditoria ou campos do Bling.
   const padrao = ["banner","montadoras","taxonomia","catalogo","empresa"];
-  let layout = { blocos: padrao, intervalo_segundos: 6 };
+  let layout = { blocos: padrao, intervalo_segundos: 6, tipografia: "ma-display" };
   if (loja.slug === "mobis") {
     const {data: atual} = await sb.from("loja_layout_publicado")
       .select("versao_id").eq("loja_id",loja.id).maybeSingle();
     if (atual?.versao_id) {
       const {data: versao} = await sb.from("loja_layout_versoes")
-        .select("blocos,intervalo_segundos").eq("loja_id",loja.id).eq("id",atual.versao_id).maybeSingle();
+        .select("blocos,intervalo_segundos,tipografia").eq("loja_id",loja.id).eq("id",atual.versao_id).maybeSingle();
       const ids = versao?.blocos;
       if(Array.isArray(ids) && ids.length === 5 &&
         ids.every((x:unknown)=>typeof x==="string" && padrao.includes(x)) &&
         new Set(ids).size===5) {
         layout = {blocos:ids,intervalo_segundos:
           Number.isInteger(versao?.intervalo_segundos)&&versao.intervalo_segundos>=4&&versao.intervalo_segundos<=15
-            ?versao.intervalo_segundos:6};
+            ?versao.intervalo_segundos:6,tipografia:["ma-display","moderna","classica"].includes(versao?.tipografia)?versao.tipografia:"ma-display"};
       }
     }
   }

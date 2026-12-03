@@ -3,8 +3,9 @@ import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import assert from "node:assert/strict";
-const root=new URL("../../",import.meta.url).pathname,painel=root+"painel/";
-const require=createRequire(painel+"package.json"),{chromium}=require("playwright");
+import {fileURLToPath} from "node:url";
+const root=fileURLToPath(new URL("../../",import.meta.url)),painel=root+"painel/";
+const require=createRequire(painel+"package.json"),{chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const base="http://127.0.0.1:4243";
 const payload={
   loja:{nome:"Mobis Autopeças — TESTE SINTÉTICO",slug:"mobis",ambiente:"teste",modo_venda:"catalogo",whatsapp:"5562991654515",venda_habilitada:false},
@@ -26,7 +27,7 @@ try{
    if(url.hostname==="127.0.0.1")return route.continue();
    if(url.hostname.endsWith("supabase.co")&&url.pathname.endsWith("/functions/v1/loja-publica")){
      const body=JSON.parse(req.postData()||"{}");requests.push(body);
-     return route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify(payload)});
+     return route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify({...payload,layout:{blocos:["montadoras","banner","taxonomia","catalogo","empresa"],intervalo_segundos:6}})});
    }
    // Nenhum contato com plataformas reais neste teste.
    return route.abort();

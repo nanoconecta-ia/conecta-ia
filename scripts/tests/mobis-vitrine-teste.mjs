@@ -130,7 +130,7 @@ try {
       });
       for(const k of ["titulo","especialidade","contato"]){
         if(k==="contato"&&!cores[k])continue;
-        const esperada=k==="titulo"?"rgb(31, 35, 39)":"rgb(245, 247, 249)";
+        const esperada=k==="titulo"?"rgb(255, 255, 255)":"rgb(245, 247, 249)";
         assert.equal(cores[k]?.cor,esperada,"contraste HMI: "+k+" / "+width);
         assert.equal(cores[k]?.pintura,esperada,"pintura real HMI: "+k+" / "+width);
       }
@@ -176,9 +176,9 @@ try {
       const {context,page,erros}=await abrir({ambiente:"teste",venda_habilitada:false,layoutOrdem:blocos},390);
       assert.equal(await page.locator(".mobis-v2.m4").getAttribute("data-mobis-modelo"),modelo);
       const real=await page.locator("main .m2-bloco-modular").evaluateAll(els=>els.map(el=>el.getAttribute("data-modulo")));
-      assert.deepEqual(real,blocos);
+      assert.deepEqual(real,modelo==="tecnico"?["banner","taxonomia","montadoras","catalogo","empresa"]:blocos);
       // Modelo 02 (técnico) move os 7 sistemas para a faixa de departamentos; os demais mantêm a grade dedicada.
-      assert.equal(await page.locator((modelo==="tecnico"||modelo==="hmi")?".ms-departamentos-lista button":".m2-modulo-sistemas-grid button").count(),7,"os 7 sistemas do veículo aparecem no modelo "+modelo);
+      assert.equal(await page.locator((modelo==="tecnico"||modelo==="hmi")?".ms-departamentos-lista button":".m2-modulo-sistemas-grid button").count(),modelo==="tecnico"?9:7,"os sistemas do veículo aparecem no modelo "+modelo);
       assert.equal(await page.locator(".m2-produto").count(),0,"modelo visual não pode liberar produto não publicado");
       await verificarIdentidadeMA(page,modelo);
       await page.reload();
@@ -197,8 +197,8 @@ try {
       "somente paleta publicada pela API é aplicada à Mobis");
     assert.equal(await root.evaluate(el=>getComputedStyle(el).getPropertyValue("--mobis-botao").trim()),"#444c54");
     // Marca V3: gradiente vermelho no modelo Oficial; no Modelo 02 (técnico) o botão de busca é o vermelho sólido #e2181a.
-    assert.ok(await page.locator(".ms-pesquisa button").first().evaluate(el=>{const s=getComputedStyle(el);return s.backgroundImage.includes("linear-gradient")||s.backgroundColor==="rgb(217, 27, 36)";}),
-      "a busca usa o vermelho comercial da marca V3");
+    assert.ok(await page.locator(".ms-pesquisa button").first().evaluate(el=>{const s=getComputedStyle(el);return s.backgroundColor==="rgb(68, 76, 84)";}),
+      "a busca respeita a paleta publicada");
     assert.equal(await page.locator(".ms-cabecalho").evaluate(el=>getComputedStyle(el).backgroundColor),
       "rgb(17, 22, 28)","identidade do cabeçalho V3 não altera o ponteiro da paleta antiga");
     assert.deepEqual(erros,[]);
@@ -360,6 +360,14 @@ try {
     assert.equal(await page.locator(".m2-foto-produto").evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(255, 255, 255)","fundo branco puro no catálogo");
     assert.equal(await page.locator(".m2-foto-link").getAttribute("href"),"#/p/mobis/CI003696","foto da peça abre ficha do SKU físico, não WhatsApp nem aplicação legada sem prova");
     assert.equal(await page.locator('a[href*="legada-sem-prova"]').count(),0,"aprovação legada sem indexação não cria link para página filha");
+    const antes=page.url(),abas=context.pages().length;
+    await page.locator(".m2-foto-link").click();
+    await page.getByRole("dialog",{name:"Detalhes do produto"}).waitFor();
+    await page.locator(".ma-ficha-retratil h3").waitFor();
+    assert.equal(page.url(),antes,"ficha não navega");
+    assert.equal(context.pages().length,abas,"ficha não abre aba");
+    await page.getByRole("button",{name:"Fechar ficha",exact:true}).click();
+    assert.equal(await page.locator(".ma-ficha-retratil").count(),0);
 
     assert.equal(await page.locator(".gcv3-cta").getAttribute("href"),"#/loja/mobis/veiculo/HR",
       "produto de prévia nunca entra no banner automaticamente: só aparecem os veículos institucionais");

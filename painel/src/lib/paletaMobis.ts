@@ -23,6 +23,15 @@ export const MODELOS_PALETA_MOBIS=[
  {id:"anuncios",nome:"Produtos · branco e vermelho Mobis",descricao:"Cartões claros, textos grafite, ação comercial em vermelho",cores:{
    cor_fundo:"#ffffff",cor_superficie:"#f6f7f8",cor_texto:"#1f2327",cor_botao:"#e2181a",cor_acento:"#e2181a",
  }},
+ {id:"preto-vermelho",nome:"Preto e vermelho",descricao:"Contraste forte e superfícies claras",cores:{
+   cor_fundo:"#f4f6f9",cor_superficie:"#ffffff",cor_texto:"#111827",cor_botao:"#171717",cor_acento:"#b8141c",
+ }},
+ {id:"azul-grafite",nome:"Azul e grafite",descricao:"Azul auxiliar por escolha explícita do lojista",cores:{
+   cor_fundo:"#eaf2f6",cor_superficie:"#ffffff",cor_texto:"#1f2327",cor_botao:"#004897",cor_acento:"#004897",
+ }},
+ {id:"cinza-vermelho",nome:"Cinza e vermelho",descricao:"Aço discreto e acento Mobis",cores:{
+   cor_fundo:"#f4f6f9",cor_superficie:"#ffffff",cor_texto:"#30363c",cor_botao:"#b8141c",cor_acento:"#b8141c",
+ }},
 ] as const;
 const hex=/^#[0-9a-f]{6}$/;
 export function luminancia(cor:string):number{

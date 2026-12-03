@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useState,type DragEvent} from "react";
 import {supabase} from "../supabase.ts";
 import type {Loja} from "../lib/dados.ts";
-import {BLOCOS_COMERCIAIS,NOMES_BLOCOS,MODELOS_VISUAIS_MOBIS,modeloVisualDaOrdem,intervaloPublico,moverBloco,ordemPublica,type BlocoComercial} from "../lib/layoutMobis.ts";
+import {BLOCOS_COMERCIAIS,NOMES_BLOCOS,MODELOS_VISUAIS_MOBIS,modeloVisualDaOrdem,intervaloPublico,moverBloco,ordemPublica,type BlocoComercial,TIPOGRAFIAS_MOBIS,tipografiaPublica,type TipografiaMobis} from "../lib/layoutMobis.ts";
 import "./EditorEstruturaLoja.css";
 
-type Versao={id:string;numero:number;blocos:string[];intervalo_segundos:number;criado_em:string;criado_por:string;aprovado_em:string|null;aprovado_por:string|null};
+type Versao={tipografia?:TipografiaMobis;id:string;numero:number;blocos:string[];intervalo_segundos:number;criado_em:string;criado_por:string;aprovado_em:string|null;aprovado_por:string|null};
 type Publicada={versao_id:string;publicado_por:string;publicado_em:string};
 type Prontidao={publicados:number;comSaldoPreco:number;fotosPrincipais:number;aplicacoesAprovadas:number;bannersAtivos:number};
 type Evento={id:number;quando:string;user_id:string|null;acao:string;tabela:string;antes:Record<string,unknown>|null;depois:Record<string,unknown>|null};
@@ -21,6 +21,7 @@ const MODELOS_OUTRAS_LOJAS=[
 export function EditorEstruturaLoja({loja}:{loja:Loja}){
  const [ordem,setOrdem]=useState<BlocoComercial[]>([...BLOCOS_COMERCIAIS]);
  const [segundos,setSegundos]=useState(6);
+ const [tipografia,setTipografia]=useState<TipografiaMobis>("ma-display");
  const [versoes,setVersoes]=useState<Versao[]>([]);
  const [publicada,setPublicada]=useState<Publicada|null>(null);
  const [eventos,setEventos]=useState<Evento[]>([]);
@@ -36,13 +37,13 @@ export function EditorEstruturaLoja({loja}:{loja:Loja}){
  const [info,setInfo]=useState("");
  const versao=versoes.find(v=>v.id===selecionada)||null;
  const publicadaVersao=versoes.find(v=>v.id===publicada?.versao_id);
- const temMudancas=!!versao && (ordem.join("|")!==ordemPublica(versao.blocos).join("|")||segundos!==versao.intervalo_segundos);
+ const temMudancas=!!versao && (ordem.join("|")!==ordemPublica(versao.blocos).join("|")||segundos!==versao.intervalo_segundos||tipografia!==tipografiaPublica(versao.tipografia));
  const modeloEscolhido=modeloVisualDaOrdem(ordem);
  const modeloPublicado=publicadaVersao?modeloVisualDaOrdem(publicadaVersao.blocos):"tecnico";
  const recarregar=useCallback(async()=>{
    setCarregando(true);
    const [hist,atual,audit]=await Promise.all([
-    supabase.from("loja_layout_versoes").select("id,numero,blocos,intervalo_segundos,criado_em,criado_por,aprovado_em,aprovado_por").eq("loja_id",loja.id).order("numero",{ascending:false}).limit(50),
+    supabase.from("loja_layout_versoes").select("id,numero,blocos,intervalo_segundos,criado_em,criado_por,aprovado_em,aprovado_por,tipografia").eq("loja_id",loja.id).order("numero",{ascending:false}).limit(50),
     supabase.from("loja_layout_publicado").select("versao_id,publicado_por,publicado_em").eq("loja_id",loja.id).maybeSingle(),
     supabase.from("auditoria").select("id,quando,user_id,acao,tabela,antes,depois").eq("loja_id",loja.id).in("tabela",["loja_layout_versoes","loja_layout_publicado"]).order("quando",{ascending:false}).limit(40),
    ]);
@@ -82,8 +83,8 @@ export function EditorEstruturaLoja({loja}:{loja:Loja}){
  useEffect(()=>{void conferirProntidao()},[conferirProntidao]);
  const editar=(id:string|null)=>{
    const v=versoes.find(x=>x.id===id);
-   if(v){setOrdem(ordemPublica(v.blocos));setSegundos(intervaloPublico(v.intervalo_segundos));}
-   else {setOrdem([...BLOCOS_COMERCIAIS]);setSegundos(6);}
+   if(v){setOrdem(ordemPublica(v.blocos));setSegundos(intervaloPublico(v.intervalo_segundos));setTipografia(tipografiaPublica(v.tipografia));}
+   else {setOrdem([...BLOCOS_COMERCIAIS]);setSegundos(6);setTipografia("ma-display");}
    setSelecionada(id);setConfirmacao(null);setErro("");setInfo("");
  };
  function mudarOrdem(de:number,para:number){
@@ -97,7 +98,7 @@ export function EditorEstruturaLoja({loja}:{loja:Loja}){
  async function salvar(){
    if(ocupado)return;
    setConfirmacao(null);setOcupado(true);setErro("");setInfo("");
-   const {data,error}=await supabase.rpc("layout_salvar_versao",{p_loja:loja.id,p_blocos:ordem,p_intervalo:segundos});
+   const {data,error}=await (loja.slug==="mobis"?supabase.rpc("layout_salvar_versao_com_estilo",{p_loja:loja.id,p_blocos:ordem,p_intervalo:segundos,p_tipografia:tipografia}):supabase.rpc("layout_salvar_versao",{p_loja:loja.id,p_blocos:ordem,p_intervalo:segundos}));
    setOcupado(false);
    if(error||typeof data!=="string"){setErro(error?.message||"Não foi possível salvar o rascunho.");return;}
    const lista=await recarregar();
@@ -213,6 +214,14 @@ export function EditorEstruturaLoja({loja}:{loja:Loja}){
     <p className="layout-editor-nota">Atendimento e lista de consulta permanecem disponíveis em qualquer composição. O editor altera apenas a apresentação, nunca preço, estoque ou NF.</p>
    </section>
    <aside className="layout-editor-revisao">
+    {loja.slug==="mobis"&&<section aria-label="Tipografia da loja"><h2>Tipografia</h2>
+      <label>Estilo dos títulos<select value={tipografia} onChange={e=>setTipografia(tipografiaPublica(e.target.value))}>
+        {TIPOGRAFIAS_MOBIS.map(t=><option key={t.id} value={t.id}>{t.nome}</option>)}
+      </select></label>
+      <p style={{fontFamily:TIPOGRAFIAS_MOBIS.find(t=>t.id===tipografia)?.fonte,fontWeight:800,fontSize:"1.25rem"}}>MOBIS AUTOPEÇAS · MOTOR DIESEL</p>
+      <p>O logotipo não muda. MA Display usa a referência tipográfica existente até a fonte licenciada ser incorporada. A escolha será publicada somente com a versão aprovada.</p>
+      <a href="#/aparencia">Escolher paleta de cores →</a>
+    </section>}
     <h2>Carrossel Flash</h2>
     <label>Intervalo entre banners: <strong>{segundos} segundos</strong>
       <input type="range" min={4} max={15} value={segundos} onChange={e=>setSegundos(intervaloPublico(Number(e.target.value)))} />

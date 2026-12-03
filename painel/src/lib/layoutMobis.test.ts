@@ -35,3 +35,13 @@ test("sem publicação do lojista a vitrine utiliza Técnico; entradas inesperad
   assert.equal(modeloVisualDaOrdem(["banner","<script>","taxonomia","catalogo","empresa"]),"tecnico");
   assert.equal(modeloVisualDaOrdem(["catalogo","banner","montadoras","taxonomia","empresa"]),"tecnico");
 });
+
+test("showroom padrao, outros arranjos e tipografias na whitelist",async()=>{
+  const {showroomDaOrdem,ordemExibicaoMobis,tipografiaPublica,MODELOS_VISUAIS_MOBIS}=await import("./layoutMobis.ts");
+  assert.equal(showroomDaOrdem(undefined),true);
+  assert.deepEqual(ordemExibicaoMobis(undefined),["banner","taxonomia","montadoras","catalogo","empresa"]);
+  assert.equal(showroomDaOrdem(MODELOS_VISUAIS_MOBIS[0].blocos),false);
+  assert.equal(tipografiaPublica("moderna"),"moderna");
+  assert.equal(tipografiaPublica("classica"),"classica");
+  assert.equal(tipografiaPublica("url(invalida)"),"ma-display");
+});
