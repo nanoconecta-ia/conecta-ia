@@ -71,6 +71,26 @@ test("escrita de proposta usa somente a identidade autenticada e tentativa; falh
  assert.equal(chamadas,1);assert.ok((await proxy.rpc("publicar_produto",args)).error);assert.equal(chamadas,1);
  assert.equal(adminPropostaMcp(c,loja,null,{}),c);
 });
+test("proposta com identidade explícita exige correspondência e reserva completa antes da RPC",async()=>{
+ const produto_id="f51e5e2f-7c97-4e73-a31b-f78f2f848ed5";
+ const tarefa_id="7b72af55-c076-4c59-91f0-bde7266d4d6b";
+ const entrada={produto_id,tarefa_id,tentativa:1,sku:"CI1"};
+ const args={p_loja:loja,p_produto:produto_id,p_campo:"peso_kg",p_valor:"1",p_fonte:"documento",p_confianca:0.9};
+ let chamadas=0;
+ const c={from:()=>{throw new Error("não consultar aqui")},rpc:async(fn:string,e:Record<string,unknown>)=>{
+  chamadas++;assert.equal(fn,"mcp_propor_reserva");
+  assert.deepEqual(e,{p_loja:loja,p_dono:dono,p_tarefa:tarefa_id,p_tentativa:1,p_operacao:"enriquecimento_propor",p_args:args});
+  return {data:{ok:true,gravadas:1},error:null};
+ }};
+ for(const e of [{...entrada,produto_id:"invalido"},{...entrada,produto_id:tarefa_id},{...entrada,tarefa_id:undefined},{...entrada,tentativa:0}]){
+  assert.ok((await adminPropostaMcp(c,loja,dono,e).rpc("enriquecimento_propor",args)).error);
+ }
+ assert.ok((await adminPropostaMcp(c,loja,null,entrada).rpc("enriquecimento_propor",args)).error);
+ assert.ok((await adminPropostaMcp(c,loja,dono,entrada).rpc("enriquecimento_propor",{...args,p_loja:outro})).error);
+ assert.equal(chamadas,0);
+ assert.equal((await adminPropostaMcp(c,loja,dono,entrada).rpc("enriquecimento_propor",args)).data.gravadas,1);
+ assert.equal(chamadas,1);
+});
 test("pausa e trava impedem enfileirar; agente diferente não recebe tarefa",async()=>{
  const {c,rows}=banco();rows.produto_automacao.push({loja_id:loja,produto_id:id,pausado:true});
  assert.equal((await enfileirarPluginMcp(c,loja,[id],autorizacao)).criadas,0);
