@@ -55,10 +55,16 @@ export async function despachar(id: string, entrada: unknown, c: ContextoDespach
   let resultado: unknown, falha: string | undefined;
   try { resultado = await h(entrada ?? {}, c); } catch (e) { falha = e instanceof Error ? e.message.slice(0, 300) : "falha na ferramenta"; }
   const ok = falha === undefined && !(resultado && typeof resultado === "object" && "erro" in (resultado as object));
-  const gravou = await registrar(c, id, "permitida", falha ?? (ok ? pol.motivo : "retornou erro"), entrada, falha ? { erro: falha } : resultado, Date.now() - ini);
+  // Escopo permitido não equivale a uma reserva autorizada. A RPC individual
+  // retorna erro estruturado ao negar identidade, consentimento, trava ou disponibilidade.
+  // Falhas de infraestrutura (exceções) e demais ferramentas mantêm a semântica anterior.
+  const reservaNegada = id === "conecta.enriquecimento.reivindicar" && !ok && falha === undefined;
+  const decisao: Decisao = reservaNegada ? "negada" : "permitida";
+  const motivo = reservaNegada ? String((resultado as any).erro) : falha ?? (ok ? pol.motivo : "retornou erro");
+  const gravou = await registrar(c, id, decisao, motivo, entrada, falha ? { erro: falha } : resultado, Date.now() - ini);
   const auditoria_falhou = gravou ? undefined : true;
-  if (falha) return { ok: false, decisao: "permitida", erro: falha, auditoria_falhou };
-  return { ok, decisao: "permitida", resultado, erro: ok ? undefined : String((resultado as any).erro), auditoria_falhou };
+  if (falha) return { ok: false, decisao, erro: falha, auditoria_falhou };
+  return { ok, decisao, resultado, erro: ok ? undefined : String((resultado as any).erro), auditoria_falhou };
 }
 
 /** Lista de ferramentas no formato que os adaptadores de LLM entendem (nomes sem ponto). */
