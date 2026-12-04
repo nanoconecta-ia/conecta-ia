@@ -20,7 +20,7 @@ export function redirectValido(s:unknown):s is string {
     return u.protocol==='https:'&&u.hostname.includes('.')&&!u.hostname.includes(':')&&!/^\d+\.\d+\.\d+\.\d+$/.test(u.hostname)&&!/\.(local|internal|localhost|lan|home|corp)$/.test(u.hostname);
   }catch{return false}
 }
-type Cliente={nome:string;uris:string[];n:string};
+type Cliente={nome:string;uris:string[];n:string;renovacaoDeclarada?:boolean};
 async function mac(corpo:string,segredo:string){
   const key=await crypto.subtle.importKey('raw',enc.encode(segredo),{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);
   return {key,dados:enc.encode('conecta.oauth.cliente.v1\n'+corpo)};
@@ -66,7 +66,9 @@ export async function tratarOAuth(req:Request,p:OAuthPortas):Promise<Response|nu
         ||c.token_endpoint_auth_method&&c.token_endpoint_auth_method!=='none'||c.response_types&&JSON.stringify(c.response_types)!=='["code"]'
         ||c.grant_types&&(!Array.isArray(c.grant_types)||c.grant_types.some((g:unknown)=>!['authorization_code','refresh_token'].includes(g as string))))return erro('invalid_client_metadata');
       const nome=typeof c.client_name==='string'?c.client_name.trim():'Agente externo';if(!nome||nome.length>80||/[\u0000-\u001f<>]/.test(nome))return erro('invalid_client_metadata');
-      const client_id=await clienteAssinado({nome,uris:c.redirect_uris,n:aleatorioB64u()},s);
+      // A capacidade de renovar declarada no DCR é assinada, não deduzida do nome do agente.
+      const renovacaoDeclarada=Array.isArray(c.grant_types)&&c.grant_types.includes('authorization_code')&&c.grant_types.includes('refresh_token');
+      const client_id=await clienteAssinado({nome,uris:c.redirect_uris,n:aleatorioB64u(),renovacaoDeclarada},s);
       return json({client_id,client_id_issued_at:Math.floor(Date.now()/1000),client_name:nome,redirect_uris:c.redirect_uris,token_endpoint_auth_method:'none',grant_types:['authorization_code','refresh_token'],response_types:['code']},201);
     }
     const raw=req.method==='GET'?null:await req.text();if(raw&&raw.length>16000)return erro('invalid_request',413);
@@ -81,10 +83,14 @@ export async function tratarOAuth(req:Request,p:OAuthPortas):Promise<Response|nu
       const state=exato(args,'state'),challenge=exato(args,'code_challenge');
       if(exato(args,'response_type')!=='code'||exato(args,'code_challenge_method')!=='S256'||!challenge||!/^[A-Za-z0-9_-]{43}$/.test(challenge)||!state||state.length<8||state.length>512)return erro('invalid_request');
       const scopes=(exato(args,'scope')??(recurso==='conector-mcp'?'mcp:leitura':'bling:consultar')).split(' ').filter(Boolean),offline=scopes.includes('offline_access');
+      // OAuth 2.0 permite oferecer refresh ao cliente que declarou suporte. O lojista ainda
+      // precisa conceder a renovação; o banco só emite refresh depois do consentimento.
+      // Clientes antigos ou sem declaração continuam sujeitos ao pedido explícito.
+      const podeRenovar=offline||(recurso==='conector-mcp'&&c.renovacaoDeclarada===true);
       const pedidos=[...new Set(scopes.filter(x=>x!=='offline_access'))];if(!pedidos.length||pedidos.some(x=>!(ESCOPOS as readonly string[]).includes(x)))return erro('invalid_scope');
       // Clientes costumam pedir TODOS os escopos anunciados: concede só os do recurso pedido (menos, nunca mais). Sem nenhum do recurso, recusa.
       const escopos=pedidos.filter(x=>x.startsWith('mcp:')===(recurso==='conector-mcp'));if(!escopos.length)return erro('invalid_scope');
-      const codigo=aleatorioB64u();const r=await p.rpc('oauth_pair_iniciar',{p_codigo_hash:await sha256Hex(codigo),p_cliente_hash:clienteHash,p_redirect:redirect,p_challenge:challenge,p_state:state,p_nome:c.nome,p_escopos:escopos,p_offline:offline,p_recurso:recurso});
+      const codigo=aleatorioB64u();const r=await p.rpc('oauth_pair_iniciar',{p_codigo_hash:await sha256Hex(codigo),p_cliente_hash:clienteHash,p_redirect:redirect,p_challenge:challenge,p_state:state,p_nome:c.nome,p_escopos:escopos,p_offline:podeRenovar,p_recurso:recurso});
       if(r.error||r.data?.ok!==true)return erro('temporarily_unavailable',503);
       const destino=new URL(p.appURL);destino.hash='/autorizar-agente?c='+encodeURIComponent(codigo);
       return new Response(null,{status:302,headers:{...headers,Location:destino.toString()}});
