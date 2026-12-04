@@ -17,6 +17,7 @@ function db(falha?:string){
     in(k:string,v:unknown[]){data=data.filter(x=>v.includes(x[k]));return q;},
     order(){return q;},limit(n:number){data=data.slice(0,n);return q;},
     range(a:number,b:number){data=data.slice(a,b+1);return q;},
+    async maybeSingle(){return falha===t||data.length>1?{error:{message:"offline ou ambíguo"},data:null}:{error:null,data:data[0]?Object.fromEntries(cols.map(k=>[k,data[0][k]])):null};},
     then(resolve:(v:unknown)=>unknown){return Promise.resolve(resolve(falha===t?{error:{message:"offline"},data:null}:{error:null,data:data.map(x=>Object.fromEntries(cols.map(k=>[k,x[k]])))}));}
    };return q;
  }};
@@ -42,4 +43,19 @@ test("limite nao esconde ativos atras de excluidos e pausados",async()=>{
   const r=await dadosSupabase(db(),"A").itensPendentes(1,"pesquisa") as any[];
   assert.equal(r.length,1);assert.equal(r[0].produto.id,"ok");assert.equal(r[0].elegivel,true);
  }finally{rows.produtos.length=p;rows.enriquecimento_tarefas.length=t;}
+});
+
+test("consulta de travas distingue pausa, exclusão, identidade e autorização preliminar",async()=>{
+ const p=rows.produtos.length;
+ try{
+  rows.produtos.push({id:"ex",loja_id:"A",bling_id:"3",sku:"EX",situacao:"E"},{id:"ok",loja_id:"A",bling_id:"4",sku:"OK",situacao:"A"},{id:"aus",loja_id:"A",bling_id:"5",sku:"AUS",situacao:"ausente"});
+  const d=dadosSupabase(db(),"A");
+  const pausa=await d.travas({produtoId:"p1"}) as any;
+  assert.equal(pausa.estado,"bloqueado");assert.equal(pausa.estado_trava,"liberado_propostas");assert.equal(pausa.pausado,true);assert.equal(pausa.elegivel_preliminar,false);
+  for(const sku of ["EX","AUS"]){const r=await d.travas({sku}) as any;assert.equal(r.estado,"bloqueado");assert.equal(r.elegivel_preliminar,false);assert.ok(r.bloqueios.includes("produto_nao_ativo"));}
+  const ok=await d.travas({produtoId:"ok",sku:"OK"}) as any;
+  assert.equal(ok.estado,"liberado_propostas");assert.equal(ok.elegivel_preliminar,true);assert.match(ok.aviso,/não concede autorização/);
+  for(const entrada of [{produtoId:"p2"},{produtoId:"ok",sku:"EX"},{produtoId:"inexistente"}]){const r=await d.travas(entrada) as any;assert.ok(r.erro);assert.equal(r.elegivel_preliminar,false);}
+  for(const tabela of ["produtos","produto_automacao","produto_travas"]){const r=await dadosSupabase(db(tabela),"A").travas({sku:"OK"}) as any;assert.ok(r.erro);assert.equal(r.elegivel_preliminar,false);}
+ }finally{rows.produtos.length=p;}
 });
