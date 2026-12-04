@@ -114,7 +114,7 @@ export function dadosSupabase(c: ClienteDados, lojaId: string): PortaDados {
       }
       // Mantém a resposta legada por campo e acrescenta identidade inequívoca.
       // Não usar relacionamento sem escopo: lê produtos explicitamente da mesma loja.
-      const r = await c.from("produto_enriquecimento").select("id, produto_id, campo, valor, fonte, confianca, coletado_em").eq("loja_id", lojaId).eq("status", "a_confirmar").order("id").limit(lim(limite,10,50));
+      const r = await c.from("produto_enriquecimento").select("id, produto_id, campo, valor, fonte, confianca, coletado_em, status, mcp_tarefa_id, mcp_tentativa").eq("loja_id", lojaId).eq("status", "a_confirmar").order("id").limit(lim(limite,10,50));
       if (r.error || !Array.isArray(r.data)) throw new Error("Fila de aprovação indisponível.");
       const ids = [...new Set(r.data.map((v: {produto_id:string}) => v.produto_id))];
       if (!ids.length) return [];
