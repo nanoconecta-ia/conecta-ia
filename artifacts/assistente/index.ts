@@ -8573,15 +8573,48 @@ function dadosSupabase(c, lojaId) {
             };
         },
         async travas (o) {
-            let produtoId = o.produtoId;
-            if (!produtoId && o.sku) produtoId = (await dados.produtoPorSku(o.sku))?.id;
-            if (!produtoId) return {
+            if (!o.produtoId && !o.sku) return {
                 erro: "Informe produto_id ou sku de um produto desta loja."
             };
-            const { data } = await c.from("produto_travas").select("estado, motivo, alterado_em").eq("loja_id", lojaId).eq("produto_id", produtoId).maybeSingle();
-            return data ?? {
+            let q = c.from("produtos").select("id, sku, bling_id, situacao").eq("loja_id", lojaId);
+            if (o.produtoId) q = q.eq("id", o.produtoId);
+            if (o.sku) q = q.eq("sku", o.sku);
+            const p = await q.maybeSingle();
+            if (p.error) return {
+                erro: "Identidade do produto não confirmada.",
+                elegivel_preliminar: false
+            };
+            if (!p.data) return {
+                erro: "Produto não encontrado ou identidade divergente nesta loja.",
+                elegivel_preliminar: false
+            };
+            const id = p.data.id;
+            const [t, a] = await Promise.all([
+                c.from("produto_travas").select("estado, motivo, alterado_em").eq("loja_id", lojaId).eq("produto_id", id).maybeSingle(),
+                c.from("produto_automacao").select("pausado").eq("loja_id", lojaId).eq("produto_id", id).maybeSingle()
+            ]);
+            if (t.error || a.error) return {
+                erro: "Travas ou pausa indisponíveis; não prossiga.",
+                elegivel_preliminar: false
+            };
+            const trava = t.data ?? {
                 estado: "liberado_propostas",
                 motivo: null
+            };
+            const bloqueios = [];
+            if (p.data.situacao !== "A") bloqueios.push("produto_nao_ativo");
+            if (!p.data.sku?.trim() || p.data.bling_id == null || !String(p.data.bling_id).trim()) bloqueios.push("identidade_incompleta");
+            if (a.data?.pausado === true) bloqueios.push("produto_pausado");
+            if (trava.estado !== "liberado_propostas") bloqueios.push("trava_operacional");
+            return {
+                ...trava,
+                estado: bloqueios.some((v)=>v !== "trava_operacional") ? "bloqueado" : trava.estado,
+                estado_trava: trava.estado,
+                situacao: p.data.situacao,
+                pausado: a.data?.pausado === true,
+                bloqueios,
+                elegivel_preliminar: bloqueios.length === 0,
+                aviso: "Consulta preliminar; não concede autorização. A reserva revalida identidade, conflitos, credencial e consentimento da tarefa."
             };
         },
         async propostaEstado (id) {
