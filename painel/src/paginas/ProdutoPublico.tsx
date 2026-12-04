@@ -10,7 +10,7 @@ import logoMobis from "../assets/marcas/mobis-logo-oficial-2027.png";
 import { fichaPilotoMobis } from "../lib/fichaPilotoMobis.ts";
 import "./produto-publico-mobis.css";
 import "../ma-display-prismatic.css";
-import type { FichaProduto as Produto, FichaVeiculo } from "../lib/ficha.ts";
+import type { FichaProduto as Produto, FichaVeiculo, EspecificacaoPublica } from "../lib/ficha.ts";
 type PaginaVeiculo = { slug:string;titulo:string;modelo:string;status:string;indexavel?:boolean };
 
 /** Redes sociais oficiais da loja. Preencher somente com links confirmados pela loja; vazio = não aparece. */
@@ -18,7 +18,7 @@ const REDES_SOCIAIS: { nome: string; url: string }[] = [];
 
 /** Página pública do produto (#/p/<loja>/<sku>): ficha técnica, aplicações aprovadas, WhatsApp e redes. Só lê dado aprovado e publicado. */
 export function ProdutoPublico({ slug, sku }: { slug: string; sku: string }) {
-  const [ficha, setFicha] = useState<{ produto: Produto; veiculos: FichaVeiculo[]; fotos?:string[] } | null>(null);
+  const [ficha, setFicha] = useState<{ produto: Produto; veiculos: FichaVeiculo[]; fotos?:string[]; especificacoes?:EspecificacaoPublica[] } | null>(null);
   const [paginasVeiculos, setPaginasVeiculos] = useState<PaginaVeiculo[]>([]);
   const [politicasMobis, setPoliticasMobis] = useState<PoliticasLojaPublicas | null>(null);
   const [whatsappMobis, setWhatsappMobis] = useState<string | null>(null);
@@ -40,7 +40,7 @@ export function ProdutoPublico({ slug, sku }: { slug: string; sku: string }) {
         const consulta = (produto as Produto & { em_estoque?:boolean|null;consulta_previa?:boolean }).em_estoque;
         const previa = (produto as Produto & { consulta_previa?:boolean }).consulta_previa;
         setFicha({ produto: { ...produto, preco: consulta === true && !previa ? produto.preco : null },
-          veiculos: j?.ficha?.veiculos ?? [], fotos: slug === MOBIS.slug ? [produto.imagem,...(Array.isArray(j?.ficha?.fotos)?j.ficha.fotos:[])].filter((v):v is string=>typeof v==="string") : undefined });
+          veiculos: j?.ficha?.veiculos ?? [], especificacoes: !previa && Array.isArray(j?.ficha?.especificacoes) ? j.ficha.especificacoes : [], fotos: slug === MOBIS.slug ? [produto.imagem,...(Array.isArray(j?.ficha?.fotos)?j.ficha.fotos:[])].filter((v):v is string=>typeof v==="string") : undefined });
         setPaginasVeiculos(((j.paginas_aplicacao?.[sku] ?? []) as PaginaVeiculo[])
           .filter(a => a.status === "aprovado" && a.indexavel === true));
       }
@@ -58,7 +58,7 @@ export function ProdutoPublico({ slug, sku }: { slug: string; sku: string }) {
         {piloto && <span className="ficha-mobis-catalogo">Catálogo<br/>Conecta.IA</span>}
         <a href="#/loja/mobis">← Voltar à loja</a>
       </header>}
-      {ficha && <FichaProduto produto={piloto ? { ...ficha.produto, preco: null } : ficha.produto} veiculos={ficha.veiculos} mostrarDetalhes={slug === MOBIS.slug} tecnicaPiloto={tecnicaPiloto} fotosMobis={slug === MOBIS.slug ? ficha.fotos??[] : undefined} />}
+      {ficha && <FichaProduto produto={piloto ? { ...ficha.produto, preco: null } : ficha.produto} veiculos={ficha.veiculos} mostrarDetalhes={slug === MOBIS.slug} tecnicaPiloto={tecnicaPiloto} especificacoes={ficha.especificacoes} fotosMobis={slug === MOBIS.slug ? ficha.fotos??[] : undefined} />}
       {slug === MOBIS.slug && ficha && <section className="produto-publico-mobis-aplicacoes" aria-label="Páginas por veículo">
         <h2>{piloto ? "Modelos com aplicação aprovada" : "Aplicações por veículo"}</h2>
         {paginasVeiculos.length ? <div className="produto-publico-mobis-grade">{paginasVeiculos.map(a=>

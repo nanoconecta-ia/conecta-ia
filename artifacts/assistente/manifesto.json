@@ -2,7 +2,7 @@
   "versao": 1,
   "entrada": "supabase/functions/assistente/index.ts",
   "externo": "npm:@supabase/supabase-js@2.117.3",
-  "artefato_sha256": "ae6ef36c00299abeb691560d8029ffce5d64790d4f7a7d88cc92f540265b44b0",
+  "artefato_sha256": "1afccb2ddb14a2e3c375d2b992bc83e5ae931ce9acf756831b567ae12914208b",
   "fontes": [
     {
       "path": "supabase/functions/_shared/intencoes.ts",
@@ -194,11 +194,11 @@
     },
     {
       "path": "supabase/functions/_shared/conector/aliases.ts",
-      "sha256": "6feef76c49a2f429c49573d4dd8a4f68b50530a2132c52f7ffbfa01330ad8ad4"
+      "sha256": "9726c4ced8136789f8ff0d2495aee3ededa08c9c9212a406d612fe2b199d16ac"
     },
     {
       "path": "supabase/functions/_shared/ia/ferramentas.ts",
-      "sha256": "5061ab3cdd9ce291dbd24b97dc3ee387ff7a4c393d70352f6c1a2813140da164"
+      "sha256": "1323fc315f226751a22a3a24d4b77d233bee6314fdb29806e8adaf71a8253efa"
     },
     {
       "path": "supabase/functions/_shared/diagnostico/correlacao.ts",
@@ -210,7 +210,7 @@
     },
     {
       "path": "supabase/functions/_shared/conector/dados.ts",
-      "sha256": "a65d660ebf572f5ad00930a6c6ee47f3174e9b32ba225d66530b051231bdc23c"
+      "sha256": "8f8295b54cbff8ddbbebe314a1af095ac61b88603be9847eb840908d6431a921"
     },
     {
       "path": "supabase/functions/_shared/bling_token.ts",
@@ -281,8 +281,12 @@
       "sha256": "b7f5c01cc15a976b74ced0e56ec2615b6fa927d10df1bc93af838bd391a6ab18"
     },
     {
+      "path": "supabase/functions/_shared/assistente/engenharia_comandos.ts",
+      "sha256": "6a2fd179d72b3f72f9fc7de223eb931f8268c538a466b241ca50d4424246af83"
+    },
+    {
       "path": "supabase/functions/_shared/assistente/chat.ts",
-      "sha256": "6e9e1376c2565ca587b9782b2c18978f9d117f01ece6804d916f066e4a0eadce"
+      "sha256": "a39f96ac5e74b57ac35e988b89f0b0e4db687581f6cb9f3792d6687eeb40883a"
     },
     {
       "path": "supabase/functions/_shared/ia/adaptadores_stream.ts",

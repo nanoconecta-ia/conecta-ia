@@ -1,5 +1,6 @@
 // Ficha automática do produto: monta os blocos do padrão (código, título, veículos, compatibilidade) só com dado confirmado.
 // Nada é inventado: sem aplicação aprovada a ficha diz "a confirmar". Puro e testável.
+export interface EspecificacaoPublica {campo:string;rotulo:string;valor:string}
 export interface FichaVeiculo { modelo: string; motor: string | null; de: number | null; ate: number | null; tipo: string | null }
 export interface FichaProduto { nome: string; sku: string; marca: string | null; preco: number | null; descricao: string | null; imagem: string | null; whatsapp: string | null }
 export interface Ficha {

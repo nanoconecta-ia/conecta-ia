@@ -13,9 +13,10 @@ import { iconeMAParaPeca } from "../lib/maIcones.ts";
 import { iconeDaCategoria } from "../lib/icones.ts";
 import { qualidadeFila, type BaseQualidadeFila } from "../lib/qualidadeFila.ts";
 
-type Item = {id:string;produto_id:string;campo:string;valor:unknown;fonte:string|null;confianca:number|null;status:string};
-type Codigo = {id:string;produto_id:string;tipo:string;valor:string;status:string;fonte:string|null};
-type Aplicacao = {id:string;produto_id:string;modelo:string;motorizacao:string|null;ano_inicial:number|null;ano_final:number|null;status:string;fonte:string|null;codigo_oem:string|null};
+type RastroProposta = {mcp_tarefa_id?:string|null;mcp_tentativa?:number|null;coletado_em?:string|null;confianca?:number|null};
+type Item = RastroProposta & {id:string;produto_id:string;campo:string;valor:unknown;fonte:string|null;confianca:number|null;status:string};
+type Codigo = RastroProposta & {id:string;produto_id:string;tipo:string;valor:string;status:string;fonte:string|null};
+type Aplicacao = RastroProposta & {id:string;produto_id:string;modelo:string;motorizacao:string|null;ano_inicial:number|null;ano_final:number|null;status:string;fonte:string|null;codigo_oem:string|null};
 type Imagem = {id:string;produto_id:string;aprovada:boolean;tipo:string;origem:string|null};
 type No = {id:string;nome:string;slug:string;pai_id:string|null};
 type Produto = BaseQualidadeFila & {id:string;bling_id:string|null;taxonomia_no_id:string|null;categoria_bling_id:string|null;publicado:boolean;estoque:number|null;sincronizado_em:string|null};
@@ -23,6 +24,13 @@ type TarefaMcp = {id:string;produto_id:string;status:string;tentativas:number;cr
 type Dados = {tarefas:TarefaMcp[];produtos:Produto[];itens:Item[];codigos:Codigo[];aplicacoes:Aplicacao[];imagens:Imagem[];nos:No[]};
 const texto=(v:unknown)=>v==null||v===""?"Pendente":typeof v==="string"?v:JSON.stringify(v);
 const txt=(v:unknown)=>texto(v).replace(/<[^>]*>/g," ").replace(/&nbsp;/gi," ");
+function RastroDaProposta({r}:{r:RastroProposta}){
+ const data=r.coletado_em?new Date(r.coletado_em):null;
+ return <span className="suave" style={{display:"block",overflowWrap:"anywhere",fontSize:"0.8rem"}}>
+  {data&&Number.isFinite(data.getTime())?<span>Coleta: {data.toLocaleDateString("pt-BR")} · </span>:<span>Data não informada · </span>}
+  {r.mcp_tarefa_id?<span title={r.mcp_tarefa_id}>Tarefa MCP: {r.mcp_tarefa_id} · tentativa {r.mcp_tentativa??"não informada"}</span>:<span>Sem vínculo MCP registrado</span>}
+ </span>;
+}
 const cores={vermelho:"#B91C1C",amarelo:"#A16207",verde:"#15803D"} as const;
 const rotulos={vermelho:"Baixa / bloqueada",amarelo:"Incompleta",verde:"Completa nos critérios medidos"} as const;
 const COLS="id,bling_id,sku,nome,marca,gtin,descricao_curta,descricao_complementar,peso_kg,largura_cm,altura_cm,profundidade_cm,situacao,taxonomia_no_id,categoria_bling_id,publicado,estoque,sincronizado_em";
@@ -38,9 +46,9 @@ async function paginas<T>(buscar:(inicio:number,fim:number)=>PromiseLike<{data:u
 }
 async function lerFila(lojaId:string):Promise<Dados>{
  const [pend,codPend,appPend,imgPend,nos,tarefas]=await Promise.all([
-  paginas<Item>((a,b)=>supabase.from("produto_enriquecimento").select("id,produto_id,campo,valor,fonte,confianca,status").eq("loja_id",lojaId).eq("status","a_confirmar").order("id").range(a,b)),
-  paginas<Codigo>((a,b)=>supabase.from("produto_codigos").select("id,produto_id,tipo,valor,status,fonte").eq("loja_id",lojaId).eq("status","a_confirmar").order("id").range(a,b)),
-  paginas<Aplicacao>((a,b)=>supabase.from("produto_aplicacoes").select("id,produto_id,modelo,motorizacao,ano_inicial,ano_final,status,fonte,codigo_oem").eq("loja_id",lojaId).eq("status","a_confirmar").order("id").range(a,b)),
+  paginas<Item>((a,b)=>supabase.from("produto_enriquecimento").select("id,produto_id,campo,valor,fonte,confianca,status,coletado_em,mcp_tarefa_id,mcp_tentativa").eq("loja_id",lojaId).eq("status","a_confirmar").order("id").range(a,b)),
+  paginas<Codigo>((a,b)=>supabase.from("produto_codigos").select("id,produto_id,tipo,valor,status,fonte,confianca,coletado_em,mcp_tarefa_id,mcp_tentativa").eq("loja_id",lojaId).eq("status","a_confirmar").order("id").range(a,b)),
+  paginas<Aplicacao>((a,b)=>supabase.from("produto_aplicacoes").select("id,produto_id,modelo,motorizacao,ano_inicial,ano_final,status,fonte,codigo_oem,confianca,coletado_em,mcp_tarefa_id,mcp_tentativa").eq("loja_id",lojaId).eq("status","a_confirmar").order("id").range(a,b)),
   paginas<Imagem>((a,b)=>supabase.from("produto_imagens").select("id,produto_id,aprovada,tipo,origem").eq("loja_id",lojaId).eq("aprovada",false).is("removida_em",null).order("id").range(a,b)),
   paginas<No>((a,b)=>supabase.from("taxonomia_nos").select("id,nome,slug,pai_id").order("id").range(a,b)),
   paginas<TarefaMcp>((a,b)=>supabase.from("enriquecimento_tarefas").select("id,produto_id,status,tentativas,criado_em,lease_ate").eq("loja_id",lojaId).like("tipo","mcp:cadastro%").order("criado_em",{ascending:false}).order("id").range(a,b))
@@ -53,9 +61,9 @@ async function lerFila(lojaId:string):Promise<Dados>{
   const lote=ids.slice(i,i+50);
   const [p,e,c,a,m]=await Promise.all([
    paginas<Produto>((x,y)=>supabase.from("produtos").select(COLS).eq("loja_id",lojaId).in("id",lote).order("id").range(x,y)),
-   paginas<Item>((x,y)=>supabase.from("produto_enriquecimento").select("id,produto_id,campo,valor,fonte,confianca,status").eq("loja_id",lojaId).in("produto_id",lote).order("id").range(x,y)),
-   paginas<Codigo>((x,y)=>supabase.from("produto_codigos").select("id,produto_id,tipo,valor,status,fonte").eq("loja_id",lojaId).in("produto_id",lote).order("id").range(x,y)),
-   paginas<Aplicacao>((x,y)=>supabase.from("produto_aplicacoes").select("id,produto_id,modelo,motorizacao,ano_inicial,ano_final,status,fonte,codigo_oem").eq("loja_id",lojaId).in("produto_id",lote).order("id").range(x,y)),
+   paginas<Item>((x,y)=>supabase.from("produto_enriquecimento").select("id,produto_id,campo,valor,fonte,confianca,status,coletado_em,mcp_tarefa_id,mcp_tentativa").eq("loja_id",lojaId).in("produto_id",lote).order("id").range(x,y)),
+   paginas<Codigo>((x,y)=>supabase.from("produto_codigos").select("id,produto_id,tipo,valor,status,fonte,confianca,coletado_em,mcp_tarefa_id,mcp_tentativa").eq("loja_id",lojaId).in("produto_id",lote).order("id").range(x,y)),
+   paginas<Aplicacao>((x,y)=>supabase.from("produto_aplicacoes").select("id,produto_id,modelo,motorizacao,ano_inicial,ano_final,status,fonte,codigo_oem,confianca,coletado_em,mcp_tarefa_id,mcp_tentativa").eq("loja_id",lojaId).in("produto_id",lote).order("id").range(x,y)),
    paginas<Imagem>((x,y)=>supabase.from("produto_imagens").select("id,produto_id,aprovada,tipo,origem").eq("loja_id",lojaId).in("produto_id",lote).is("removida_em",null).order("id").range(x,y))
   ]);
   dados.produtos.push(...p);dados.itens.push(...e);dados.codigos.push(...c);dados.aplicacoes.push(...a);dados.imagens.push(...m);
@@ -167,9 +175,9 @@ export function Fila({loja,usuarioId}:{loja:Loja;usuarioId?:string}){
    {ficha.tarefa&&(ficha.tarefa.status==="na_fila"||ficha.tarefa.status==="reivindicada")&&<button type="button" className="sec" disabled={!pode||envio||!podeEncerrarReservaMcp(ficha.tarefa,agoraMcp)} onClick={()=>void encerrarMcp(ficha.tarefa!)}>Encerrar tarefa pendente ou vencida</button>}
    <button disabled={!pode||envio||!agenteMcp||ficha.p.situacao!=="A"||!ficha.p.sku} onClick={()=>void compartilharMcp(ficha.p.id)}>Enriquecer este produto via plugin MCP</button><h3>Dados atuais no espelho</h3><dl className="catalogo-ficha-campos">{[["Marca",ficha.p.marca],["GTIN/EAN",ficha.p.gtin],["Categoria Bling",ficha.p.categoria_bling_id],["Taxonomia",ficha.nos.map(n=>n.nome).join(" › ")],["Peso (kg)",ficha.p.peso_kg],["Largura (cm)",ficha.p.largura_cm],["Altura (cm)",ficha.p.altura_cm],["Profundidade (cm)",ficha.p.profundidade_cm],["Saldo espelhado",ficha.p.estoque],["Última sincronização",ficha.p.sincronizado_em]].map(([n,v])=><div key={n}><dt>{n}</dt><dd>{texto(v)}</dd></div>)}</dl>
    <h4>Descrição curta</h4><p>{txt(ficha.p.descricao_curta)}</p><h4>Descrição complementar</h4><p>{txt(ficha.p.descricao_complementar)}</p>
-   <h3>Propostas de campos — antes e depois</h3><div className="rolagem"><table><thead><tr><th>Campo</th><th>Atual</th><th>Proposto</th><th>Fonte / confiança</th><th>Decisão</th></tr></thead><tbody>{ficha.itens.filter(i=>i.status==="a_confirmar").map(i=><tr key={i.id}><td>{i.campo}</td><td>{txt((ficha.p as unknown as Record<string,unknown>)[({marca_peca:"marca",descricao_longa:"descricao_complementar",categoria_sugerida:"categoria_bling_id"} as Record<string,string>)[i.campo]??i.campo])}</td><td>{txt(i.valor)}</td><td>{i.fonte??"Sem fonte"} · {i.confianca==null?"—":Math.round(i.confianca*100)+"%"}</td><td><button disabled={!pode||!!ocupado||!i.fonte} onClick={()=>void decidir(i.id,"aprovar")}>Aprovar</button><button className="perigo" disabled={!pode||!!ocupado} onClick={()=>void decidir(i.id,"rejeitar")}>Rejeitar</button></td></tr>)}</tbody></table></div>
-   <h3>Códigos e intercâmbios</h3>{ficha.codigos.length?ficha.codigos.map(c=><p key={c.id}><strong>{c.tipo}: {c.valor}</strong> · {c.status} · {c.fonte??"Sem fonte"}</p>):<p>Nenhum código registrado.</p>}
-   <h3>Aplicações veiculares</h3>{ficha.aplicacoes.length?ficha.aplicacoes.map(a=><p key={a.id}><strong>{a.modelo} · {a.motorizacao??"Motor pendente"}</strong> · {a.ano_inicial??"?"}–{a.ano_final??"não comprovado"} · {a.status} · OEM {a.codigo_oem??"pendente"} · {a.fonte??"Sem fonte"}</p>):<p>Nenhuma aplicação registrada.</p>}
+   <h3>Propostas de campos — antes e depois</h3><div className="rolagem"><table><thead><tr><th>Campo</th><th>Atual</th><th>Proposto</th><th>Fonte / confiança</th><th>Decisão</th></tr></thead><tbody>{ficha.itens.filter(i=>i.status==="a_confirmar").map(i=><tr key={i.id}><td>{i.campo}</td><td>{txt((ficha.p as unknown as Record<string,unknown>)[({marca_peca:"marca",descricao_longa:"descricao_complementar",categoria_sugerida:"categoria_bling_id"} as Record<string,string>)[i.campo]??i.campo])}</td><td>{txt(i.valor)}</td><td>{i.fonte??"Sem fonte"} · {i.confianca==null?"—":Math.round(i.confianca*100)+"%"}<RastroDaProposta r={i}/></td><td><button disabled={!pode||!!ocupado||!i.fonte} onClick={()=>void decidir(i.id,"aprovar")}>Aprovar</button><button className="perigo" disabled={!pode||!!ocupado} onClick={()=>void decidir(i.id,"rejeitar")}>Rejeitar</button></td></tr>)}</tbody></table></div>
+   <h3>Códigos e intercâmbios</h3>{ficha.codigos.length?ficha.codigos.map(c=><p key={c.id}><strong>{c.tipo}: {c.valor}</strong> · {c.status} · {c.fonte??"Sem fonte"} · {c.confianca==null?"Confiança não informada":Math.round(c.confianca*100)+"%"}<RastroDaProposta r={c}/></p>):<p>Nenhum código registrado.</p>}
+   <h3>Aplicações veiculares</h3>{ficha.aplicacoes.length?ficha.aplicacoes.map(a=><p key={a.id}><strong>{a.modelo} · {a.motorizacao??"Motor pendente"}</strong> · {a.ano_inicial??"?"}–{a.ano_final??"não comprovado"} · {a.status} · OEM {a.codigo_oem??"pendente"} · {a.fonte??"Sem fonte"} · {a.confianca==null?"Confiança não informada":Math.round(a.confianca*100)+"%"}<RastroDaProposta r={a}/></p>):<p>Nenhuma aplicação registrada.</p>}
    <p className="suave">Códigos e aplicações são exibidos com o estado real; a homologação técnica permanece no fluxo autorizado.</p>
    <GaleriaProduto key={ficha.p.id} loja={loja} produtoId={ficha.p.id} sku={ficha.p.sku??null} aoDecidir={recarregar}/>
    <a href={"#/studio?produto="+encodeURIComponent(ficha.p.id)}>Abrir Studio do produto</a>

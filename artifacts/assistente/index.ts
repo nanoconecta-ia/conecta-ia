@@ -7479,6 +7479,7 @@ const ALIASES_ASSISTENTE = {
     ver_produto: "conecta.catalogo.ver",
     itens_pendentes: "conecta.enriquecimento.pendentes",
     buscar_taxonomia: "engenharia.taxonomia.buscar",
+    buscar_oem_catalogo: "engenharia.oem.buscar",
     status_bling: "bling.status.consultar",
     listar_plugins: "conecta.plugins.listar",
     chamar_plugin: "conecta.plugins.chamar",
@@ -7623,6 +7624,23 @@ const FERRAMENTAS_DO_ASSISTENTE = [
                     maximum: 20
                 }
             }
+        }
+    },
+    {
+        name: "buscar_oem_catalogo",
+        description: "Consulta o catálogo técnico aprovado por código OEM completo, com fontes e vínculos. Menções no cadastro não comprovam aplicação. Não pesquisa EPC externo nem confirma ausência no ERP.",
+        input_schema: {
+            type: "object",
+            properties: {
+                codigo: {
+                    type: "string",
+                    maxLength: 40
+                }
+            },
+            required: [
+                "codigo"
+            ],
+            additionalProperties: false
         }
     },
     {
@@ -8117,6 +8135,24 @@ async function executarFerramenta(nome, entrada, c) {
                 const { data } = await c.usuario.from("produto_enriquecimento").select("campo, valor, fonte, confianca, coletado_em").eq("loja_id", c.lojaId).eq("status", "a_confirmar").limit(lim(e.limite));
                 return data ?? [];
             }
+        case "buscar_oem_catalogo":
+            {
+                if (!c.conector) return {
+                    erro: "Catálogo técnico indisponível neste contexto."
+                };
+                const codigo = typeof e.codigo === "string" ? e.codigo.trim() : "";
+                if (codigo.length > 40 || !/^[A-Za-z0-9 .\/-]+$/.test(codigo) || codigo.replace(/[^A-Za-z0-9]/g, "").length < 5) return {
+                    erro: "Informe o código OEM completo."
+                };
+                const r = await despachar("engenharia.oem.buscar", {
+                    codigo,
+                    incluir_a_confirmar: false
+                }, c.conector);
+                return r.ok ? r.resultado : {
+                    erro: r.erro,
+                    decisao: r.decisao
+                };
+            }
         case "buscar_taxonomia":
             {
                 const t = seguro(txt(e.texto));
@@ -8457,45 +8493,48 @@ function dadosSupabase(c, lojaId) {
             if (modo === "pesquisa") {
                 const grupos = new Map();
                 const max = lim(limite, 10, 50);
-                for(let offset = 0; offset < 10000 && grupos.size < max; offset += 200){
+                for(let offset = 0; offset < 10000; offset += 200){
                     const r = await c.from("enriquecimento_tarefas").select("id, produto_id, tipo, status, criado_em").eq("loja_id", lojaId).eq("status", "na_fila").order("criado_em").order("id").range(offset, offset + 199);
-                    if (r.error || !Array.isArray(r.data)) throw new Error("Fila de pesquisa indisponível.");
+                    if (r.error || !Array.isArray(r.data)) throw new Error("Fila de pesquisa indisponivel.");
                     for (const t of r.data){
                         if (grupos.has(t.produto_id)) grupos.get(t.produto_id).push(t);
-                        else if (grupos.size < max) grupos.set(t.produto_id, [
+                        else grupos.set(t.produto_id, [
                             t
                         ]);
                     }
                     if (r.data.length < 200) break;
-                    if (offset === 9800 && grupos.size < max) throw new Error("Cobertura da fila de pesquisa insuficiente.");
+                    if (offset === 9800) throw new Error("Cobertura da fila de pesquisa insuficiente.");
                 }
                 if (!grupos.size) return [];
                 const ids = [
                     ...grupos.keys()
                 ];
-                const [p, pausas] = await Promise.all([
-                    c.from("produtos").select("id, bling_id, sku, nome, situacao, taxonomia_no_id").eq("loja_id", lojaId).in("id", ids),
-                    c.from("produto_automacao").select("produto_id").eq("loja_id", lojaId).eq("pausado", true).in("produto_id", ids)
-                ]);
-                if (p.error || pausas.error || !Array.isArray(p.data) || !Array.isArray(pausas.data)) throw new Error("Identidade ou pausas da fila indisponíveis.");
-                const porId = new Map(p.data.map((v)=>[
-                        v.id,
-                        v
-                    ]));
-                const bloqueados = new Set(pausas.data.map((v)=>v.produto_id));
-                return ids.map((id)=>{
+                const porId = new Map();
+                const bloqueados = new Set();
+                for(let offset = 0; offset < ids.length; offset += 100){
+                    const lote = ids.slice(offset, offset + 100);
+                    const [p, pausas] = await Promise.all([
+                        c.from("produtos").select("id, bling_id, sku, nome, situacao, taxonomia_no_id").eq("loja_id", lojaId).in("id", lote),
+                        c.from("produto_automacao").select("produto_id").eq("loja_id", lojaId).eq("pausado", true).in("produto_id", lote)
+                    ]);
+                    if (p.error || pausas.error || !Array.isArray(p.data) || !Array.isArray(pausas.data)) throw new Error("Identidade ou pausas da fila indisponíveis.");
+                    for (const v of p.data)porId.set(v.id, v);
+                    for (const v of pausas.data)bloqueados.add(v.produto_id);
+                }
+                const resultados = ids.map((id)=>{
                     const produto = porId.get(id);
-                    if (!produto) throw new Error("Tarefa sem produto identificável nesta loja.");
+                    if (!produto) throw new Error("Tarefa sem produto identificavel nesta loja.");
                     return {
                         produto,
                         tarefas: grupos.get(id),
-                        elegivel: produto.situacao === "A" && !!produto.sku && !!produto.bling_id && !bloqueados.has(id),
+                        elegivel: produto.situacao === "A" && typeof produto.sku === "string" && !!produto.sku.trim() && !!produto.bling_id && !bloqueados.has(id),
                         pausado: bloqueados.has(id),
-                        aviso: "Consulta de tarefas; nenhuma reivindicação, aprovação ou execução realizada."
+                        aviso: "Elegibilidade preliminar; o Porteiro revalida identidade, conflitos e autorizacao na reivindicacao. Nenhuma execucao realizada."
                     };
                 });
+                return resultados.sort((a, b)=>Number(b.elegivel) - Number(a.elegivel)).slice(0, max);
             }
-            const r = await c.from("produto_enriquecimento").select("id, produto_id, campo, valor, fonte, confianca, coletado_em").eq("loja_id", lojaId).eq("status", "a_confirmar").order("id").limit(lim(limite, 10, 50));
+            const r = await c.from("produto_enriquecimento").select("id, produto_id, campo, valor, fonte, confianca, coletado_em, status, mcp_tarefa_id, mcp_tentativa").eq("loja_id", lojaId).eq("status", "a_confirmar").order("id").limit(lim(limite, 10, 50));
             if (r.error || !Array.isArray(r.data)) throw new Error("Fila de aprovação indisponível.");
             const ids = [
                 ...new Set(r.data.map((v)=>v.produto_id))
@@ -10283,6 +10322,188 @@ async function executarAuxiliarPublico(p) {
 return { AUXILIAR_PROVEDOR: AUXILIAR_PROVEDOR, AUXILIAR_HOSTS: AUXILIAR_HOSTS, cotaAuxiliarPermitida: cotaAuxiliarPermitida, urlAuxiliarPermitida: urlAuxiliarPermitida, podeTrocarParaAuxiliar: podeTrocarParaAuxiliar, executarAuxiliarPublico: executarAuxiliarPublico };
 })();
 
+// ---------- supabase/functions/_shared/assistente/engenharia_comandos.ts ----------
+const __m71 = (() => {
+const planos = {
+    TAXONOMIA: {
+        secoes: [
+            "sistema",
+            "familia",
+            "categoria",
+            "no_taxonomia"
+        ],
+        ferramentas: [
+            "buscar_taxonomia",
+            "buscar_dados_tecnicos_web"
+        ]
+    },
+    MANUFATURA: {
+        secoes: [
+            "nome_comercial",
+            "marca_peca",
+            "descricao_tecnica",
+            "unidade",
+            "referencias"
+        ],
+        ferramentas: [
+            "buscar_taxonomia",
+            "buscar_dados_tecnicos_web"
+        ]
+    },
+    ENRIQUECIMENTO: {
+        secoes: [
+            "identidade",
+            "taxonomia",
+            "cadastro",
+            "oem",
+            "aplicacoes",
+            "especificacoes",
+            "logistica",
+            "midias",
+            "seo"
+        ],
+        ferramentas: [
+            "buscar_taxonomia",
+            "buscar_oem_catalogo",
+            "buscar_dados_tecnicos_web",
+            "buscar_imagem_web"
+        ]
+    },
+    CATALOGO: {
+        secoes: [
+            "oem",
+            "epc",
+            "aplicacoes",
+            "diagramas"
+        ],
+        ferramentas: [
+            "buscar_oem_catalogo",
+            "buscar_dados_tecnicos_web",
+            "buscar_imagem_web"
+        ]
+    },
+    APLICACAO: {
+        secoes: [
+            "montadora",
+            "modelo",
+            "motor",
+            "versao",
+            "transmissao",
+            "periodo_brasil"
+        ],
+        ferramentas: [
+            "buscar_dados_tecnicos_web"
+        ]
+    },
+    INTERCAMBIO: {
+        secoes: [
+            "referencias_cruzadas",
+            "restricoes"
+        ],
+        ferramentas: [
+            "buscar_oem_catalogo",
+            "buscar_dados_tecnicos_web"
+        ]
+    },
+    LOGISTICA: {
+        secoes: [
+            "peso_liquido",
+            "peso_bruto",
+            "dimensoes",
+            "embalagem"
+        ],
+        ferramentas: [
+            "buscar_dados_tecnicos_web"
+        ]
+    },
+    VISUAL: {
+        secoes: [
+            "foto_real",
+            "diagramas",
+            "direitos"
+        ],
+        ferramentas: [
+            "buscar_imagem_web",
+            "buscar_dados_tecnicos_web"
+        ]
+    },
+    SEO: {
+        secoes: [
+            "titulo",
+            "descricao",
+            "slug",
+            "palavras_chave"
+        ],
+        ferramentas: [
+            "buscar_dados_tecnicos_web"
+        ]
+    },
+    VALIDAR: {
+        secoes: [
+            "fontes",
+            "conflitos",
+            "pendencias"
+        ],
+        ferramentas: [
+            "buscar_taxonomia",
+            "buscar_dados_tecnicos_web"
+        ]
+    },
+    META: {
+        secoes: [
+            "identidade",
+            "taxonomia",
+            "cadastro",
+            "oem",
+            "epc",
+            "aplicacoes",
+            "intercambio",
+            "especificacoes",
+            "logistica",
+            "midias",
+            "seo",
+            "validacao"
+        ],
+        ferramentas: [
+            "buscar_taxonomia",
+            "buscar_oem_catalogo",
+            "buscar_dados_tecnicos_web",
+            "buscar_imagem_web"
+        ]
+    }
+};
+function planejarComandoEngenharia(texto) {
+    const m = /^\/([\p{L}]+)(?=\s|$)/u.exec(texto.trim());
+    if (!m) return null;
+    const comando = m[1].normalize("NFD").replace(/\p{M}/gu, "").toUpperCase();
+    if (!Object.hasOwn(planos, comando)) return null;
+    const id = comando;
+    return {
+        comando: id,
+        modo: "pesquisa_previa",
+        secoes: planos[id].secoes,
+        ferramentas: planos[id].ferramentas,
+        persistencia: "exige_tarefa_autorizada"
+    };
+}
+function ferramentasComando(plano, disponiveis) {
+    return plano.ferramentas.filter((nome)=>disponiveis.includes(nome));
+}
+function instrucaoComando(plano) {
+    return [
+        "COMANDO DE ENGENHARIA: /" + plano.comando + ". Modo pesquisa previa, somente leitura.",
+        "Organize a resposta nas secoes: " + plano.secoes.join(", ") + ".",
+        "Identifique a referencia OEM separadamente do SKU e da marca comercial. Nao presuma identidade, aplicacao ou equivalencia.",
+        "Para cada dado, cite valor, unidade se pertinente, URL ou documento consultado, data, confianca e situacao a_confirmar. Snippets e imagens sao pistas, nao validacao.",
+        "Se houver codigo OEM completo e buscar_oem_catalogo estiver disponivel, consulte primeiro o catalogo aprovado. Resultado vazio nao comprova ausencia no ERP. EPC externo exige documento, versao, posicao do diagrama e codigo conferidos; resultado web e imagem sao apenas candidatos.",
+        "Sem fonte, declare desconhecido; nao invente medidas, anos ou links.",
+        "Nao declare proposta persistida, cadastro aprovado ou publicacao. Persistencia exige produto_id, tarefa_id e autorizacao pelo Porteiro. Nao consulte nem proponha valores comerciais ou alteracoes no ERP."
+    ].join("\n");
+}
+
+return { planejarComandoEngenharia: planejarComandoEngenharia, ferramentasComando: ferramentasComando, instrucaoComando: instrucaoComando };
+})();
+
 // ---------- supabase/functions/_shared/assistente/chat.ts ----------
 const __m61 = (() => {
 const { categoriaDoStatus: categoriaDoStatus, linhaLog: linhaLog, novoRequestId: novoRequestId } = __m52;
@@ -10297,6 +10518,7 @@ const { consultaPublicaEconomica: consultaPublicaEconomica, planoLimites: planoL
 const { AUXILIAR_PROVEDOR: AUXILIAR_PROVEDOR, podeTrocarParaAuxiliar: podeTrocarParaAuxiliar, executarAuxiliarPublico: executarAuxiliarPublico, urlAuxiliarPermitida: urlAuxiliarPermitida, cotaAuxiliarPermitida: cotaAuxiliarPermitida } = __m70;
 const { CONSULTAR_PRODUTO: CONSULTAR_PRODUTO, consultarProduto: consultarProduto } = __m64;
 const { gerarFichaSemLLM: gerarFichaSemLLM } = __m65;
+const { planejarComandoEngenharia: planejarComandoEngenharia, ferramentasComando: ferramentasComando, instrucaoComando: instrucaoComando } = __m71;
 const { executarFerramenta: executarFerramenta, FERRAMENTAS: FERRAMENTAS, SISTEMA: SISTEMA } = __m13;
 const { configSearxngOuNulo: configSearxngOuNulo } = __m7;
 const { configFirecrawlDaLoja: configFirecrawlDaLoja } = __m4;
@@ -10743,6 +10965,7 @@ async function atenderChat(c, ctx) {
         codigo: turno?.estado ?? "turno_recusado",
         conversa_id: turno?.conversa_id
     }, 409);
+    const comandoEngenharia = planejarComandoEngenharia(c.texto);
     const chamadas = [];
     const evidencias = [];
     const tentativas = [];
@@ -10777,6 +11000,7 @@ async function atenderChat(c, ctx) {
         desfecho: "falhou",
         request_id: requestId
     };
+    if (comandoEngenharia) meta.engenharia = comandoEngenharia;
     const rodar = async (prov)=>{
         const { data: rows, error } = await admin.rpc("ia_chave_ativa", {
             p_loja: loja.id,
@@ -10812,7 +11036,13 @@ async function atenderChat(c, ctx) {
             meta.anexos = resumoParaRegistro(anexos);
         }
         modelo = modeloDaChave(k);
-        const economico = consultaPublicaEconomica(c.texto, anexos.length);
+        const economico = !comandoEngenharia && consultaPublicaEconomica(c.texto, anexos.length);
+        const permitidasEngenharia = comandoEngenharia ? ferramentasComando(comandoEngenharia, !ativo("chat_consulta_bling") ? [] : prov === PROVEDOR_FREE ? FERRAMENTAS_FREE : [
+            "buscar_taxonomia",
+            "buscar_oem_catalogo",
+            "buscar_dados_tecnicos_web",
+            "buscar_imagem_web"
+        ]) : null;
         const perfil = planoLimites(prov, k.base_url, economico);
         if (economico) meta.modo_economico = "glossario_publico_sem_historico";
         meta.host_provedor = prov === PROVEDOR_FREE ? "openrouter.ai" : prov === "openai" ? "api.openai.com" : prov === "compativel_openai" ? new URL(k.base_url).hostname : prov === "claude" ? "api.anthropic.com" : "generativelanguage.googleapis.com";
@@ -10835,7 +11065,7 @@ async function atenderChat(c, ctx) {
                     content: c.texto
                 }
             ] : mensagens,
-            sistema: economico ? PROMPT_PUBLICO_ECONOMICO : `${SISTEMA}${prov === PROVEDOR_FREE ? `\n${SISTEMA_FREE}` : ""}\nLoja: ${loja.nome}. A ferramenta buscar_imagem_web e a pesquisa tecnica devolvem somente links candidatos com pagina de origem, se houver provedor configurado. Elas nao provam identidade, aplicacao nem direito de uso; nao publique nem invente imagens. Neste fluxo existem bling_consultar_produto (leitura), as de leitura do catálogo espelhado (resumo_loja, listar_produtos, ver_produto) e as ferramentas de PROPOSTA bling_categorias, bling_propor_categoria, bling_propor_trocar_categoria, bling_propor_reativar_produto, bling_propor_ajuste_produto, bling_propor_alterar_preco (preço de venda) e bling_propor_cadastro_produto (produto novo): nenhuma grava no Bling, o lojista aprova a versão exata depois na Central de Inteligência. Cite origem (API ou espelho) e data; não confunda dado simulado com real. Valores ausentes permanecem desconhecidos.\n${REGRA_CATALOGO}\nREGRAS DA BUSCA: a ferramenta devolve os campos candidatos (com origem, situação e achado_por), fontes e conclusao. Relate TODOS os candidatos, inclusive excluídos e inativos, sem fundi-los. Se lista_parcial for true, diga que a lista é parcial e quantos foram omitidos (total_candidatos). conclusao.ausencia_nos_filtros_pesquisados=true significa APENAS zero resultados nos filtros descritos em conclusao.escopo (SKU, nome, GTIN se válido), nunca prova de inexistência no ERP: cite o escopo e o que não foi coberto (descrição, marca/fabricante, código do fornecedor). Ausência no espelho nunca prova ausência no ERP. Nunca recomende nem prepare criar cadastro de PRODUTO com base em ausência (proposta de categoria é outro fluxo). Se a ferramenta falhar ou vier "NÃO CONCLUÍDA", diga que a consulta não foi concluída e não afirme resultado. Respostas curtas: termine sempre a frase.${anexos.length ? `\n${REGRAS_ANEXO}` : ""}`,
+            sistema: economico ? PROMPT_PUBLICO_ECONOMICO : `${SISTEMA}${prov === PROVEDOR_FREE ? `\n${SISTEMA_FREE}` : ""}\nLoja: ${loja.nome}. A ferramenta buscar_imagem_web e a pesquisa tecnica devolvem somente links candidatos com pagina de origem, se houver provedor configurado. Elas nao provam identidade, aplicacao nem direito de uso; nao publique nem invente imagens. Neste fluxo existem bling_consultar_produto (leitura), as de leitura do catálogo espelhado (resumo_loja, listar_produtos, ver_produto) e as ferramentas de PROPOSTA bling_categorias, bling_propor_categoria, bling_propor_trocar_categoria, bling_propor_reativar_produto, bling_propor_ajuste_produto, bling_propor_alterar_preco (preço de venda) e bling_propor_cadastro_produto (produto novo): nenhuma grava no Bling, o lojista aprova a versão exata depois na Central de Inteligência. Cite origem (API ou espelho) e data; não confunda dado simulado com real. Valores ausentes permanecem desconhecidos.\n${REGRA_CATALOGO}\nREGRAS DA BUSCA: a ferramenta devolve os campos candidatos (com origem, situação e achado_por), fontes e conclusao. Relate TODOS os candidatos, inclusive excluídos e inativos, sem fundi-los. Se lista_parcial for true, diga que a lista é parcial e quantos foram omitidos (total_candidatos). conclusao.ausencia_nos_filtros_pesquisados=true significa APENAS zero resultados nos filtros descritos em conclusao.escopo (SKU, nome, GTIN se válido), nunca prova de inexistência no ERP: cite o escopo e o que não foi coberto (descrição, marca/fabricante, código do fornecedor). Ausência no espelho nunca prova ausência no ERP. Nunca recomende nem prepare criar cadastro de PRODUTO com base em ausência (proposta de categoria é outro fluxo). Se a ferramenta falhar ou vier "NÃO CONCLUÍDA", diga que a consulta não foi concluída e não afirme resultado. Respostas curtas: termine sempre a frase.${anexos.length ? `\n${REGRAS_ANEXO}` : ""}${comandoEngenharia ? `\n${instrucaoComando(comandoEngenharia)}` : ""}`,
             maxPassos: economico ? 1 : 5,
             maxTokens: economico ? 480 : 1536,
             aoTexto: ctx.aoTexto ? (delta)=>{
@@ -10843,7 +11073,7 @@ async function atenderChat(c, ctx) {
                 ctx.aoTexto?.(delta);
             } : undefined,
             adaptadorStream: ctx.aoTexto && !anexos.length ? ctx.adaptadorStream?.(tipoLlm) : undefined,
-            ferramentas: economico ? [] : prov === PROVEDOR_FREE ? ativo("chat_consulta_bling") ? [
+            ferramentas: permitidasEngenharia ? FERRAMENTAS.filter((f)=>permitidasEngenharia.includes(f.name)) : economico ? [] : prov === PROVEDOR_FREE ? ativo("chat_consulta_bling") ? [
                 CONSULTAR_PRODUTO,
                 ...FERRAMENTAS.filter((f)=>FERRAMENTAS_CATALOGO.includes(f.name))
             ] : [] : ativo("chat_consulta_bling") ? [
@@ -10871,7 +11101,8 @@ async function atenderChat(c, ctx) {
             executar: async (nome, entrada)=>{
                 const t0 = Date.now();
                 try {
-                    if (!ativo("chat_consulta_bling") || prov === PROVEDOR_FREE && !FERRAMENTAS_FREE.includes(nome) || nome !== CONSULTAR_PRODUTO.name && !FERRAMENTAS_PROPOSTA_BLING.includes(nome) && !FERRAMENTAS_PESQUISA.includes(nome) && !FERRAMENTAS_CATALOGO.includes(nome)) throw new Error("Ferramenta não permitida.");
+                    if (permitidasEngenharia && !permitidasEngenharia.includes(nome)) throw new Error("Ferramenta fora do escopo de engenharia.");
+                    if (!permitidasEngenharia && (!ativo("chat_consulta_bling") || prov === PROVEDOR_FREE && !FERRAMENTAS_FREE.includes(nome) || nome !== CONSULTAR_PRODUTO.name && !FERRAMENTAS_PROPOSTA_BLING.includes(nome) && !FERRAMENTAS_PESQUISA.includes(nome) && !FERRAMENTAS_CATALOGO.includes(nome))) throw new Error("Ferramenta não permitida.");
                     if (nome !== CONSULTAR_PRODUTO.name) {
                         const bling = new BlingLeituraReal(armazemSupabase(admin), loja.id, {
                             chaveCifra: chaveiro,
@@ -10980,6 +11211,7 @@ async function atenderChat(c, ctx) {
         });
         fimProv(prov);
         resposta = r.texto || "O provedor não retornou texto.";
+        if (comandoEngenharia) resposta += "\n\nPrévia de engenharia: nenhuma proposta foi persistida; dados técnicos aguardam validação pelo Porteiro.";
         Object.assign(meta, {
             desfecho: "ok",
             passos: r.passos,
@@ -11001,7 +11233,7 @@ async function atenderChat(c, ctx) {
             p_janela_s: 60
         });
         if (le || limitado !== true) throw new IaErro(429, "Limite temporário de perguntas.");
-        const saudacao = anexos.length === 0 ? saudacaoSemIA(c.texto) : null;
+        const saudacao = !comandoEngenharia && anexos.length === 0 ? saudacaoSemIA(c.texto) : null;
         if (saudacao) {
             resposta = saudacao;
             meta.ia = false;
@@ -11026,7 +11258,7 @@ async function atenderChat(c, ctx) {
                 automatico = false;
             }
         }
-        if (podeTrocarParaFree({
+        if (!comandoEngenharia && podeTrocarParaFree({
             provedor,
             erro: e,
             iniciouChamadaProvedor,
@@ -11060,7 +11292,7 @@ async function atenderChat(c, ctx) {
                 erroFinal = e2;
             }
         }
-        if (!respondidoPeloGratuito && provedor === PROVEDOR_FREE) {
+        if (!comandoEngenharia && !respondidoPeloGratuito && provedor === PROVEDOR_FREE) {
             try {
                 const { data: aux, error: auxErro } = await admin.from("loja_chaves_ia").select("provedor,ativa,base_url,modelo,limite_mensal_tokens,tokens_mes,mes_ref").eq("loja_id", loja.id).eq("provedor", AUXILIAR_PROVEDOR).maybeSingle();
                 const elegivel = !auxErro && podeTrocarParaAuxiliar({
@@ -11124,7 +11356,7 @@ async function atenderChat(c, ctx) {
             }
         }
         if (!respondidoPeloGratuito) {
-            const livre = iniciouChamadaProvedor ? await tentarFallbackFree({
+            const livre = !comandoEngenharia && iniciouChamadaProvedor ? await tentarFallbackFree({
                 texto: c.texto,
                 provedor,
                 consentimento: c.consentimento_fallback_free === true,
@@ -11217,7 +11449,7 @@ return { FERRAMENTAS_PROPOSTA_BLING: FERRAMENTAS_PROPOSTA_BLING, FERRAMENTAS_PES
 })();
 
 // ---------- supabase/functions/_shared/ia/adaptadores_stream.ts ----------
-const __m71 = (() => {
+const __m72 = (() => {
 const { IaErro: IaErro, temAnexo: temAnexo } = __m6;
 const { urlPublicaSegura: urlPublicaSegura } = __m12;
 const { paradaClaude: paradaClaude, paradaGemini: paradaGemini, paradaOpenAI: paradaOpenAI } = __m11;
@@ -11752,7 +11984,7 @@ return { lerEventosSse: lerEventosSse, chamarClaudeStream: chamarClaudeStream, c
 })();
 
 // ---------- supabase/functions/_shared/assistente/streaming.ts ----------
-const __m72 = (() => {
+const __m73 = (() => {
 const quadro = (evento, dados)=>`event: ${evento}\ndata: ${JSON.stringify(dados)}\n\n`;
 function turnoComStreaming(turno, cors) {
     const enc = new TextEncoder();
@@ -11823,8 +12055,8 @@ const { listarProvedores: listarProvedores, modeloDaChave: modeloDaChave, valida
 const { MSG_SO_LOJISTA: MSG_SO_LOJISTA, podeDecidir: podeDecidir } = __m59;
 const { conteudoComAnexos: conteudoComAnexos, REGRAS_ANEXO: REGRAS_ANEXO, validarAnexos: validarAnexos } = __m60;
 const { atenderChat: atenderChat } = __m61;
-const { ADAPTADORES_STREAM: ADAPTADORES_STREAM } = __m71;
-const { turnoComStreaming: turnoComStreaming } = __m72;
+const { ADAPTADORES_STREAM: ADAPTADORES_STREAM } = __m72;
+const { turnoComStreaming: turnoComStreaming } = __m73;
 const CORS = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info",

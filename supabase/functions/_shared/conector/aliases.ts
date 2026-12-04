@@ -15,6 +15,7 @@ export const ALIASES_ASSISTENTE: Readonly<Record<string, string>> = {
   ver_produto: "conecta.catalogo.ver",
   itens_pendentes: "conecta.enriquecimento.pendentes",
   buscar_taxonomia: "engenharia.taxonomia.buscar",
+  buscar_oem_catalogo: "engenharia.oem.buscar",
   status_bling: "bling.status.consultar",
   listar_plugins: "conecta.plugins.listar",
   chamar_plugin: "conecta.plugins.chamar",

@@ -12,6 +12,7 @@ import { consultaPublicaEconomica, planoLimites, PROMPT_PUBLICO_ECONOMICO, reser
 import { AUXILIAR_PROVEDOR, podeTrocarParaAuxiliar, executarAuxiliarPublico, urlAuxiliarPermitida, cotaAuxiliarPermitida } from "./auxiliar_independente.ts";
 import { CONSULTAR_PRODUTO, consultarProduto } from "./bling_consultar.ts";
 import { gerarFichaSemLLM } from "./ficha_sem_llm.ts";
+import { planejarComandoEngenharia, ferramentasComando, instrucaoComando } from "./engenharia_comandos.ts";
 import { executarFerramenta, FERRAMENTAS, SISTEMA } from "../ia/ferramentas.ts";
 import { configSearxngOuNulo } from "../ia/searxng.ts";
 import { configFirecrawlDaLoja, type ConfigFirecrawl } from "../ia/firecrawl.ts";
@@ -189,6 +190,7 @@ export async function atenderChat(c: Record<string, any>, ctx: ChatContexto) {
  if (inicioErro) return resultado({ erro: "Não foi possível iniciar o turno.", codigo: "turno_recusado" }, inicioErro.code === "P0002" ? 404 : 409);
  if (turno?.estado === "concluido") return resultado({ resposta: turno.resposta, conversa_id: turno.conversa_id, ...turno.metadados, reutilizada: true });
  if (turno?.estado !== "novo") return resultado({ erro: turno?.estado === "interrompido" ? "O turno foi interrompido; não repetimos a chamada ao provedor. Inicie uma nova pergunta." : "Turno em execução. Aguarde e tente recuperar a mesma pergunta.", codigo: turno?.estado ?? "turno_recusado", conversa_id: turno?.conversa_id }, 409);
+ const comandoEngenharia = planejarComandoEngenharia(c.texto);
  const chamadas: Record<string, unknown>[] = []; const evidencias: Record<string, unknown>[] = [];
  const tentativas: { ferramenta: string; ok: boolean; motivo?: string }[] = []; // toda tentativa de ferramenta, inclusive as que falharam (sem dado do usuário nem segredo)
  let tokens = 0; let respostaId: string | undefined; let modelo: string | undefined;
@@ -199,6 +201,7 @@ export async function atenderChat(c: Record<string, any>, ctx: ChatContexto) {
  const simulado = ctx.get("CHAT_AMBIENTE") === "sintetico";
  let resposta = "Não consegui concluir esta pergunta."; let status = 200;
  const meta: Record<string, unknown> = { ia: true, provedor, simulado, ambiente: simulado ? "sintetico" : ctx.get("CHAT_AMBIENTE") === "real" ? "real" : "nao_validado", chamadas, evidencias, desfecho: "falhou", request_id: requestId };
+ if (comandoEngenharia) meta.engenharia = comandoEngenharia;
  const rodar = async (prov: ProvedorChat) => {
   const { data: rows, error } = await admin.rpc("ia_chave_ativa", { p_loja: loja.id, p_provedor: prov });
   const k = rows?.[0];
@@ -220,7 +223,8 @@ export async function atenderChat(c: Record<string, any>, ctx: ChatContexto) {
   if (mensagens.at(-1)?.content !== c.texto) throw new IaErro(503, "Histórico inconsistente; nenhuma chamada realizada.");
   if (anexos.length) { mensagens[mensagens.length - 1] = { role: "user", content: conteudoComAnexos(c.texto, anexos) }; meta.anexos = resumoParaRegistro(anexos); }
   modelo = modeloDaChave(k);
-  const economico = consultaPublicaEconomica(c.texto, anexos.length);
+  const economico = !comandoEngenharia && consultaPublicaEconomica(c.texto, anexos.length);
+  const permitidasEngenharia = comandoEngenharia ? ferramentasComando(comandoEngenharia, !ativo("chat_consulta_bling") ? [] : prov === PROVEDOR_FREE ? FERRAMENTAS_FREE : ["buscar_taxonomia", "buscar_oem_catalogo", "buscar_dados_tecnicos_web", "buscar_imagem_web"]) : null;
   const perfil = planoLimites(prov, k.base_url, economico);
   if (economico) meta.modo_economico = "glossario_publico_sem_historico";
   meta.host_provedor = prov === PROVEDOR_FREE ? "openrouter.ai" : prov === "openai" ? "api.openai.com" : prov === "compativel_openai" ? new URL(k.base_url).hostname : prov === "claude" ? "api.anthropic.com" : "generativelanguage.googleapis.com";
@@ -231,8 +235,8 @@ export async function atenderChat(c: Record<string, any>, ctx: ChatContexto) {
   iniciouChamadaProvedor = true; inicioProv = Date.now();
   const chaveProvedor = await decifrar(k.cifrada, chaveiro);
   const r = await conversar({ provedor: tipoLlm, baseUrl: prov === "openai" ? "https://api.openai.com/v1" : prov === PROVEDOR_FREE ? URL_FREE : k.base_url ?? undefined, chave: chaveProvedor, modelo, mensagens: economico ? [{ role: "user", content: c.texto }] : mensagens,
-   sistema: economico ? PROMPT_PUBLICO_ECONOMICO : `${SISTEMA}${prov === PROVEDOR_FREE ? `\n${SISTEMA_FREE}` : ""}\nLoja: ${loja.nome}. A ferramenta buscar_imagem_web e a pesquisa tecnica devolvem somente links candidatos com pagina de origem, se houver provedor configurado. Elas nao provam identidade, aplicacao nem direito de uso; nao publique nem invente imagens. Neste fluxo existem bling_consultar_produto (leitura), as de leitura do catálogo espelhado (resumo_loja, listar_produtos, ver_produto) e as ferramentas de PROPOSTA bling_categorias, bling_propor_categoria, bling_propor_trocar_categoria, bling_propor_reativar_produto, bling_propor_ajuste_produto, bling_propor_alterar_preco (preço de venda) e bling_propor_cadastro_produto (produto novo): nenhuma grava no Bling, o lojista aprova a versão exata depois na Central de Inteligência. Cite origem (API ou espelho) e data; não confunda dado simulado com real. Valores ausentes permanecem desconhecidos.\n${REGRA_CATALOGO}\nREGRAS DA BUSCA: a ferramenta devolve os campos candidatos (com origem, situação e achado_por), fontes e conclusao. Relate TODOS os candidatos, inclusive excluídos e inativos, sem fundi-los. Se lista_parcial for true, diga que a lista é parcial e quantos foram omitidos (total_candidatos). conclusao.ausencia_nos_filtros_pesquisados=true significa APENAS zero resultados nos filtros descritos em conclusao.escopo (SKU, nome, GTIN se válido), nunca prova de inexistência no ERP: cite o escopo e o que não foi coberto (descrição, marca/fabricante, código do fornecedor). Ausência no espelho nunca prova ausência no ERP. Nunca recomende nem prepare criar cadastro de PRODUTO com base em ausência (proposta de categoria é outro fluxo). Se a ferramenta falhar ou vier "NÃO CONCLUÍDA", diga que a consulta não foi concluída e não afirme resultado. Respostas curtas: termine sempre a frase.${anexos.length ? `\n${REGRAS_ANEXO}` : ""}`,
-   maxPassos: economico ? 1 : 5, maxTokens: economico ? 480 : 1536, aoTexto: ctx.aoTexto ? (delta: string) => { if (delta) transmitiuTextoPrincipal = true; ctx.aoTexto?.(delta); } : undefined, adaptadorStream: ctx.aoTexto && !anexos.length ? ctx.adaptadorStream?.(tipoLlm) : undefined, ferramentas: economico ? [] : prov === PROVEDOR_FREE ? (ativo("chat_consulta_bling") ? [CONSULTAR_PRODUTO, ...FERRAMENTAS.filter(f => (FERRAMENTAS_CATALOGO as readonly string[]).includes(f.name))] : []) : ativo("chat_consulta_bling") ? [CONSULTAR_PRODUTO, ...FERRAMENTAS.filter(f => (FERRAMENTAS_PROPOSTA_BLING as readonly string[]).includes(f.name) || (FERRAMENTAS_PESQUISA as readonly string[]).includes(f.name) || (FERRAMENTAS_CATALOGO as readonly string[]).includes(f.name))] : [], fetch: ctx.fetch,
+   sistema: economico ? PROMPT_PUBLICO_ECONOMICO : `${SISTEMA}${prov === PROVEDOR_FREE ? `\n${SISTEMA_FREE}` : ""}\nLoja: ${loja.nome}. A ferramenta buscar_imagem_web e a pesquisa tecnica devolvem somente links candidatos com pagina de origem, se houver provedor configurado. Elas nao provam identidade, aplicacao nem direito de uso; nao publique nem invente imagens. Neste fluxo existem bling_consultar_produto (leitura), as de leitura do catálogo espelhado (resumo_loja, listar_produtos, ver_produto) e as ferramentas de PROPOSTA bling_categorias, bling_propor_categoria, bling_propor_trocar_categoria, bling_propor_reativar_produto, bling_propor_ajuste_produto, bling_propor_alterar_preco (preço de venda) e bling_propor_cadastro_produto (produto novo): nenhuma grava no Bling, o lojista aprova a versão exata depois na Central de Inteligência. Cite origem (API ou espelho) e data; não confunda dado simulado com real. Valores ausentes permanecem desconhecidos.\n${REGRA_CATALOGO}\nREGRAS DA BUSCA: a ferramenta devolve os campos candidatos (com origem, situação e achado_por), fontes e conclusao. Relate TODOS os candidatos, inclusive excluídos e inativos, sem fundi-los. Se lista_parcial for true, diga que a lista é parcial e quantos foram omitidos (total_candidatos). conclusao.ausencia_nos_filtros_pesquisados=true significa APENAS zero resultados nos filtros descritos em conclusao.escopo (SKU, nome, GTIN se válido), nunca prova de inexistência no ERP: cite o escopo e o que não foi coberto (descrição, marca/fabricante, código do fornecedor). Ausência no espelho nunca prova ausência no ERP. Nunca recomende nem prepare criar cadastro de PRODUTO com base em ausência (proposta de categoria é outro fluxo). Se a ferramenta falhar ou vier "NÃO CONCLUÍDA", diga que a consulta não foi concluída e não afirme resultado. Respostas curtas: termine sempre a frase.${anexos.length ? `\n${REGRAS_ANEXO}` : ""}${comandoEngenharia ? `\n${instrucaoComando(comandoEngenharia)}` : ""}`,
+   maxPassos: economico ? 1 : 5, maxTokens: economico ? 480 : 1536, aoTexto: ctx.aoTexto ? (delta: string) => { if (delta) transmitiuTextoPrincipal = true; ctx.aoTexto?.(delta); } : undefined, adaptadorStream: ctx.aoTexto && !anexos.length ? ctx.adaptadorStream?.(tipoLlm) : undefined, ferramentas: permitidasEngenharia ? FERRAMENTAS.filter(f => permitidasEngenharia.includes(f.name)) : economico ? [] : prov === PROVEDOR_FREE ? (ativo("chat_consulta_bling") ? [CONSULTAR_PRODUTO, ...FERRAMENTAS.filter(f => (FERRAMENTAS_CATALOGO as readonly string[]).includes(f.name))] : []) : ativo("chat_consulta_bling") ? [CONSULTAR_PRODUTO, ...FERRAMENTAS.filter(f => (FERRAMENTAS_PROPOSTA_BLING as readonly string[]).includes(f.name) || (FERRAMENTAS_PESQUISA as readonly string[]).includes(f.name) || (FERRAMENTAS_CATALOGO as readonly string[]).includes(f.name))] : [], fetch: ctx.fetch,
    antesDoPasso: async () => {
      try {
        if (perfil.plano === "openrouter") {
@@ -247,7 +251,8 @@ export async function atenderChat(c: Record<string, any>, ctx: ChatContexto) {
    executar: async (nome, entrada) => {
     const t0 = Date.now();
     try {
-     if (!ativo("chat_consulta_bling") || (prov === PROVEDOR_FREE && !FERRAMENTAS_FREE.includes(nome)) || (nome !== CONSULTAR_PRODUTO.name && !(FERRAMENTAS_PROPOSTA_BLING as readonly string[]).includes(nome) && !(FERRAMENTAS_PESQUISA as readonly string[]).includes(nome) && !(FERRAMENTAS_CATALOGO as readonly string[]).includes(nome))) throw new Error("Ferramenta não permitida.");
+     if (permitidasEngenharia && !permitidasEngenharia.includes(nome)) throw new Error("Ferramenta fora do escopo de engenharia.");
+     if (!permitidasEngenharia && (!ativo("chat_consulta_bling") || (prov === PROVEDOR_FREE && !FERRAMENTAS_FREE.includes(nome)) || (nome !== CONSULTAR_PRODUTO.name && !(FERRAMENTAS_PROPOSTA_BLING as readonly string[]).includes(nome) && !(FERRAMENTAS_PESQUISA as readonly string[]).includes(nome) && !(FERRAMENTAS_CATALOGO as readonly string[]).includes(nome)))) throw new Error("Ferramenta não permitida.");
      if (nome !== CONSULTAR_PRODUTO.name) {
       // O chat persistente grava em `conversas`; as propostas do motor ligam a `agente_conversas`. Sem vínculo (conversaId null): a proposta nasce igual, só não aponta para esta conversa.
       const bling = new BlingLeituraReal(armazemSupabase(admin), loja.id, { chaveCifra: chaveiro, fetch: ctx.fetch });
@@ -280,6 +285,7 @@ export async function atenderChat(c: Record<string, any>, ctx: ChatContexto) {
   });
   fimProv(prov);
   resposta = r.texto || "O provedor não retornou texto.";
+  if (comandoEngenharia) resposta += "\n\nPrévia de engenharia: nenhuma proposta foi persistida; dados técnicos aguardam validação pelo Porteiro.";
   // `ferramentas` = só as CONCLUÍDAS; as solicitadas e as tentativas ficam à parte. Ferramenta disponível ou solicitada não é chamada concluída.
   Object.assign(meta, { desfecho: "ok", passos: r.passos, ferramentas: r.ferramentasConcluidas, ferramentas_solicitadas: r.ferramentasUsadas, tentativas, completa: r.completa });
   if (r.ferramentasUsadas.length > 0 && r.ferramentasConcluidas.length === 0) resposta += "\n\n⚠ Aviso do sistema: nenhuma consulta ao Bling foi concluída neste turno. Qualquer afirmação acima sobre o ERP (inclusive \"não encontrado\") NÃO foi verificada.";
@@ -291,7 +297,7 @@ export async function atenderChat(c: Record<string, any>, ctx: ChatContexto) {
  try {
   const { data: limitado, error: le } = await admin.rpc("limite_chamada", { p_chave: `chat-ia:${loja.id}:${userId}`, p_max: 20, p_janela_s: 60 });
   if (le || limitado !== true) throw new IaErro(429, "Limite temporário de perguntas.");
-  const saudacao = anexos.length === 0 ? saudacaoSemIA(c.texto) : null;
+  const saudacao = !comandoEngenharia && anexos.length === 0 ? saudacaoSemIA(c.texto) : null;
   if (saudacao) {
     resposta = saudacao; meta.ia = false; meta.desfecho = "sem_ia";
     meta.completa = true; meta.ferramentas = []; meta.ferramentas_solicitadas = [];
@@ -304,7 +310,7 @@ export async function atenderChat(c: Record<string, any>, ctx: ChatContexto) {
   // refaz o turno com o gratuito, SÓ LEITURA e dados saneados, e diz claramente quem respondeu.
   let automatico = false;
   if (provedor !== PROVEDOR_FREE) { try { const { data } = await admin.rpc("ia_free_automatico", { p_loja: loja.id }); automatico = data === true; } catch { automatico = false; } }
-  if (podeTrocarParaFree({ provedor, erro: e, iniciouChamadaProvedor, automatico, anexos: anexos.length, textoTransmitido: transmitiuTextoPrincipal, propostasCriadas: (meta.propostas as unknown[] | undefined)?.length ?? 0 })) {
+  if (!comandoEngenharia && podeTrocarParaFree({ provedor, erro: e, iniciouChamadaProvedor, automatico, anexos: anexos.length, textoTransmitido: transmitiuTextoPrincipal, propostasCriadas: (meta.propostas as unknown[] | undefined)?.length ?? 0 })) {
    const statusOriginal = (e as IaErro).status;
    try {
     tokens = 0; respostaId = undefined; chamadas.length = 0; evidencias.length = 0; tentativas.length = 0;
@@ -318,7 +324,7 @@ export async function atenderChat(c: Record<string, any>, ctx: ChatContexto) {
   // Segundo provedor realmente independente: somente glossario PUBLICO e opt-in,
   // com candidato ativo/failover aprovado na loja. Nao recebe historico/ERP/ferramentas.
   // Nunca ha segunda tentativa no mesmo provedor nem pagamento automatico.
-  if (!respondidoPeloGratuito && provedor === PROVEDOR_FREE) {
+  if (!comandoEngenharia && !respondidoPeloGratuito && provedor === PROVEDOR_FREE) {
    try {
     const { data: aux, error: auxErro } = await admin.from("loja_chaves_ia")
       .select("provedor,ativa,base_url,modelo,limite_mensal_tokens,tokens_mes,mes_ref")
@@ -367,7 +373,7 @@ export async function atenderChat(c: Record<string, any>, ctx: ChatContexto) {
   // Contingência segura: SÓ depois de tentativa real Gemini, sem streaming parcial,
   // sem ferramentas/anexos e com consentimento explícito. Texto atual isolado,
   // sem histórico da loja ou sistema/comandos/identidade do cliente.
-  const livre = iniciouChamadaProvedor ? await tentarFallbackFree({
+  const livre = !comandoEngenharia && iniciouChamadaProvedor ? await tentarFallbackFree({
     texto: c.texto, provedor, consentimento: c.consentimento_fallback_free === true,
     anexos: anexos.length, tentativasFerramenta: tentativas.length,
     textoTransmitido: transmitiuTextoPrincipal, erro: erroFinal, lojaId: loja.id, get: ctx.get, fetch: ctx.fetch,
