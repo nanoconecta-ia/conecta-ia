@@ -3730,10 +3730,12 @@ async function tratarOAuth(req, p) {
                 ].includes(g)))) return erro('invalid_client_metadata');
             const nome = typeof c.client_name === 'string' ? c.client_name.trim() : 'Agente externo';
             if (!nome || nome.length > 80 || /[\u0000-\u001f<>]/.test(nome)) return erro('invalid_client_metadata');
+            const renovacaoDeclarada = Array.isArray(c.grant_types) && c.grant_types.includes('authorization_code') && c.grant_types.includes('refresh_token');
             const client_id = await clienteAssinado({
                 nome,
                 uris: c.redirect_uris,
-                n: aleatorioB64u()
+                n: aleatorioB64u(),
+                renovacaoDeclarada
             }, s);
             return json({
                 client_id,
@@ -3766,6 +3768,7 @@ async function tratarOAuth(req, p) {
             const state = exato(args, 'state'), challenge = exato(args, 'code_challenge');
             if (exato(args, 'response_type') !== 'code' || exato(args, 'code_challenge_method') !== 'S256' || !challenge || !/^[A-Za-z0-9_-]{43}$/.test(challenge) || !state || state.length < 8 || state.length > 512) return erro('invalid_request');
             const scopes = (exato(args, 'scope') ?? (recurso === 'conector-mcp' ? 'mcp:leitura' : 'bling:consultar')).split(' ').filter(Boolean), offline = scopes.includes('offline_access');
+            const podeRenovar = offline || recurso === 'conector-mcp' && c.renovacaoDeclarada !== false;
             const pedidos = [
                 ...new Set(scopes.filter((x)=>x !== 'offline_access'))
             ];
@@ -3781,7 +3784,7 @@ async function tratarOAuth(req, p) {
                 p_state: state,
                 p_nome: c.nome,
                 p_escopos: escopos,
-                p_offline: offline,
+                p_offline: podeRenovar,
                 p_recurso: recurso
             });
             if (r.error || r.data?.ok !== true) return erro('temporarily_unavailable', 503);

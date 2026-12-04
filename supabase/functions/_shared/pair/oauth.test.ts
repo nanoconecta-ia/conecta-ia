@@ -96,3 +96,29 @@ test('discovery do emissor anuncia os escopos mcp:* além dos antigos',async()=>
  assert.ok(m.scopes_supported.includes('mcp:leitura')&&m.scopes_supported.includes('mcp:propor')&&m.scopes_supported.includes('produtos:ler'));
  for(const e of m.scopes_supported)assert.doesNotMatch(e,/aprovar|executar|admin/);
 });
+
+test('MCP: DCR com refresh declarado permite oferecer renovação ao lojista sem offline_access; não amplia escopos',async()=>{
+ const a=ambiente();a.p.recursoMcp=mcp;
+ for(const [grant_types,esperado] of [[['authorization_code','refresh_token'],true],[['authorization_code'],false],[undefined,false]] as const){
+  const reg=await a.chamar('/oauth/register',{redirect_uris:[redirect],client_name:'Cliente SIMULADO',grant_types});assert.equal(reg!.status,201);
+  const client_id=(await reg!.json()).client_id;
+  const q=new URLSearchParams({client_id,redirect_uri:redirect,response_type:'code',state:'state-sintetico',code_challenge:challenge,code_challenge_method:'S256',resource:mcp,scope:'mcp:leitura mcp:propor'});
+  assert.equal((await a.chamar('/oauth/authorize?'+q))!.status,302);
+  assert.equal(a.pedido.p_offline,esperado);assert.deepEqual(a.pedido.p_escopos,['mcp:leitura','mcp:propor']);
+  q.set('scope','mcp:leitura offline_access');assert.equal((await a.chamar('/oauth/authorize?'+q))!.status,302);assert.equal(a.pedido.p_offline,true);
+ }
+});
+
+test('MCP: client_id DCR legado sem campo renovacaoDeclarada oferece renovação em conector-mcp sem ampliar conecta-gateway',async()=>{
+ const a=ambiente();a.p.recursoMcp=mcp;
+ const payload=b64u(new TextEncoder().encode(JSON.stringify({nome:'ChatGPT',uris:[redirect],n:'legado-antes-568'})));
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode('SEGREDO-APENAS-SINTETICO'),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const sig=b64u(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode('conecta.oauth.cliente.v1\n'+payload))));
+ const clientIdLegado=`c1.${payload}.${sig}`;
+ const mcpReq=new URLSearchParams({client_id:clientIdLegado,redirect_uri:redirect,response_type:'code',state:'state-sintetico',code_challenge:challenge,code_challenge_method:'S256',resource:mcp,scope:'mcp:leitura mcp:propor'});
+ assert.equal((await a.chamar('/oauth/authorize?'+mcpReq))!.status,302);
+ assert.equal(a.pedido.p_offline,true);assert.deepEqual(a.pedido.p_escopos,['mcp:leitura','mcp:propor']);
+ const gwReq=new URLSearchParams({client_id:clientIdLegado,redirect_uri:redirect,response_type:'code',state:'state-sintetico',code_challenge:challenge,code_challenge_method:'S256',resource:base,scope:'produtos:ler'});
+ assert.equal((await a.chamar('/oauth/authorize?'+gwReq))!.status,302);
+ assert.equal(a.pedido.p_offline,false);assert.deepEqual(a.pedido.p_escopos,['produtos:ler']);
+});

@@ -24,7 +24,7 @@ export function AutorizarAgente({codigo}:{codigo:string}) {
     void Promise.all([supabase.rpc('oauth_pair_detalhe',{p_codigo:codigo}),
       supabase.auth.getSession().then(({data})=>precisaReconfirmar(data.session?.access_token)).catch(()=>false)]).then(([{data,error},reconfirmar])=>{
       if(!vivo)return;if(error||!data){setErro('Pedido expirado ou indisponível. Reinicie a conexão no cliente do agente.');return}
-      const d=data as Pedido;setPedido(d);setReentrar(reconfirmar);setEscopos(d.escopos);setOffline(d.offline);setDuracao(d.recurso==='conector-mcp'&&d.offline?limiteDuracao(d,true):Math.min(15,d.duracao_min));if(d.lojas.length===1)setLoja(d.lojas[0].id);
+      const d=data as Pedido;setPedido(d);setReentrar(reconfirmar);setEscopos(d.escopos);setOffline(d.recurso==='conector-mcp'?false:d.offline);setDuracao(Math.min(15,d.duracao_min));if(d.lojas.length===1)setLoja(d.lojas[0].id);
     }).catch(()=>{if(vivo)setErro('Não foi possível conferir o pedido. Reinicie a conexão no cliente do agente.');});return()=>{vivo=false};
   },[codigo]);
   async function decidir(aprovar:boolean){
@@ -58,7 +58,8 @@ export function AutorizarAgente({codigo}:{codigo:string}) {
       {!pedido.lojas.length&&<p>Seu usuário não administra uma empresa disponível para este pedido.</p>}
       <fieldset disabled={ocupado}><legend>Permissões solicitadas</legend>{pedido.escopos.map(e=><label className="marcar" key={e}><input type="checkbox" checked={escopos.includes(e)} onChange={()=>setEscopos(v=>v.includes(e)?v.filter(x=>x!==e):[...v,e])}/>{ROTULOS_ESCOPO[e]??e}</label>)}</fieldset>
       <label>Duração da sessão<select value={duracao} onChange={e=>setDuracao(Number(e.target.value))} disabled={ocupado}>{(pedido.recurso==='conector-mcp'?DURACOES_MCP:DURACOES_PAIR).filter(([v])=>v<=limiteDuracao(pedido,offline)).map(([v,rotulo])=><option value={v} key={v}>{rotulo}</option>)}</select></label>
-      {pedido.offline&&<label className="marcar"><input type="checkbox" checked={offline} disabled={ocupado} onChange={e=>{const renovar=e.target.checked;setOffline(renovar);setDuracao(d=>Math.min(d,limiteDuracao(pedido,renovar)));}}/>Permitir renovação do token somente dentro desse prazo.</label>}
+      {pedido.offline&&<label className="marcar"><input type="checkbox" checked={offline} disabled={ocupado} onChange={e=>{const renovar=e.target.checked;setOffline(renovar);setDuracao(d=>renovar&&pedido.recurso==='conector-mcp'?limiteDuracao(pedido,true):Math.min(d,limiteDuracao(pedido,renovar)));}}/>Permitir renovação do token somente dentro desse prazo.</label>}
+      {pedido.recurso==='conector-mcp'&&pedido.offline&&<p className="suave" role="status">Este cliente oferece suporte à renovação. Você pode concedê-la explicitamente; o token continua temporário e o acesso pode ser revogado em Dispositivos. A renovação automática depende do cliente.</p>}
       {pedido.recurso==='conector-mcp'&&!pedido.offline&&<p className="suave" role="status">O cliente não solicitou renovação automática. Neste pedido, o acesso termina em até 15 minutos. Para uma conexão mais longa, o cliente precisa solicitar renovação.</p>}
       <p>O agente não recebe senha, JWT do sistema ou credencial Bling. Ele não aprova propostas nem grava produtos no ERP.</p>
       {reentrar&&<p className="suave" role="status">Para concluir em uma única confirmação, autentique-se novamente nesta mesma tela. O Porteiro mantém as permissões escolhidas.</p>}
