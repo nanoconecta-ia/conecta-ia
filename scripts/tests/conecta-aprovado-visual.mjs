@@ -158,7 +158,7 @@ try{
   else await page.getByRole('link',{name:'Estúdio do Nano',exact:true}).click();
   await page.locator('[data-nano-layout="aprovado-v2"]').waitFor();await verificarMAPrivado(page,'nano');
   await page.reload();await page.locator('[data-nano-layout="aprovado-v2"]').waitFor();await verificarMAPrivado(page,'nano');const campo=page.getByRole('textbox',{name:'Pergunte',exact:true});await campo.waitFor();
-  assert.equal(await page.locator('.estudio-agente,.dock-agente,.balao-genesis').count(),0,'interfaces anteriores não são montadas');assert.equal(await page.locator('.ap-tower').count(),0,'a Torre duplicada não é montada');assert.equal(await page.locator('.ap-work-tabs button').count(),5,'apenas uma navegação de artefatos permanece');if(width<781){assert.equal(await page.locator('.ap-mobile-panes button').count(),3,'Conversa, Trabalho e Ações disponíveis no topo mobile');assert.equal(await page.locator('.ap-chat-panel').evaluate(el=>Math.round(el.getBoundingClientRect().right)),width,'chat usa largura total após remover Torre');}await page.getByRole('button',{name:/Ações do Nano/}).click();await page.getByRole('navigation',{name:'Ações do Nano'}).getByRole('button',{name:'Atualizar dados do espelho'}).waitFor();await page.getByRole('button',{name:/Ações do Nano/}).click();
+  assert.equal(await page.locator('.estudio-agente,.dock-agente,.balao-genesis').count(),0,'interfaces anteriores não são montadas');assert.equal(await page.locator('.ap-tower').count(),0,'a Torre duplicada não é montada');assert.equal(await page.locator('.ap-work-tabs button').count(),6,'apenas uma navegação de artefatos permanece');if(width<781){assert.equal(await page.locator('.ap-mobile-panes button').count(),4,'Conversa, Trabalho e Ações disponíveis no topo mobile; dividir oculto');assert.equal(await page.locator('.ap-chat-panel').evaluate(el=>Math.round(el.getBoundingClientRect().right)),width,'chat usa largura total após remover Torre');}await page.getByRole('button',{name:/Ações do Nano/}).click();await page.getByRole('navigation',{name:'Ações do Nano'}).getByRole('button',{name:'Atualizar dados do espelho'}).waitFor();await page.getByRole('button',{name:/Ações do Nano/}).click();
   await page.evaluate(()=>document.documentElement.setAttribute('data-cor','azul'));assert.equal(await page.locator('.ap-eyebrow').first().evaluate(el=>getComputedStyle(el).color),'rgb(6, 104, 201)','o perfil de cor escolhido chega à interface aprovada '+width);await page.evaluate(()=>document.documentElement.removeAttribute('data-cor'));
   assert.equal(await campo.isVisible(),true,'conversa visível '+width);
   await campo.click();assert.equal(await page.locator('.ap-nano-workspace .olho-nano').count(),0,'Olho flutuante não cobre os controles do chat');
@@ -168,7 +168,7 @@ try{
   if(width>=781){  await page.getByRole('button',{name:'Ajustar chat',exact:true}).click();await page.getByRole('slider',{name:'Altura da conversa'}).focus();await page.keyboard.press('End');
   await page.getByRole('button',{name:'Ajustar chat',exact:true}).click();}
   // celular: o chat ocupa a tela inteira (altura fixa); o ajuste de altura só existe no desktop
-  if(width<781)await page.getByRole('button',{name:'Área de trabalho',exact:true}).click();
+  await page.getByRole('button',{name:'Área de trabalho',exact:true}).click();
   await page.locator('.ap-work-tabs button').nth(1).click();await page.getByRole('heading',{name:'Produtos do espelho.',exact:true}).waitFor();
   await page.getByText('Produto sintético para teste',{exact:true}).waitFor({state:'visible'});
   await page.locator('.ap-work-tabs button').nth(2).click();await page.getByText('Nenhuma imagem aprovada disponível.',{exact:true}).waitFor();
@@ -182,7 +182,14 @@ try{
    assert.equal(await page.getByText(/API pública respondeu normalmente/).count(),0,'atualização limpa o relatório anterior');
   }
   await page.locator('.ap-work-tabs button').nth(0).click();
-  if(width<781)await page.getByRole('button',{name:'Conversa',exact:true}).click();
+  await page.getByRole('button',{name:'Caderno',exact:true}).click();
+  await page.getByLabel('Produto do espelho (até 100 registros)').selectOption('p1');
+  await page.getByLabel('O que você precisa investigar?').fill('Conferir OEM e aplicação');
+  await page.getByRole('button',{name:'Levar rascunho para a conversa'}).click();
+  await campo.waitFor({state:'visible'});
+  assert.match(await campo.inputValue(),/Produto ID: p1/);
+  assert.match(await campo.inputValue(),/Conferir OEM e aplicação/);
+  await campo.fill('');
   await campo.fill('ajuda');await campo.press('Enter');await page.waitForFunction(()=>document.querySelectorAll('.ap-chat-panel .bolha,.ap-chat-panel .bolha-linha').length>=3);
   assert.equal(await campo.inputValue(),'');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Nano sem overflow '+width);
   await page.screenshot({path:root+`evidencias-conecta-aprovado/nano-${width}-SIMULADO.png`});
