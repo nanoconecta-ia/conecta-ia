@@ -119,6 +119,17 @@ export function Assistente({ loja, menu, aoNavegar, identidadeCompacta = false }
     } finally { setAcaoLocal(null); }
   }
   const [texto, setTexto] = useState("");
+  const rascunhoAtual = useRef(texto); rascunhoAtual.current=texto;
+  useEffect(()=>{
+    const preparar=(e:Event)=>{
+      const t=(e as CustomEvent<{texto?:string}>).detail?.texto;
+      if(typeof t!=="string"||!t.trim()||t.length>1000)return;
+      if(rascunhoAtual.current.trim()&&!window.confirm("Substituir o texto não enviado pelo rascunho do caderno?"))return;
+      setTexto(t);
+    };
+    window.addEventListener("nano:caderno-rascunho",preparar);
+    return()=>window.removeEventListener("nano:caderno-rascunho",preparar);
+  },[]);
   useEffect(() => { // o painel lateral (mapa, resumo, atalhos) pede uma pergunta: só preenche a caixa; quem envia é o lojista
     const f = (e: Event) => { const t = (e as CustomEvent<{ texto?: string }>).detail?.texto; if (typeof t === "string" && t.trim()) setTexto(t.slice(0, 4000)); consumirPedidoPendente(); };
     const antes = consumirPedidoPendente(); if (antes) setTexto(antes.slice(0, 4000)); // pedido vindo de outra tela (ficha do produto)
@@ -579,7 +590,7 @@ export function Assistente({ loja, menu, aoNavegar, identidadeCompacta = false }
           }} />
           <input ref={entradaCamera} type="file" hidden accept="image/*" capture="environment" onChange={(e) => void escolherArquivos(e.target.files)} />
           <input ref={entradaFotos} type="file" hidden multiple accept="image/*" onChange={(e) => void escolherArquivos(e.target.files)} />
-          <div className="compositor-campo"><span id="rotulo-pergunta" className="so-leitor">Pergunte</span><textarea aria-labelledby="rotulo-pergunta" value={texto} rows={1} style={{ display: "block", width: "100%", minWidth: 0, height: "48px", minHeight: "48px", maxHeight: "96px", overflowY: "auto", resize: "none", boxSizing: "border-box" }} enterKeyHint="send" placeholder={config.bling ? "Pergunte ou use /revisar SKU (sem IA)" : "Pergunte ao Nano.IA…"} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void enviar(texto); } }} maxLength={1000} /></div>
+          <div className="compositor-campo"><span id="rotulo-pergunta" className="so-leitor">Pergunte</span><textarea aria-labelledby="rotulo-pergunta" value={texto} rows={3} style={{ display: "block", width: "100%", minWidth: 0, height: identidadeCompacta?"84px":"48px", minHeight: "48px", maxHeight: "144px", overflowY: "auto", resize: "none", boxSizing: "border-box" }} enterKeyHint="send" placeholder={config.bling ? "Pergunte ou use /revisar SKU (sem IA)" : "Pergunte ao Nano.IA…"} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void enviar(texto); } }} maxLength={1000} /></div>
           <div className="compositor-acoes">
           <button type="button" className="sec mic nano-mais" aria-expanded={menuAnexos} aria-label="Adicionar foto, câmera ou arquivo" title="Adicionar ao Nano.IA"
             onClick={() => { setMenuAnexos(v => !v); setEsq(false); setDir(false); }}><Icone nome="mais" tamanho={17} /></button>

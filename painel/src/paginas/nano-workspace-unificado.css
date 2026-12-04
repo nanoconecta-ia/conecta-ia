@@ -98,3 +98,36 @@
 .conecta-aprovado-root .ap-nano-workspace .ap-web-inspecao-ok{border:1px solid #9bbcad;background:#eff8f3;color:#224536}
 .conecta-aprovado-root .ap-nano-workspace .ap-web-inspecao-erro{border:1px solid #ceaaa4;background:#fcf0ee;color:#743d34}
 @media(max-width:520px){.conecta-aprovado-root .ap-nano-workspace .ap-web-inspecao{display:grid;grid-template-columns:1fr}.conecta-aprovado-root .ap-nano-workspace .ap-web-inspecao button,.conecta-aprovado-root .ap-nano-workspace .ap-web-inspecao a{justify-content:center}}
+
+/* Estúdio: modos independentes, sem desmontar o chat nem o caderno ao alternar. */
+.conecta-aprovado-root .ap-nano-workspace .ma-nano-modos button{min-width:0;white-space:normal}
+.conecta-aprovado-root .ma-caderno-nano{display:grid;gap:14px;min-width:0;max-width:860px;margin:0 auto}
+.conecta-aprovado-root .ma-caderno-nano label{display:grid;gap:6px;font-weight:600;min-width:0}
+.conecta-aprovado-root .ma-caderno-nano :is(select,textarea){width:100%;min-width:0;max-width:100%;box-sizing:border-box;font:inherit;padding:10px;line-height:1.5}
+.conecta-aprovado-root .ma-caderno-nano textarea{resize:vertical;min-height:100px}
+.conecta-aprovado-root .ma-caderno-nano pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;padding:12px;background:var(--realce);color:var(--texto);border-radius:8px}
+.conecta-aprovado-root .ma-caderno-nano button{min-height:44px}
+.ma-caderno-identidade{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px;margin:0}
+.ma-caderno-identidade>div{min-width:0;background:var(--realce);border-radius:8px;padding:10px}
+.ma-caderno-identidade dd{margin:4px 0 0;overflow-wrap:anywhere;color:var(--texto)}
+.conecta-aprovado-root .ap-nano-workspace .ap-work-content .ap-chart{max-width:100%;min-width:0}
+@media(min-width:781px){
+ .conecta-aprovado-root .ap-nano-workspace .ma-nano-modos{display:flex;position:static;width:auto;gap:8px;margin:0 0 12px;padding:0;height:auto}
+ .conecta-aprovado-root .ap-nano-workspace .ma-nano-modos button{min-height:42px;padding:8px 14px;border:1px solid var(--borda);border-radius:8px}
+ .conecta-aprovado-root .ap-nano-workspace .ma-nano-modos button[aria-pressed=true]{background:var(--realce)!important;color:var(--marca-forte)}
+ .conecta-aprovado-root .ap-nano-workspace .ma-nano-modos .ap-mobile-acoes{display:none}
+ .conecta-aprovado-root .ap-nano-workspace .ap-estudio-unificado[data-modo=chat],
+ .conecta-aprovado-root .ap-nano-workspace .ap-estudio-unificado[data-modo=trabalho]{grid-template-columns:minmax(0,1fr)}
+ .conecta-aprovado-root .ap-nano-workspace .ap-estudio-unificado[data-modo=chat] :is(.ap-work-panel,.ap-chat-splitter),
+ .conecta-aprovado-root .ap-nano-workspace .ap-estudio-unificado[data-modo=trabalho] :is(.ap-chat-panel,.ap-chat-splitter){display:none!important}
+ .conecta-aprovado-root .ap-nano-workspace .ap-estudio-unificado[data-modo=trabalho] .ap-work-panel{display:flex!important;grid-column:1}
+ .conecta-aprovado-root .ap-nano-workspace .ap-estudio-unificado[data-modo=chat] .ap-chat-panel{grid-column:1;display:flex!important}
+ .conecta-aprovado-root .ap-nano-workspace .ap-estudio-unificado:not([data-modo=dividido]) :is(.ap-chat-panel,.ap-work-panel){height:max(480px,calc(100dvh - 200px))!important;min-width:0}
+}
+@media(max-width:780px){
+ .conecta-aprovado-root .ap-nano-workspace .ma-nano-dividir{display:none!important}
+ .conecta-aprovado-root .ap-nano-workspace .ap-estudio-unificado[data-pane=chat] .ap-work-panel,
+ .conecta-aprovado-root .ap-nano-workspace .ap-estudio-unificado[data-pane=trabalho] .ap-chat-panel{display:none!important}
+ .conecta-aprovado-root .ap-nano-workspace .ap-work-tabs button{min-height:44px}
+ .conecta-aprovado-root .ma-caderno-nano textarea{font-size:16px}
+}
