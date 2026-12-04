@@ -2,7 +2,7 @@
   "versao": 1,
   "entrada": "supabase/functions/assistente/index.ts",
   "externo": "npm:@supabase/supabase-js@2.117.3",
-  "artefato_sha256": "654da755f595480230c80838a0ccf2577d7fb522ad9484c639043d39b0c7dad9",
+  "artefato_sha256": "1afccb2ddb14a2e3c375d2b992bc83e5ae931ce9acf756831b567ae12914208b",
   "fontes": [
     {
       "path": "supabase/functions/_shared/intencoes.ts",
@@ -194,11 +194,11 @@
     },
     {
       "path": "supabase/functions/_shared/conector/aliases.ts",
-      "sha256": "f4af6875cd812fa9c93972a11d0861b89af5959bfd7cb9655ecf51873fdb12a9"
+      "sha256": "9726c4ced8136789f8ff0d2495aee3ededa08c9c9212a406d612fe2b199d16ac"
     },
     {
       "path": "supabase/functions/_shared/ia/ferramentas.ts",
-      "sha256": "e88781ecf591e146d4682a0dc376d7a39d6f416294cd1995a809b8ee61e00525"
+      "sha256": "1323fc315f226751a22a3a24d4b77d233bee6314fdb29806e8adaf71a8253efa"
     },
     {
       "path": "supabase/functions/_shared/diagnostico/correlacao.ts",
@@ -282,11 +282,11 @@
     },
     {
       "path": "supabase/functions/_shared/assistente/engenharia_comandos.ts",
-      "sha256": "0316905849c167c5c8d195c601e88359aeaf10473b34b99673233c5905fe235a"
+      "sha256": "6a2fd179d72b3f72f9fc7de223eb931f8268c538a466b241ca50d4424246af83"
     },
     {
       "path": "supabase/functions/_shared/assistente/chat.ts",
-      "sha256": "cf02e570fe363984316626fa17f33eb150cea7c44f7acb1ce4ce59fbdb5e8fbf"
+      "sha256": "a39f96ac5e74b57ac35e988b89f0b0e4db687581f6cb9f3792d6687eeb40883a"
     },
     {
       "path": "supabase/functions/_shared/ia/adaptadores_stream.ts",

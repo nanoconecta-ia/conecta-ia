@@ -45,6 +45,7 @@ export const CONTRATOS: readonly Contrato[] = [
   L("listar_produtos", "Lista produtos da loja (nome, SKU, preço, estoque, publicado).", ["produtos (loja)"]),
   L("ver_produto", "Detalhe de um produto e o que falta para publicar.", ["produtos (loja)", "produto_enriquecimento (aprovado)"], { obrigatorios: ["sku"] }),
   L("itens_pendentes", "Enriquecimentos aguardando aprovação.", ["produto_enriquecimento (a_confirmar)"]),
+  L("buscar_oem_catalogo", "Consulta por OEM no catálogo técnico aprovado; escopo da loja, sem escrita ou homologação automática.", ["rpc dna_por_codigo_oem (somente aprovados, loja autenticada)"], { obrigatorios: ["codigo"] }),
   L("buscar_taxonomia", "Busca nós da taxonomia.", ["taxonomia_nos"], { obrigatorios: ["texto"] }),
   L("status_bling", "Estado da conexão e da última sincronização (não consulta o Bling).", ["bling_conexoes (status, ultimo_sync_ok_em, ultimo_erro)"]),
   L("listar_plugins", "Plugins ativos da loja.", ["loja_plugins"]),

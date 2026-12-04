@@ -41,7 +41,7 @@ export const FERRAMENTAS_DO_ASSISTENTE: readonly Ferramenta[] = [
   { name: "listar_produtos", description: "Lista produtos da loja (nome, SKU, preço, estoque, publicado). Pode filtrar só os não publicados.", input_schema: { type: "object", properties: { apenas_nao_publicados: { type: "boolean" }, busca: { type: "string", description: "trecho do nome ou SKU" }, limite: { type: "integer", minimum: 1, maximum: 20 } } } },
   { name: "ver_produto", description: "Detalhes de um produto pelo SKU, e o que falta para publicar.", input_schema: { type: "object", properties: { sku: { type: "string" } }, required: ["sku"] } },
   { name: "itens_pendentes", description: "Itens de enriquecimento aguardando aprovação (campo, valor proposto, fonte, confiança).", input_schema: { type: "object", properties: { limite: { type: "integer", minimum: 1, maximum: 20 } } } },
-  { name: "buscar_oem_aprovado", description: "Consulta o catálogo técnico aprovado por código OEM completo, com fontes e vínculos. Menções no cadastro não comprovam aplicação. Não pesquisa EPC externo nem confirma ausência no ERP.", input_schema: { type: "object", properties: { codigo: { type: "string", maxLength: 40 } }, required: ["codigo"], additionalProperties: false } },
+  { name: "buscar_oem_catalogo", description: "Consulta o catálogo técnico aprovado por código OEM completo, com fontes e vínculos. Menções no cadastro não comprovam aplicação. Não pesquisa EPC externo nem confirma ausência no ERP.", input_schema: { type: "object", properties: { codigo: { type: "string", maxLength: 40 } }, required: ["codigo"], additionalProperties: false } },
   { name: "buscar_taxonomia", description: "Busca nós da taxonomia de autopeças por texto.", input_schema: { type: "object", properties: { texto: { type: "string" } }, required: ["texto"] } },
   { name: "status_bling", description: "Situação da conexão com o Bling e da última sincronização.", input_schema: { type: "object", properties: {} } },
   { name: "listar_plugins", description: "Plugins ativos da loja e as capacidades de cada um.", input_schema: { type: "object", properties: {} } },
@@ -118,7 +118,7 @@ export async function executarFerramenta(nome: string, entrada: unknown, c: Cont
       const { data } = await c.usuario.from("produto_enriquecimento").select("campo, valor, fonte, confianca, coletado_em").eq("loja_id", c.lojaId).eq("status", "a_confirmar").limit(lim(e.limite));
       return data ?? [];
     }
-    case "buscar_oem_aprovado": {
+    case "buscar_oem_catalogo": {
       if (!c.conector) return { erro: "Catálogo técnico indisponível neste contexto." };
       const codigo = typeof e.codigo === "string" ? e.codigo.trim() : "";
       if (codigo.length > 40 || !/^[A-Za-z0-9 .\/-]+$/.test(codigo) || codigo.replace(/[^A-Za-z0-9]/g,"").length < 5)

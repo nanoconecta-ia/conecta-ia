@@ -224,7 +224,7 @@ export async function atenderChat(c: Record<string, any>, ctx: ChatContexto) {
   if (anexos.length) { mensagens[mensagens.length - 1] = { role: "user", content: conteudoComAnexos(c.texto, anexos) }; meta.anexos = resumoParaRegistro(anexos); }
   modelo = modeloDaChave(k);
   const economico = !comandoEngenharia && consultaPublicaEconomica(c.texto, anexos.length);
-  const permitidasEngenharia = comandoEngenharia ? ferramentasComando(comandoEngenharia, !ativo("chat_consulta_bling") ? [] : prov === PROVEDOR_FREE ? FERRAMENTAS_FREE : ["buscar_taxonomia", "buscar_oem_aprovado", "buscar_dados_tecnicos_web", "buscar_imagem_web"]) : null;
+  const permitidasEngenharia = comandoEngenharia ? ferramentasComando(comandoEngenharia, !ativo("chat_consulta_bling") ? [] : prov === PROVEDOR_FREE ? FERRAMENTAS_FREE : ["buscar_taxonomia", "buscar_oem_catalogo", "buscar_dados_tecnicos_web", "buscar_imagem_web"]) : null;
   const perfil = planoLimites(prov, k.base_url, economico);
   if (economico) meta.modo_economico = "glossario_publico_sem_historico";
   meta.host_provedor = prov === PROVEDOR_FREE ? "openrouter.ai" : prov === "openai" ? "api.openai.com" : prov === "compativel_openai" ? new URL(k.base_url).hostname : prov === "claude" ? "api.anthropic.com" : "generativelanguage.googleapis.com";

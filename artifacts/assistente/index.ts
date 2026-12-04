@@ -7479,7 +7479,7 @@ const ALIASES_ASSISTENTE = {
     ver_produto: "conecta.catalogo.ver",
     itens_pendentes: "conecta.enriquecimento.pendentes",
     buscar_taxonomia: "engenharia.taxonomia.buscar",
-    buscar_oem_aprovado: "engenharia.oem.buscar",
+    buscar_oem_catalogo: "engenharia.oem.buscar",
     status_bling: "bling.status.consultar",
     listar_plugins: "conecta.plugins.listar",
     chamar_plugin: "conecta.plugins.chamar",
@@ -7627,7 +7627,7 @@ const FERRAMENTAS_DO_ASSISTENTE = [
         }
     },
     {
-        name: "buscar_oem_aprovado",
+        name: "buscar_oem_catalogo",
         description: "Consulta o catálogo técnico aprovado por código OEM completo, com fontes e vínculos. Menções no cadastro não comprovam aplicação. Não pesquisa EPC externo nem confirma ausência no ERP.",
         input_schema: {
             type: "object",
@@ -8135,7 +8135,7 @@ async function executarFerramenta(nome, entrada, c) {
                 const { data } = await c.usuario.from("produto_enriquecimento").select("campo, valor, fonte, confianca, coletado_em").eq("loja_id", c.lojaId).eq("status", "a_confirmar").limit(lim(e.limite));
                 return data ?? [];
             }
-        case "buscar_oem_aprovado":
+        case "buscar_oem_catalogo":
             {
                 if (!c.conector) return {
                     erro: "Catálogo técnico indisponível neste contexto."
@@ -10364,7 +10364,7 @@ const planos = {
         ],
         ferramentas: [
             "buscar_taxonomia",
-            "buscar_oem_aprovado",
+            "buscar_oem_catalogo",
             "buscar_dados_tecnicos_web",
             "buscar_imagem_web"
         ]
@@ -10377,7 +10377,7 @@ const planos = {
             "diagramas"
         ],
         ferramentas: [
-            "buscar_oem_aprovado",
+            "buscar_oem_catalogo",
             "buscar_dados_tecnicos_web",
             "buscar_imagem_web"
         ]
@@ -10401,7 +10401,7 @@ const planos = {
             "restricoes"
         ],
         ferramentas: [
-            "buscar_oem_aprovado",
+            "buscar_oem_catalogo",
             "buscar_dados_tecnicos_web"
         ]
     },
@@ -10466,7 +10466,7 @@ const planos = {
         ],
         ferramentas: [
             "buscar_taxonomia",
-            "buscar_oem_aprovado",
+            "buscar_oem_catalogo",
             "buscar_dados_tecnicos_web",
             "buscar_imagem_web"
         ]
@@ -10495,7 +10495,7 @@ function instrucaoComando(plano) {
         "Organize a resposta nas secoes: " + plano.secoes.join(", ") + ".",
         "Identifique a referencia OEM separadamente do SKU e da marca comercial. Nao presuma identidade, aplicacao ou equivalencia.",
         "Para cada dado, cite valor, unidade se pertinente, URL ou documento consultado, data, confianca e situacao a_confirmar. Snippets e imagens sao pistas, nao validacao.",
-        "Se houver codigo OEM completo e buscar_oem_aprovado estiver disponivel, consulte primeiro o catalogo aprovado. Resultado vazio nao comprova ausencia no ERP. EPC externo exige documento, versao, posicao do diagrama e codigo conferidos; resultado web e imagem sao apenas candidatos.",
+        "Se houver codigo OEM completo e buscar_oem_catalogo estiver disponivel, consulte primeiro o catalogo aprovado. Resultado vazio nao comprova ausencia no ERP. EPC externo exige documento, versao, posicao do diagrama e codigo conferidos; resultado web e imagem sao apenas candidatos.",
         "Sem fonte, declare desconhecido; nao invente medidas, anos ou links.",
         "Nao declare proposta persistida, cadastro aprovado ou publicacao. Persistencia exige produto_id, tarefa_id e autorizacao pelo Porteiro. Nao consulte nem proponha valores comerciais ou alteracoes no ERP."
     ].join("\n");
@@ -11039,7 +11039,7 @@ async function atenderChat(c, ctx) {
         const economico = !comandoEngenharia && consultaPublicaEconomica(c.texto, anexos.length);
         const permitidasEngenharia = comandoEngenharia ? ferramentasComando(comandoEngenharia, !ativo("chat_consulta_bling") ? [] : prov === PROVEDOR_FREE ? FERRAMENTAS_FREE : [
             "buscar_taxonomia",
-            "buscar_oem_aprovado",
+            "buscar_oem_catalogo",
             "buscar_dados_tecnicos_web",
             "buscar_imagem_web"
         ]) : null;

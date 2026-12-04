@@ -43,9 +43,9 @@ test("OEM no chat usa somente consulta aprovada, escopo da loja e auditoria", as
     return {data:fn==="dna_por_codigo_oem"?{pecas:[],avisos:["Sem registro aprovado"]}:null,error:null};
   }};
   const ctx={conector} as never;
-  const invalido=await executarFerramenta("buscar_oem_aprovado",{codigo:"1"},ctx) as {erro:string};
+  const invalido=await executarFerramenta("buscar_oem_catalogo",{codigo:"1"},ctx) as {erro:string};
   assert.ok(invalido.erro);assert.equal(chamadas.length,0);
-  const resultado=await executarFerramenta("buscar_oem_aprovado",{codigo:"43700-4F000",incluir_a_confirmar:true},ctx);
+  const resultado=await executarFerramenta("buscar_oem_catalogo",{codigo:"43700-4F000",incluir_a_confirmar:true},ctx);
   assert.deepEqual(resultado,{pecas:[],avisos:["Sem registro aprovado"]});
   assert.deepEqual(chamadas[0],{fn:"dna_por_codigo_oem",args:{p_loja:"loja-teste",p_codigo:"43700-4F000",p_apenas_aprovados:true}});
   assert.equal(chamadas[1].fn,"agente_chamada_registrar");assert.equal(chamadas.length,2);
