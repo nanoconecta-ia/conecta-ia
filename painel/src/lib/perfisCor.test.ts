@@ -53,7 +53,7 @@ for (const p of PERFIS) {
 test("perfilCor: lê e grava só ids válidos; sem escolha cai no aplicado (mobis)", () => {
   const mem = new Map<string, string>();
   const arm = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) } as Pick<Storage, "getItem" | "setItem" | "removeItem">;
-  assert.equal(APLICADO, "hibrido-mobis");
+  assert.equal(APLICADO, "anthropic");
   assert.equal(lerPerfil(arm), APLICADO);
   gravarPerfil(arm, "verde"); assert.equal(lerPerfil(arm), "verde");
   mem.set("conecta:cor", "<script>"); assert.equal(lerPerfil(arm), APLICADO);

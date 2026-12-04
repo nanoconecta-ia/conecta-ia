@@ -1,0 +1,7 @@
+/* Feedback funcional, independente de Tailwind e das rotas comerciais. */
+.ma-thinking{display:inline-flex;align-items:center;gap:10px;min-width:0;max-width:100%;padding:7px 11px;border:1px solid var(--borda-forte,#77756D);border-radius:9px;background:var(--realce,#F0EEE6);color:var(--texto,#141413);font:500 .82rem/1.45 "JetBrains Mono Variable",ui-monospace,monospace;box-sizing:border-box}
+.ma-thinking-frame{display:inline-grid;place-items:center;position:relative;flex:0 0 24px;width:24px;height:24px;color:var(--marca-forte,#9A442A);font-size:18px;font-weight:750}
+.ma-thinking-frame::after{content:"";position:absolute;inset:-2px;border:2px solid transparent;border-top-color:currentColor;border-right-color:currentColor;border-radius:50%;animation:ma-thinking-orbita 1.8s linear infinite}
+.ma-thinking-texto{min-width:0;overflow-wrap:anywhere}
+@keyframes ma-thinking-orbita{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.ma-thinking-frame::after{animation:none;transform:none}}
