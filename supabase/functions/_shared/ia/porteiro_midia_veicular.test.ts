@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { validarMidiaVeicular, type EvidenciaMidiaVeicular } from "./porteiro_midia_veicular.ts";
 const hash = "a".repeat(64);
 const valida: EvidenciaMidiaVeicular = {
@@ -6,10 +7,10 @@ const valida: EvidenciaMidiaVeicular = {
   fundoBranco: true, veiculoCompleto: true, semMarcaDagua: true,
   semPessoasCenario: true, revisorAutorizado: true,
 };
-Deno.test("evidência completa permite candidatura, não aprovação", () => {
+test("evidência completa permite candidatura, não aprovação", () => {
   if (!validarMidiaVeicular(valida).elegivel) throw Error("candidatura recusada");
 });
-Deno.test("foto ausente mantém pendência", () => {
+test("foto ausente mantém pendência", () => {
   const r = validarMidiaVeicular(null);
   if (r.elegivel || !r.motivos.includes("foto_pendente")) throw Error("falha aberta");
 });
@@ -26,11 +27,11 @@ const casos: Array<[Partial<EvidenciaMidiaVeicular>, string]> = [
   [{ revisorAutorizado: false }, "revisao_pendente"],
 ];
 for (const [alteracao, motivo] of casos) {
-  Deno.test("bloqueia " + motivo, () => {
+  test("bloqueia " + motivo, () => {
     const r = validarMidiaVeicular({ ...valida, ...alteracao });
     if (r.elegivel || !r.motivos.includes(motivo)) throw Error("falha aberta: " + motivo);
   });
 }
-Deno.test("evidência vazia não autoriza candidatura", () => {
+test("evidência vazia não autoriza candidatura", () => {
   if (validarMidiaVeicular({}).elegivel) throw Error("falha aberta");
 });
