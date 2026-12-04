@@ -1,0 +1,118 @@
+name: Deploy protegido da vitrine loja-publica (Supabase conecta-ia)
+
+# Nunca publica por push ou PR. Reutiliza o ambiente protegido existente.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/deploy-loja-publica.yml'
+      - 'supabase/functions/loja-publica/**'
+      - 'supabase/functions/_shared/loja/**'
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: 'Escolha publicar-loja-publica. Não informe segredos.'
+        required: true
+        type: choice
+        default: nao-publicar
+        options:
+          - nao-publicar
+          - publicar-loja-publica
+      sha_aprovado:
+        description: 'SHA exato da main aprovado para esta publicação'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-loja-publica
+  cancel-in-progress: false
+
+env:
+  PROJECT_REF: dsfzhsrudriqkumtlqwj
+
+jobs:
+  validar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Testes do backend sem publicação e sem segredos
+        run: node --experimental-strip-types --test supabase/functions/_shared/*.test.ts supabase/functions/_shared/*/*.test.ts
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: validar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: producao-assistente
+    steps:
+      - name: Travas de segurança
+        env:
+          CONFIRMAR: ${{ inputs.confirmar }}
+          SHA_APROVADO: ${{ inputs.sha_aprovado }}
+          TOKEN_OK: ${{ secrets.SUPABASE_ACCESS_TOKEN != '' }}
+        run: |
+          test "$CONFIRMAR" = "publicar-loja-publica"
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$SHA_APROVADO" = "$GITHUB_SHA"
+          test "$PROJECT_REF" = "dsfzhsrudriqkumtlqwj"
+          test "$TOKEN_OK" = "true"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Testes completos do backend
+        run: node --experimental-strip-types --test supabase/functions/_shared/*.test.ts supabase/functions/_shared/*/*.test.ts
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.0
+      - name: Confirmar versão e política JWT existentes, preservar código anterior
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          supabase functions list --project-ref "$PROJECT_REF" -o json > antes.json
+          jq -e '.[] | select(.slug=="loja-publica" and .status=="ACTIVE" and .verify_jwt==false)' antes.json >/dev/null
+          VERSAO_ANTES=$(jq -er '.[] | select(.slug=="loja-publica") | .version' antes.json)
+          echo "VERSAO_ANTES=$VERSAO_ANTES" >> "$GITHUB_ENV"
+          echo "antes versao=$VERSAO_ANTES commit=$GITHUB_SHA"
+          mkdir -p backup-antes
+          cd backup-antes
+          supabase functions download loja-publica --project-ref "$PROJECT_REF" --use-api
+          test -n "$(find . -type f | head -1)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: loja-publica-antes
+          path: backup-antes
+          retention-days: 7
+          if-no-files-found: error
+      - name: Publicar exclusivamente loja-publica mantendo a política JWT existente
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy loja-publica --project-ref "$PROJECT_REF" --use-api --no-verify-jwt
+      - name: Confirmar versão e política após publicação
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          supabase functions list --project-ref "$PROJECT_REF" -o json > depois.json
+          jq -e '.[] | select(.slug=="loja-publica" and .status=="ACTIVE" and .verify_jwt==false)' depois.json >/dev/null
+          VERSAO_DEPOIS=$(jq -er '.[] | select(.slug=="loja-publica") | .version' depois.json)
+          test "$VERSAO_DEPOIS" -gt "$VERSAO_ANTES"
+          echo "depois versao=$VERSAO_DEPOIS commit=$GITHUB_SHA"
+      - name: Smoke test somente leitura
+        run: |
+          url="https://${PROJECT_REF}.supabase.co/functions/v1/loja-publica"
+          status=$(curl --max-time 20 -sS -o /dev/null -w '%{http_code}' "$url")
+          test "$status" = "405"
+          status=$(curl --max-time 20 -sS -o resposta.json -w '%{http_code}' -X POST "$url" -H 'content-type: application/json' -d '{"slug":"mobis","pagina":1}')
+          test "$status" = "200"
+          jq -e '.loja.slug=="mobis" and (.produtos|type)=="array"' resposta.json >/dev/null
+      - name: Limites da homologação
+        run: echo "Smoke test público somente leitura. Revisão autenticada, mobile e rollback protegido são etapas separadas; não declara homologação integral."
