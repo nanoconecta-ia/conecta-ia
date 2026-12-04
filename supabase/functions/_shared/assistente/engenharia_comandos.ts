@@ -2,15 +2,15 @@
 const planos = {
   TAXONOMIA: { secoes: ["sistema", "familia", "categoria", "no_taxonomia"], ferramentas: ["buscar_taxonomia", "buscar_dados_tecnicos_web"] },
   MANUFATURA: { secoes: ["nome_comercial", "marca_peca", "descricao_tecnica", "unidade", "referencias"], ferramentas: ["buscar_taxonomia", "buscar_dados_tecnicos_web"] },
-  ENRIQUECIMENTO: { secoes: ["identidade", "taxonomia", "cadastro", "oem", "aplicacoes", "especificacoes", "logistica", "midias", "seo"], ferramentas: ["buscar_taxonomia", "buscar_dados_tecnicos_web", "buscar_imagem_web"] },
-  CATALOGO: { secoes: ["oem", "epc", "aplicacoes", "diagramas"], ferramentas: ["buscar_dados_tecnicos_web", "buscar_imagem_web"] },
+  ENRIQUECIMENTO: { secoes: ["identidade", "taxonomia", "cadastro", "oem", "aplicacoes", "especificacoes", "logistica", "midias", "seo"], ferramentas: ["buscar_taxonomia", "buscar_oem_aprovado", "buscar_dados_tecnicos_web", "buscar_imagem_web"] },
+  CATALOGO: { secoes: ["oem", "epc", "aplicacoes", "diagramas"], ferramentas: ["buscar_oem_aprovado", "buscar_dados_tecnicos_web", "buscar_imagem_web"] },
   APLICACAO: { secoes: ["montadora", "modelo", "motor", "versao", "transmissao", "periodo_brasil"], ferramentas: ["buscar_dados_tecnicos_web"] },
-  INTERCAMBIO: { secoes: ["referencias_cruzadas", "restricoes"], ferramentas: ["buscar_dados_tecnicos_web"] },
+  INTERCAMBIO: { secoes: ["referencias_cruzadas", "restricoes"], ferramentas: ["buscar_oem_aprovado", "buscar_dados_tecnicos_web"] },
   LOGISTICA: { secoes: ["peso_liquido", "peso_bruto", "dimensoes", "embalagem"], ferramentas: ["buscar_dados_tecnicos_web"] },
   VISUAL: { secoes: ["foto_real", "diagramas", "direitos"], ferramentas: ["buscar_imagem_web", "buscar_dados_tecnicos_web"] },
   SEO: { secoes: ["titulo", "descricao", "slug", "palavras_chave"], ferramentas: ["buscar_dados_tecnicos_web"] },
   VALIDAR: { secoes: ["fontes", "conflitos", "pendencias"], ferramentas: ["buscar_taxonomia", "buscar_dados_tecnicos_web"] },
-  META: { secoes: ["identidade", "taxonomia", "cadastro", "oem", "epc", "aplicacoes", "intercambio", "especificacoes", "logistica", "midias", "seo", "validacao"], ferramentas: ["buscar_taxonomia", "buscar_dados_tecnicos_web", "buscar_imagem_web"] },
+  META: { secoes: ["identidade", "taxonomia", "cadastro", "oem", "epc", "aplicacoes", "intercambio", "especificacoes", "logistica", "midias", "seo", "validacao"], ferramentas: ["buscar_taxonomia", "buscar_oem_aprovado", "buscar_dados_tecnicos_web", "buscar_imagem_web"] },
 } as const;
 export type ComandoEngenharia = keyof typeof planos;
 export type PlanoEngenharia = {
@@ -41,6 +41,7 @@ export function instrucaoComando(plano: PlanoEngenharia): string {
     "Organize a resposta nas secoes: " + plano.secoes.join(", ") + ".",
     "Identifique a referencia OEM separadamente do SKU e da marca comercial. Nao presuma identidade, aplicacao ou equivalencia.",
     "Para cada dado, cite valor, unidade se pertinente, URL ou documento consultado, data, confianca e situacao a_confirmar. Snippets e imagens sao pistas, nao validacao.",
+    "Se houver codigo OEM completo e buscar_oem_aprovado estiver disponivel, consulte primeiro o catalogo aprovado. Resultado vazio nao comprova ausencia no ERP. EPC externo exige documento, versao, posicao do diagrama e codigo conferidos; resultado web e imagem sao apenas candidatos.",
     "Sem fonte, declare desconhecido; nao invente medidas, anos ou links.",
     "Nao declare proposta persistida, cadastro aprovado ou publicacao. Persistencia exige produto_id, tarefa_id e autorizacao pelo Porteiro. Nao consulte nem proponha valores comerciais ou alteracoes no ERP.",
   ].join("\n");

@@ -36,6 +36,21 @@ test("assistente: o Policy Engine roda ANTES de qualquer acesso a dados", async 
   assert.equal(r.decisao, "negada");
 });
 
+test("OEM no chat usa somente consulta aprovada, escopo da loja e auditoria", async () => {
+  const chamadas: {fn:string;args:Record<string,unknown>}[]=[];
+  const conector={origem:"chat",lojaId:"loja-teste",userId:"usuario-teste",rpc:async(fn:string,args:Record<string,unknown>)=>{
+    chamadas.push({fn,args});
+    return {data:fn==="dna_por_codigo_oem"?{pecas:[],avisos:["Sem registro aprovado"]}:null,error:null};
+  }};
+  const ctx={conector} as never;
+  const invalido=await executarFerramenta("buscar_oem_aprovado",{codigo:"1"},ctx) as {erro:string};
+  assert.ok(invalido.erro);assert.equal(chamadas.length,0);
+  const resultado=await executarFerramenta("buscar_oem_aprovado",{codigo:"43700-4F000",incluir_a_confirmar:true},ctx);
+  assert.deepEqual(resultado,{pecas:[],avisos:["Sem registro aprovado"]});
+  assert.deepEqual(chamadas[0],{fn:"dna_por_codigo_oem",args:{p_loja:"loja-teste",p_codigo:"43700-4F000",p_apenas_aprovados:true}});
+  assert.equal(chamadas[1].fn,"agente_chamada_registrar");assert.equal(chamadas.length,2);
+});
+
 test("gateway Pair: toda ferramenta pública está mapeada; as mapeadas batem em permissão com o registro", () => {
   assert.deepEqual(new Set(FERRAMENTAS_PAIR.map((f) => f.nome)), new Set(Object.keys(ALIASES_PAIR)), "ferramenta nova no Pair precisa de alias");
   for (const f of FERRAMENTAS_PAIR) {
