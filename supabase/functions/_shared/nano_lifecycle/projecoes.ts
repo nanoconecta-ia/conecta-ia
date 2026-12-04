@@ -1,3 +1,4 @@
+import { validarMidiaVeicular, type EvidenciaMidiaVeicular } from "../ia/porteiro_midia_veicular.ts";
 // Projeções puras da matriz de nós: SEM rede, escrita no ERP ou publicação.
 // O adaptador servidor deve fornecer somente dados da loja autorizada, com aprovação
 // e evidência verificadas no banco. Flags recebidas de um agente externo não são prova.
@@ -104,6 +105,8 @@ export function resolverRepresentacaoNo(loja:string,n:No,tipo:TipoVisualNo,nivel
 // O adaptador autorizado confirma o hash dos bytes, licença, aprovação e revisão;
 // esta função só verifica a coerência do manifesto já recebido.
 export interface RegistroVisualNo extends ReferenciaVisualNo {
+  finalidade_midia?: "foto_veicular";
+  evidencia_foto_veicular?: EvidenciaMidiaVeicular;
   icon_id: string;
   sha256: string;
   descricao_acessivel: string;
@@ -126,6 +129,10 @@ export function validarBibliotecaVisual(loja:string,registros:readonly RegistroV
     if(r.estado!=="vigente")continue;
     if(!valido(r)||r.direitos!==true||vigentes.has(chave))throw new Error("referência vigente sem autoridade única");
     vigentes.add(chave);
+    if(r.finalidade_midia!==undefined || r.evidencia_foto_veicular!==undefined){
+      const e=r.evidencia_foto_veicular;
+      if(r.finalidade_midia!=="foto_veicular" || r.tipo!=="geracao" || !e || e.hash!==r.sha256 || e.identidade!==r.no_id || !validarMidiaVeicular(e).elegivel)continue;
+    }
     // Projeção explícita: não transportar campos internos de licença ou auditoria.
     saida.push({loja_id:r.loja_id,no_id:r.no_id,tipo:r.tipo,nivel:r.nivel,ativo_id:r.ativo_id,revisao:r.revisao,direitos:r.direitos,origem:r.origem,aprovado:r.aprovado,fonte:r.fonte,consultado_em:r.consultado_em});
   }
@@ -210,7 +217,7 @@ export function projetarRastreabilidadeVisual(
 // O adaptador deve carregar o snapshot anterior completo, autenticado e atual,
 // serializar a escrita com CAS/transação e verificar bytes, licença e aprovação.
 const chaveRevisaoVisual=(r:RegistroVisualNo)=>JSON.stringify([r.icon_id,r.revisao]);
-const metadadosImutaveisVisual=(r:RegistroVisualNo)=>JSON.stringify([r.loja_id,r.icon_id,r.no_id,r.tipo,r.nivel,r.revisao,r.ativo_id,r.sha256,r.descricao_acessivel,r.origem,r.fonte,r.consultado_em]);
+const metadadosImutaveisVisual=(r:RegistroVisualNo)=>JSON.stringify([r.loja_id,r.icon_id,r.no_id,r.tipo,r.nivel,r.revisao,r.ativo_id,r.sha256,r.descricao_acessivel,r.origem,r.fonte,r.consultado_em,r.finalidade_midia,r.evidencia_foto_veicular]);
 export function validarTransicaoBibliotecaVisual(loja:string,anterior:readonly RegistroVisualNo[],proximo:readonly RegistroVisualNo[]):ReferenciaVisualNo[]{
   if(!chaveExata(loja))throw new Error("escopo visual inválido");
   validarBibliotecaVisual(loja,anterior);
