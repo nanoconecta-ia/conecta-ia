@@ -2,6 +2,10 @@
 
 **Escopo:** este repositório apenas. Consulte `CLAUDE.md` e a arquitetura/Policy Engine existentes antes de qualquer operação. O projeto Supabase autorizado é `conecta-ia` (`dsfzhsrudriqkumtlqwj`), **nunca** `NanoShell IA`.
 
+## Regra Mestra #572 — identidade nativa, multiempresa e /META
+**Leitura obrigatória:** [Regra Mestra #572](https://github.com/nanoconecta-ia/conecta-ia/issues/572). Nano.IA é o agente nativo único e permanente; GPT, Claude ou outro modelo autorizado são motores intercambiáveis. A loja piloto MOBIS não constitui outro agente. Cada loja possui autenticação, catálogo, ERP e permissões isolados; o Porteiro valida identidade, escopo e autorização em cada operação. Não criar agentes, plugins ou servidores paralelos apenas por troca de loja ou modelo.
+Em novas conversas, recuperar regras vigentes e contexto autorizado, identificar loja e motor e conferir contrato MCP. O modo /META trata engenharia, regras, ferramentas e testes, sem conferir privilégios adicionais; o modo operacional consulta e propõe enriquecimento sob as travas vigentes. Distinguir deficiência técnica de bloqueio legítimo, corrigir via /META quando autorizado e retomar a mesma missão sem duplicação. Não declarar implantação ou recuperação automática sem evidência real. Priorizar cadastro básico de ponta a ponta. Esta instrução documental não substitui o controle do gateway nem comprova carregamento em produção.
+
 ## Preflight MCP antes de reservar/enriquecer
 Aplicar [preflight de contrato e procedimento de homologação mínima](docs/conector-ia/mcp-preflight-contrato-20261204.md) em cada missão MCP. Comparar ferramentas da conexão efetiva; contrato desatualizado bloqueia reserva/propostas e não concede autorização. Não chamar reserva genérica, não contornar o Porteiro, não repetir deploy sem prova. Compatibilidade não equivale a consentimento. Procedimento em revisão, não implantação automática.
 
