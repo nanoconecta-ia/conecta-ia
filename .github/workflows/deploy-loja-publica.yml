@@ -2,6 +2,11 @@ name: Deploy protegido da vitrine loja-publica (Supabase conecta-ia)
 
 # Nunca publica por push ou PR. Reutiliza o ambiente protegido existente.
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/deploy-loja-publica.yml'
+      - 'supabase/functions/loja-publica/**'
+      - 'supabase/functions/_shared/loja/**'
   workflow_dispatch:
     inputs:
       confirmar:
@@ -28,7 +33,21 @@ env:
   PROJECT_REF: dsfzhsrudriqkumtlqwj
 
 jobs:
+  validar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Testes do backend sem publicação e sem segredos
+        run: node --experimental-strip-types --test supabase/functions/_shared/*.test.ts supabase/functions/_shared/*/*.test.ts
   deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: validar
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: producao-assistente
