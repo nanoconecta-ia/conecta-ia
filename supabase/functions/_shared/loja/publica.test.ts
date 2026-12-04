@@ -1,6 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aplicacaoCombinaMobis, anoNoIntervalo, linkWhatsapp, mensagemWhatsapp, montarBanners, montarVitrine, produtosDoTipo, tiposDoVeiculo, veiculosDaFicha, tipoDaCategoria, normalizarHost, opcoesVeiculo, produtosDoVeiculo, SLUG_RE, textoSimples } from "./publica.ts";
+import { aplicacaoCombinaMobis, anoNoIntervalo, linkWhatsapp, mensagemWhatsapp, montarBanners, montarVitrine, produtosDoTipo, tiposDoVeiculo, veiculosDaFicha, tipoDaCategoria, normalizarHost, opcoesVeiculo, produtosDoVeiculo, SLUG_RE, textoSimples, especificacoesPublicas } from "./publica.ts";
+
+test("ficha publica: somente medidas aprovadas, com fonte e data, sem metadados internos", () => {
+  const base={status:"aprovado",fonte:"documento interno",coletado_em:"2026-12-03T20:00:00Z"};
+  const r=especificacoesPublicas([
+    {...base,campo:"espec:marchas",valor:"5"},
+    {...base,campo:"espec:diametro_externo_mm",valor:"62,5"},
+    {...base,campo:"peso_kg",valor:2,status:"a_confirmar"},
+    {...base,campo:"espec:valvulas",valor:"8",fonte:null},
+    {...base,campo:"espec:altura_mm",valor:100,coletado_em:null},
+    {...base,campo:"espec:custo",valor:999},
+    {...base,campo:"espec:largura_mm",valor:"<script>2</script>"},
+    {...base,campo:"espec:numero_dentes",valor:2.5},
+  ]);
+  assert.deepEqual(r,[{campo:"espec:diametro_externo_mm",rotulo:"Diâmetro externo",valor:"62,5 mm"},{campo:"espec:marchas",rotulo:"Marchas",valor:"5"}]);
+  assert.ok(!JSON.stringify(r).includes("documento interno"));
+  assert.deepEqual(especificacoesPublicas([{...base,campo:"espec:marchas",valor:5},{...base,campo:"espec:marchas",valor:6}]),[]);
+});
 
 test("normalizarHost: minúsculas, sem porta nem ponto final; recusa lixo", () => {
   assert.equal(normalizarHost("WWW.MobisAutoParts.com.br:443"), "www.mobisautoparts.com.br");

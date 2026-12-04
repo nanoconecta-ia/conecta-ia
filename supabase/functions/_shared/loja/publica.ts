@@ -27,6 +27,35 @@ export function textoSimples(s: string | null | undefined, max = 240): string | 
   return t ? t.slice(0, max) : null;
 }
 
+// Contrato público fechado: só especificações homologadas, sem fontes privadas ou metadados da tarefa.
+const MEDIDAS_PUBLICAS: Record<string,{rotulo:string;unidade:string;inteiro?:boolean}> = {
+  "peso_kg": {rotulo:"Peso",unidade:"kg"},
+  "espec:diametro_externo_mm": {rotulo:"Diâmetro externo",unidade:"mm"},
+  "espec:diametro_interno_mm": {rotulo:"Diâmetro interno",unidade:"mm"},
+  "espec:altura_mm": {rotulo:"Altura",unidade:"mm"},
+  "espec:largura_mm": {rotulo:"Largura",unidade:"mm"},
+  "espec:comprimento_mm": {rotulo:"Comprimento",unidade:"mm"},
+  "espec:valvulas": {rotulo:"Válvulas",unidade:"",inteiro:true},
+  "espec:marchas": {rotulo:"Marchas",unidade:"",inteiro:true},
+  "espec:numero_dentes": {rotulo:"Número de dentes",unidade:"",inteiro:true},
+  "espec:cilindrada_cm3": {rotulo:"Cilindrada",unidade:"cm³",inteiro:true},
+};
+export type EspecificacaoPublica = {campo:string;rotulo:string;valor:string};
+export function especificacoesPublicas(linhas: readonly {campo:unknown;valor:unknown;status:unknown;fonte:unknown;coletado_em:unknown}[]): EspecificacaoPublica[] {
+  const saida: EspecificacaoPublica[] = [];
+  for (const [campo,def] of Object.entries(MEDIDAS_PUBLICAS)) {
+    const candidatas=linhas.filter(l=>l.campo===campo && l.status==="aprovado" && typeof l.fonte==="string" && l.fonte.trim() && typeof l.coletado_em==="string" && Number.isFinite(Date.parse(l.coletado_em)));
+    if(candidatas.length!==1) continue;
+    const v=candidatas[0].valor;
+    const texto=typeof v==="number"?String(v):typeof v==="string"?v.trim():"";
+    if(!/^\d{1,7}(?:[.,]\d{1,4})?$/.test(texto)) continue;
+    const n=Number(texto.replace(",","."));
+    if(!Number.isFinite(n)||n<=0||(def.inteiro&&!Number.isInteger(n))) continue;
+    saida.push({campo,rotulo:def.rotulo,valor:n.toLocaleString("pt-BR",{maximumFractionDigits:4})+(def.unidade?" "+def.unidade:"")});
+  }
+  return saida;
+}
+
 /** Mensagem pronta para o WhatsApp da loja: nome, código e, quando a loja tem domínio ativo, o link do produto. `origem` marca de onde veio o clique (ex.: banner). */
 export function mensagemWhatsapp(nome: string, sku: string, opcoes: { url?: string | null; origem?: string } = {}): string {
   const linhas = [`Olá! Tenho interesse em ${nome} (cód. ${sku}).`];

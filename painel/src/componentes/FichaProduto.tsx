@@ -2,7 +2,7 @@ import { GaleriaFotosMobis } from "./GaleriaFotosMobis.tsx";
 import type { CampoTecnicoMobis } from "../lib/fichaPilotoMobis.ts";
 import { IconePeca, IconeVeiculo } from "./IconePeca.tsx";
 import { TIPOS_VEICULO, iconeDaCategoria } from "../lib/icones.ts";
-import { montarFicha, type FichaProduto as Produto, type FichaVeiculo } from "../lib/ficha.ts";
+import { montarFicha, type FichaProduto as Produto, type FichaVeiculo, type EspecificacaoPublica } from "../lib/ficha.ts";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -10,7 +10,7 @@ const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", curren
 type ReferenciaAprovada = { tipo: string; valor: string };
 type ProdutoComReferencias = Produto & { referencias_aprovadas?: ReferenciaAprovada[] };
 
-export function FichaProduto({ produto, veiculos, mostrarDetalhes = false, tecnicaPiloto = null, fotosMobis }: { produto: ProdutoComReferencias; veiculos: FichaVeiculo[]; mostrarDetalhes?: boolean; tecnicaPiloto?: CampoTecnicoMobis[] | null; fotosMobis?: string[] }) {
+export function FichaProduto({ produto, veiculos, mostrarDetalhes = false, tecnicaPiloto = null, especificacoes = [], fotosMobis }: { produto: ProdutoComReferencias; veiculos: FichaVeiculo[]; mostrarDetalhes?: boolean; tecnicaPiloto?: CampoTecnicoMobis[] | null; especificacoes?: EspecificacaoPublica[]; fotosMobis?: string[] }) {
   const f = montarFicha(produto, veiculos);
   const referenciasOem = (produto.referencias_aprovadas ?? []).filter((r) => r.tipo === "oem" && typeof r.valor === "string" && r.valor.trim());
   return (
@@ -43,6 +43,11 @@ export function FichaProduto({ produto, veiculos, mostrarDetalhes = false, tecni
           <div><dt>Aplicação</dt><dd>{f.compativel.length ? "Consulte os veículos listados" : "Em validação"}</dd></div>
         </dl>}
       </section>
+      {especificacoes.length>0 && <section className="ficha-tecnica" aria-label="Especificações homologadas">
+        <h2>Especificações homologadas</h2><dl className="ficha-tecnica-grade">
+          {especificacoes.map(e=><div key={e.campo}><dt>{e.rotulo}</dt><dd>{e.valor}</dd></div>)}
+        </dl>
+      </section>}
       <section className="ficha-oem" aria-label="Códigos OEM de referência">
         <h2>Códigos OEM de referência</h2>
         {referenciasOem.length ? <ul>{referenciasOem.map((r, i) => <li key={`${r.valor}-${i}`}>{r.valor}</li>)}</ul> : <p>Referências em validação.</p>}

@@ -10,6 +10,7 @@ import { cabecalhoIpConfigurado, guardarPublico, portaViaRpc, segredoDoLimite } 
 import { aplicacaoCombinaMobis, textoSimples, montarBanners, montarVitrine, normalizarHost, veiculosDaFicha, opcoesVeiculo, produtosDoTipo, produtosDoVeiculo, SLUG_RE, TIPOS_VEICULO, tiposDoVeiculo, type Aplicacao } from "../_shared/loja/publica.ts";
 
 import { montarCascata } from "../_shared/loja/cascata.ts";
+import { especificacoesPublicas, type EspecificacaoPublica } from "../_shared/loja/publica.ts";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -212,7 +213,7 @@ Deno.serve(async (req) => {
 
   // Ficha do produto (página do produto): pedido com { sku } devolve as aplicações aprovadas daquele produto publicado
   const skuFicha = typeof c?.sku === "string" && c.sku.length <= 80 && !/[\u0000-\u001F\u007F]/.test(c.sku) ? c.sku : "";
-  let ficha: { veiculos: ReturnType<typeof veiculosDaFicha>; fotos?:string[] } | null = null;
+  let ficha: { veiculos: ReturnType<typeof veiculosDaFicha>; fotos?:string[]; especificacoes?:EspecificacaoPublica[] } | null = null;
   if (skuFicha) {
     let consultaFicha = sb.from("produtos").select("id").eq("loja_id", loja.id).eq("sku", skuFicha);
     consultaFicha = consultaFicha.eq("publicado", true).eq("situacao", "A");
@@ -225,6 +226,10 @@ Deno.serve(async (req) => {
           .eq("loja_id", loja.id).eq("produto_id", alvo.id)
           .order("principal", { ascending: false }).order("ordem").limit(8);
         ficha.fotos = (fotos ?? []).map((i: {url:string}) => i.url);
+        const {data: medidas,error: erroMedidas} = await sb.from("produto_enriquecimento")
+          .select("campo,valor,status,fonte,coletado_em").eq("loja_id", loja.id).eq("produto_id", alvo.id)
+          .eq("status","aprovado").order("campo").limit(100);
+        ficha.especificacoes = erroMedidas ? [] : especificacoesPublicas(medidas ?? []);
       }
     }
   }
