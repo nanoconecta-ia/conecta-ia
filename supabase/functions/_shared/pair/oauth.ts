@@ -85,8 +85,9 @@ export async function tratarOAuth(req:Request,p:OAuthPortas):Promise<Response|nu
       const scopes=(exato(args,'scope')??(recurso==='conector-mcp'?'mcp:leitura':'bling:consultar')).split(' ').filter(Boolean),offline=scopes.includes('offline_access');
       // OAuth 2.0 permite oferecer refresh ao cliente que declarou suporte. O lojista ainda
       // precisa conceder a renovação; o banco só emite refresh depois do consentimento.
-      // Clientes antigos ou sem declaração continuam sujeitos ao pedido explícito.
-      const podeRenovar=offline||(recurso==='conector-mcp'&&c.renovacaoDeclarada===true);
+      // Clientes novos sem declaração (renovacaoDeclarada===false) continuam sujeitos ao pedido explícito;
+      // client_id legado emitido antes deste campo já recebeu refresh_token no 201 do DCR.
+      const podeRenovar=offline||(recurso==='conector-mcp'&&c.renovacaoDeclarada!==false);
       const pedidos=[...new Set(scopes.filter(x=>x!=='offline_access'))];if(!pedidos.length||pedidos.some(x=>!(ESCOPOS as readonly string[]).includes(x)))return erro('invalid_scope');
       // Clientes costumam pedir TODOS os escopos anunciados: concede só os do recurso pedido (menos, nunca mais). Sem nenhum do recurso, recusa.
       const escopos=pedidos.filter(x=>x.startsWith('mcp:')===(recurso==='conector-mcp'));if(!escopos.length)return erro('invalid_scope');

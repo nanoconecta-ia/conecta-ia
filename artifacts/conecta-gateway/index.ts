@@ -3768,7 +3768,7 @@ async function tratarOAuth(req, p) {
             const state = exato(args, 'state'), challenge = exato(args, 'code_challenge');
             if (exato(args, 'response_type') !== 'code' || exato(args, 'code_challenge_method') !== 'S256' || !challenge || !/^[A-Za-z0-9_-]{43}$/.test(challenge) || !state || state.length < 8 || state.length > 512) return erro('invalid_request');
             const scopes = (exato(args, 'scope') ?? (recurso === 'conector-mcp' ? 'mcp:leitura' : 'bling:consultar')).split(' ').filter(Boolean), offline = scopes.includes('offline_access');
-            const podeRenovar = offline || recurso === 'conector-mcp' && c.renovacaoDeclarada === true;
+            const podeRenovar = offline || recurso === 'conector-mcp' && c.renovacaoDeclarada !== false;
             const pedidos = [
                 ...new Set(scopes.filter((x)=>x !== 'offline_access'))
             ];
