@@ -36,7 +36,8 @@ jobs:
 
   demonstracao-390px:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # Instalação efêmera do Chromium + 18 testes e artefatos: margem para o runner público.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
