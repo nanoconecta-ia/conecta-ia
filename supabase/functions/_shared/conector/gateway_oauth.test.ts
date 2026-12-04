@@ -99,3 +99,12 @@ test("OAuth: token expirado tem desafio invalid_token sem revelar credenciais", 
   assert.match(r.cabecalhos["www-authenticate"],/error="invalid_token"/);
   assert.ok(!r.cabecalhos["www-authenticate"].includes(tokenOAuth));
 });
+
+test('MCP: descoberta anuncia identidade obrigatória e vínculo da proposta com a reserva',async()=>{
+ const p=portas({oauth:{...chaveOAuth,escopos:['leitura','propor']}});
+ const tools=JSON.parse((await tratarMcp(req(rpc('tools/list')),p)).corpo).result.tools;
+ const reserva=tools.find((t:any)=>t.name==='conecta__enriquecimento__reivindicar');assert.ok(reserva);
+ assert.deepEqual(reserva.inputSchema.required,['tarefa_id','produto_id','sku']);assert.equal(reserva.inputSchema.additionalProperties,false);
+ for(const k of ['tarefa_id','produto_id','sku'])assert.equal(reserva.inputSchema.properties[k].type,'string');
+ const proposta=tools.find((t:any)=>t.name==='conecta__enriquecimento__propor');assert.ok(proposta?.inputSchema.properties.tarefa_id);assert.ok(proposta?.inputSchema.properties.tentativa);
+});
