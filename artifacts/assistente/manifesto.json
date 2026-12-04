@@ -2,7 +2,7 @@
   "versao": 1,
   "entrada": "supabase/functions/assistente/index.ts",
   "externo": "npm:@supabase/supabase-js@2.117.3",
-  "artefato_sha256": "1afccb2ddb14a2e3c375d2b992bc83e5ae931ce9acf756831b567ae12914208b",
+  "artefato_sha256": "0eda7f968bd846ec07c30991959967220e60f2f9f49885fff7ffe9ba8b259354",
   "fontes": [
     {
       "path": "supabase/functions/_shared/intencoes.ts",
@@ -210,7 +210,7 @@
     },
     {
       "path": "supabase/functions/_shared/conector/dados.ts",
-      "sha256": "8f8295b54cbff8ddbbebe314a1af095ac61b88603be9847eb840908d6431a921"
+      "sha256": "2ced07f86808b9e4b43c7017dd6478206efff478a815a97d575ddff10d2e1ca2"
     },
     {
       "path": "supabase/functions/_shared/bling_token.ts",
