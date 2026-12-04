@@ -2463,7 +2463,7 @@ async function concluirPluginMcp(c, loja, dono, o) {
     return r.data;
 }
 function adminPropostaMcp(admin, loja, dono, e) {
-    if (!dono && e.tarefa_id == null && e.tentativa == null) return admin;
+    if (!dono && e.tarefa_id == null && e.tentativa == null && e.produto_id == null) return admin;
     return {
         from: (t)=>admin.from(t),
         rpc: async (fn, args)=>{
@@ -2475,6 +2475,12 @@ function adminPropostaMcp(admin, loja, dono, e) {
                 data: null,
                 error: {
                     message: "Proposta fora do fluxo MCP autorizado."
+                }
+            };
+            if (e.produto_id != null && (typeof e.produto_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(e.produto_id) || e.produto_id.toLowerCase() !== String(args.p_produto ?? "").toLowerCase() || !e.tarefa_id || !Number.isInteger(e.tentativa) || Number(e.tentativa) < 1 || Number(e.tentativa) > 3 || args.p_loja !== loja)) return {
+                data: null,
+                error: {
+                    message: "Identidade ou reserva da proposta divergente."
                 }
             };
             const r = await admin.rpc("mcp_propor_reserva", {
@@ -3477,6 +3483,7 @@ const FERRAMENTAS_CONECTOR = [
     }),
     proposta("conecta.enriquecimento.propor", "conecta", "Propõe um valor de enriquecimento para um campo do produto (entra como a_confirmar, com fonte).", obj({
         sku,
+        produto_id: uuid,
         tarefa_id: uuid,
         tentativa: {
             type: "integer",
@@ -3501,6 +3508,7 @@ const FERRAMENTAS_CONECTOR = [
     }),
     proposta("conecta.codigo.propor", "engenharia", "Propõe um código de referência (OEM/fabricante/cruzado) com fonte.", obj({
         sku,
+        produto_id: uuid,
         tarefa_id: uuid,
         tentativa: {
             type: "integer",
@@ -3525,6 +3533,7 @@ const FERRAMENTAS_CONECTOR = [
     }),
     proposta("conecta.aplicacao.propor", "engenharia", "Propõe a aplicação de UMA versão de veículo (marca, modelo, motor, anos com tipo_ano) com base e fonte (tipo, URL ou documento, data). Só o motor ou só o modelo é recusado; só uma pessoa aprova.", obj({
         sku,
+        produto_id: uuid,
         tarefa_id: uuid,
         tentativa: {
             type: "integer",

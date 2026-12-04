@@ -2,7 +2,7 @@
   "versao": 1,
   "entrada": "supabase/functions/assistente/index.ts",
   "externo": "npm:@supabase/supabase-js@2.117.3",
-  "artefato_sha256": "1afccb2ddb14a2e3c375d2b992bc83e5ae931ce9acf756831b567ae12914208b",
+  "artefato_sha256": "566d128865f7c6088033a0518658ef642e6c5830c3ec54a3859e5cbe0f494461",
   "fontes": [
     {
       "path": "supabase/functions/_shared/intencoes.ts",
@@ -82,7 +82,7 @@
     },
     {
       "path": "supabase/functions/_shared/agente/fila_plugin_mcp.ts",
-      "sha256": "d4d8f05a36a1cf19013ecc340673472a23a049dac0674c4529714ae36ac660c1"
+      "sha256": "790700f86fcb9460a7c9cbe789337d6c6af3f5498bbef82dd4f93d18c84de215"
     },
     {
       "path": "supabase/functions/_shared/conector/atividade.ts",
@@ -114,7 +114,7 @@
     },
     {
       "path": "supabase/functions/_shared/conector/registro.ts",
-      "sha256": "ab82dffba58e4c406568f0b73a0e2261d6bd83ab7aefedcd4017843dfd8f0a8b"
+      "sha256": "5345bea37a2109c48baa4c36bbd6e9853e13784641bcbde312e434b6f70269e3"
     },
     {
       "path": "supabase/functions/_shared/conector/bling_campos.ts",

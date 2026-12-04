@@ -95,9 +95,10 @@ export async function concluirPluginMcp(c:{rpc(fn:string,args:Record<string,unkn
 /** Mantém os validadores e RPCs existentes. Somente as três escritas de dados
  * técnicos/logísticos passam pela RPC que associa evidência à reserva. */
 export function adminPropostaMcp(admin:import("../ia/escrita.ts").AdminRpc,loja:string,dono:string|null,e:Record<string,unknown>):import("../ia/escrita.ts").AdminRpc{
- if(!dono && e.tarefa_id==null && e.tentativa==null)return admin;
+ if(!dono && e.tarefa_id==null && e.tentativa==null && e.produto_id==null)return admin;
  return {from:t=>admin.from(t),rpc:async(fn,args)=>{
   if(!dono || !["enriquecimento_propor","codigo_propor","aplicacao_propor"].includes(fn))return {data:null,error:{message:"Proposta fora do fluxo MCP autorizado."}};
+  if(e.produto_id!=null && (typeof e.produto_id!=="string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(e.produto_id) || e.produto_id.toLowerCase()!==String(args.p_produto??"").toLowerCase() || !e.tarefa_id || !Number.isInteger(e.tentativa) || Number(e.tentativa)<1 || Number(e.tentativa)>3 || args.p_loja!==loja))return {data:null,error:{message:"Identidade ou reserva da proposta divergente."}};
   const r=await admin.rpc("mcp_propor_reserva",{p_loja:loja,p_dono:dono,p_tarefa:e.tarefa_id??null,p_tentativa:e.tentativa??null,p_operacao:fn,p_args:args});
   return r.error||r.data?.ok!==true?{data:null,error:r.error??{message:r.data?.erro??"Proposta não confirmada."}}:r;
  }};
