@@ -14,9 +14,35 @@ import cabecotePng from "../assets/ma-display-pilot/raster/cabecote.png";
 import carroceriaSvg from "../assets/mobis-v3-sistemas/carroceria.svg";
 import acessoriosSvg from "../assets/mobis-v3-sistemas/acessorios.svg";
 
+import injecaoPng from "../assets/ma-display-pilot/raster/injecao.png";
+import virabrequimPng from "../assets/ma-display-pilot/raster/virabrequim.png";
+
+import sistema_escapamento_maWebp from "../assets/ma-display-pilot/raster/escapamento.webp";
+import sistema_iluminacao_maWebp from "../assets/ma-display-pilot/raster/iluminacao.webp";
+import sistema_vela_maWebp from "../assets/ma-display-pilot/raster/vela.webp";
+import sistema_todas_maWebp from "../assets/ma-display-pilot/raster/todas.webp";
+import componente_comando_maWebp from "../assets/ma-display-pilot/raster/comando.webp";
+import componente_valvula_admissao_maWebp from "../assets/ma-display-pilot/raster/valvula-admissao.webp";
+import componente_valvula_escape_maWebp from "../assets/ma-display-pilot/raster/valvula-escape.webp";
+import componente_guia_valvula_maWebp from "../assets/ma-display-pilot/raster/guia-valvula.webp";
+import componente_retentor_admissao_maWebp from "../assets/ma-display-pilot/raster/retentor-admissao.webp";
+import componente_retentor_escape_maWebp from "../assets/ma-display-pilot/raster/retentor-escape.webp";
+import componente_coletor_admissao_maWebp from "../assets/ma-display-pilot/raster/coletor-admissao.webp";
+import componente_coletor_escape_maWebp from "../assets/ma-display-pilot/raster/coletor-escape.webp";
+import componente_cabecote_parcial_maWebp from "../assets/ma-display-pilot/raster/cabecote-parcial.webp";
+import componente_motor_completo_maWebp from "../assets/ma-display-pilot/raster/motor-completo.webp";
+import componente_motor_parcial_maWebp from "../assets/ma-display-pilot/raster/motor-parcial.webp";
+import componente_bloco_parcial_maWebp from "../assets/ma-display-pilot/raster/bloco-parcial.webp";
+import componente_biela_maWebp from "../assets/ma-display-pilot/raster/biela.webp";
+import componente_pistao_maWebp from "../assets/ma-display-pilot/raster/pistao.webp";
+import componente_bronzina_maWebp from "../assets/ma-display-pilot/raster/bronzina.webp";
+import componente_jet_cooler_maWebp from "../assets/ma-display-pilot/raster/jet-cooler.webp";
+import componente_junta_cabecote_maWebp from "../assets/ma-display-pilot/raster/junta-cabecote.webp";
+import componente_parafuso_cabecote_maWebp from "../assets/ma-display-pilot/raster/parafuso-cabecote.webp";
+
 export interface AtivoRealistaMA {
   arquivo: string;
-  origem: "modelo-imagem-canva" | "fotografia-real" | "fornecedor-autorizado" | "biblioteca-mobis-v3";
+  origem: "modelo-imagem-canva" | "modelo-imagem-chatgpt" | "fotografia-real" | "fornecedor-autorizado" | "biblioteca-mobis-v3";
   licenca: "uso-interno-mobis-ilustrativo" | "comercial-autorizado";
   natureza: "ilustrativo" | "fotografico-verificado";
   geradoEm: string;
@@ -37,6 +63,30 @@ export const REALISTAS_MA: Readonly<Record<string, AtivoRealistaMA>> = {
   "componente.cabecote":    { arquivo: cabecotePng,       origem: "modelo-imagem-canva", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-28", nota: "cabecote é componente do sistema.motor, exibido como atalho visual conforme norma 28/11" },
   "sistema.carroceria":     { arquivo: carroceriaSvg,     origem: "biblioteca-mobis-v3", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "SVG oficial M-STYLE V3 reaproveitado como ativo realista; mantém paleta grafite/vermelho/aço" },
   "sistema.acessorios":     { arquivo: acessoriosSvg,     origem: "biblioteca-mobis-v3", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "SVG oficial M-STYLE V3 reaproveitado como ativo realista; mantém paleta grafite/vermelho/aço" },
+  "sistema.alimentacao":    { arquivo: injecaoPng,        origem: "modelo-imagem-canva", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-28", nota: "Ativo preexistente do piloto, representação ilustrativa do sistema de injeção; candidato, não prova aplicação." },
+  "componente.virabrequim":  { arquivo: virabrequimPng,    origem: "modelo-imagem-canva", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-28", nota: "Ativo preexistente do piloto; candidato, não representa SKU específico." },
+  "sistema.escapamento": { arquivo: sistema_escapamento_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "sistema.iluminacao": { arquivo: sistema_iluminacao_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "sistema.vela": { arquivo: sistema_vela_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "sistema.todas": { arquivo: sistema_todas_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.comando": { arquivo: componente_comando_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.valvula-admissao": { arquivo: componente_valvula_admissao_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.valvula-escape": { arquivo: componente_valvula_escape_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.guia-valvula": { arquivo: componente_guia_valvula_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.retentor-admissao": { arquivo: componente_retentor_admissao_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.retentor-escape": { arquivo: componente_retentor_escape_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.coletor-admissao": { arquivo: componente_coletor_admissao_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.coletor-escape": { arquivo: componente_coletor_escape_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.cabecote-parcial": { arquivo: componente_cabecote_parcial_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.motor-completo": { arquivo: componente_motor_completo_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.motor-parcial": { arquivo: componente_motor_parcial_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.bloco-parcial": { arquivo: componente_bloco_parcial_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.biela": { arquivo: componente_biela_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.pistao": { arquivo: componente_pistao_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.bronzina": { arquivo: componente_bronzina_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.jet-cooler": { arquivo: componente_jet_cooler_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.junta-cabecote": { arquivo: componente_junta_cabecote_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
+  "componente.parafuso-cabecote": { arquivo: componente_parafuso_cabecote_maWebp, origem: "modelo-imagem-chatgpt", licenca: "uso-interno-mobis-ilustrativo", natureza: "ilustrativo", geradoEm: "2026-11-29", nota: "Candidato MA Display — não prova identidade nem aplicação de produto." },
 };
 
 export function realistaMA(id: string | null | undefined): AtivoRealistaMA | undefined {

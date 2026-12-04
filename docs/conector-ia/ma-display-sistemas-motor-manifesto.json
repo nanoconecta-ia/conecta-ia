@@ -1,0 +1,143 @@
+{
+  "estado": "candidato",
+  "origem": "modelo-imagem-chatgpt",
+  "natureza": "ilustrativo",
+  "licenca": "uso-interno-mobis-ilustrativo",
+  "geradoEm": "2026-11-29",
+  "largura": 256,
+  "altura": 256,
+  "ativos": [
+    {
+      "id": "sistema.escapamento",
+      "arquivo": "escapamento.webp",
+      "sha256": "49f2c20770b33b9ac8e6e8b6433b174ed57851496c5e0d0c79ccdfd0c642f4b6",
+      "bytes": 7970
+    },
+    {
+      "id": "sistema.iluminacao",
+      "arquivo": "iluminacao.webp",
+      "sha256": "51a70e30186b51697809473a14313ba06ee016b86199d4485e4ae174bea383cf",
+      "bytes": 9802
+    },
+    {
+      "id": "sistema.vela",
+      "arquivo": "vela.webp",
+      "sha256": "7f0f71b35ef8445de81299f6bb658daa08085daa2bad3c922fe4b6e0286c16fe",
+      "bytes": 9002
+    },
+    {
+      "id": "sistema.todas",
+      "arquivo": "todas.webp",
+      "sha256": "f5d93cddb29a0f28611d43b87d8416939080252d347de6457a9e3c72a4dc041f",
+      "bytes": 10316
+    },
+    {
+      "id": "componente.comando",
+      "arquivo": "comando.webp",
+      "sha256": "72012fc67924a19245a0110fd8d496cfd06e3544e447d48d8316bc7366bfc0de",
+      "bytes": 9422
+    },
+    {
+      "id": "componente.valvula-admissao",
+      "arquivo": "valvula-admissao.webp",
+      "sha256": "d52b841bb0032ed2cb802605944026bc5568bfc2aaa4dca6e2fe1f7942b317b8",
+      "bytes": 5650
+    },
+    {
+      "id": "componente.valvula-escape",
+      "arquivo": "valvula-escape.webp",
+      "sha256": "9aa45a6311acfb0e512aa0b20f018b86977fe5ba35af1b750c06ec4a13c871c9",
+      "bytes": 5670
+    },
+    {
+      "id": "componente.guia-valvula",
+      "arquivo": "guia-valvula.webp",
+      "sha256": "5e72bb0d1e9f916e71f27342df4b6b7ccbfe761c093b489eab273e6e20556413",
+      "bytes": 7144
+    },
+    {
+      "id": "componente.retentor-admissao",
+      "arquivo": "retentor-admissao.webp",
+      "sha256": "850d74edd62bfc2286e3c5957fa0fd8485a8c08923780e693fac646ed653172d",
+      "bytes": 7454
+    },
+    {
+      "id": "componente.retentor-escape",
+      "arquivo": "retentor-escape.webp",
+      "sha256": "00e34248db6415a1ef9d21d4af58998f0ea210992ce04a5c88f554f262e186bd",
+      "bytes": 7336
+    },
+    {
+      "id": "componente.coletor-admissao",
+      "arquivo": "coletor-admissao.webp",
+      "sha256": "869f6f637633c5f18ef21b865881e63cb81132e4e32ca6d438b3e48ef669fda7",
+      "bytes": 12150
+    },
+    {
+      "id": "componente.coletor-escape",
+      "arquivo": "coletor-escape.webp",
+      "sha256": "ef85a99b6909b1a5ae19a394cd4e8f4de5e5c6e547269261d5b7fb1a2a10aacc",
+      "bytes": 8942
+    },
+    {
+      "id": "componente.cabecote-parcial",
+      "arquivo": "cabecote-parcial.webp",
+      "sha256": "edd3c92391c0d3e737cbadae6fccfe84723d0e09efd329821a769c7074e8b67d",
+      "bytes": 12594
+    },
+    {
+      "id": "componente.motor-completo",
+      "arquivo": "motor-completo.webp",
+      "sha256": "2ecceb1f5ed3e475bf40fabb6e869e40a205bc8396ab4d49a4c704c24b4cc971",
+      "bytes": 16462
+    },
+    {
+      "id": "componente.motor-parcial",
+      "arquivo": "motor-parcial.webp",
+      "sha256": "958f2834f3c1bf7bc3286efaa07452d0f35a8a2cd1cae0ce312a0423491bc811",
+      "bytes": 14872
+    },
+    {
+      "id": "componente.bloco-parcial",
+      "arquivo": "bloco-parcial.webp",
+      "sha256": "8aecd76f992244c060801718cbf49d88090719e127e4d8cebffba37f3c2db30b",
+      "bytes": 12464
+    },
+    {
+      "id": "componente.biela",
+      "arquivo": "biela.webp",
+      "sha256": "0b81d4206a7b39f7b31b452792c49065923acefcc8153447ba3ef16848662275",
+      "bytes": 7612
+    },
+    {
+      "id": "componente.pistao",
+      "arquivo": "pistao.webp",
+      "sha256": "3be772f3f91a5bc3b749af826e95f02c19a0bd6b270786f9984966acaa7e00cf",
+      "bytes": 8434
+    },
+    {
+      "id": "componente.bronzina",
+      "arquivo": "bronzina.webp",
+      "sha256": "61ade430cd11e63dacd52141afe2c3de2b11448db813a6a5ccfa331c2343381d",
+      "bytes": 5780
+    },
+    {
+      "id": "componente.jet-cooler",
+      "arquivo": "jet-cooler.webp",
+      "sha256": "d4513824525e9bbde51a2edf24a69e494130561f397a84f9218222144a1a6bf1",
+      "bytes": 6836
+    },
+    {
+      "id": "componente.junta-cabecote",
+      "arquivo": "junta-cabecote.webp",
+      "sha256": "5f3453657893c1c5f09cfc724073df8a89eb62cad4851f544c9fdb7e708b09a4",
+      "bytes": 10650
+    },
+    {
+      "id": "componente.parafuso-cabecote",
+      "arquivo": "parafuso-cabecote.webp",
+      "sha256": "de8c32b50f74ba786c263888e3321e51f1b5dc28b5fa16393173754e727b9ba0",
+      "bytes": 10402
+    }
+  ]
+}
