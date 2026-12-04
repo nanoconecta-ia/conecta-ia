@@ -33,6 +33,10 @@ async function preparar(context,autenticado=true,permitido=true){
   if(u.pathname==='/auth/v1/user')body=sessaoFixture.user;
   else if(u.pathname.endsWith('/functions/v1/assistente')){
    const a=JSON.parse(req.postData()||'{}').acao;
+   if(a==="chat_ficha_produto"){
+    await new Promise(r=>setTimeout(r,650));
+    return route.fulfill({status:200,contentType:"application/json",headers,body:JSON.stringify({resposta:"Ficha sintética retornada.",simulado:true})});
+   }
    assert.ok(['provedores','chat_config','chat_conversas','chat_listar','chat_mensagens'].includes(a),'Nenhuma execução automática: '+a);
    body=a==='provedores'?{verificado:true,provedores:[]}:a==='chat_config'?{persistente:false,bling:false,leitura_administrativa:false,retencao_dias:180}:{conversas:[],registros:[]};
   }else if(u.pathname.endsWith('/functions/v1/loja-publica')){
@@ -183,6 +187,17 @@ try{
   }
   await page.locator('.ap-work-tabs button').nth(0).click();
   if(width<781)await page.getByRole('button',{name:'Conversa',exact:true}).click();
+  await campo.fill("avaliar layout");
+  await campo.press("Enter");
+  await page.locator("[data-ma-execucao=ativa]").waitFor({state:"visible"});
+  assert.match(await page.locator("[data-ma-execucao=ativa]").innerText(),/Medindo o layout/);
+  await page.locator("[data-ma-execucao=ativa]").waitFor({state:"hidden"});
+  await campo.fill("/ficha TESTE-01");
+  await campo.press("Enter");
+  await page.locator("[data-ma-execucao=ativa]").waitFor({state:"visible"});
+  assert.match(await page.locator("[data-ma-execucao=ativa]").innerText(),/Consultando a ficha do produto/);
+  await page.getByText("Ficha sintética retornada.",{exact:true}).waitFor();
+  await page.locator("[data-ma-execucao=ativa]").waitFor({state:"hidden"});
   await campo.fill('ajuda');await campo.press('Enter');await page.waitForFunction(()=>document.querySelectorAll('.ap-chat-panel .bolha,.ap-chat-panel .bolha-linha').length>=3);
   assert.equal(await campo.inputValue(),'');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Nano sem overflow '+width);
   await page.screenshot({path:root+`evidencias-conecta-aprovado/nano-${width}-SIMULADO.png`});

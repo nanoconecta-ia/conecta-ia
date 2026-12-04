@@ -10,7 +10,7 @@ import { gravarConsentimento, lerConsentimento } from "../lib/consentimentoEnvio
 import { consumirPedidoPendente } from "../lib/contextoPagina.ts";
 import { DICA_SEM_IA, deveRecuperarSemIa, erroDoChat, mensagemFalhaFicha, PREFIXO_FICHA, skuEmFoco } from "../lib/recuperacaoSemIa.ts";
 import { perguntaDeContexto } from "../lib/perguntaContexto.ts";
-import { PontosPensando } from "../componentes/PontosPensando.tsx";
+import { ThinkingSpinner } from "../componentes/ThinkingSpinner.tsx";
 import { MODELOS_ORBE, aplicarOrbe, gravarOrbe, lerOrbe, type ModeloOrbe } from "../lib/orbe.ts";
 import { armazemLocal } from "../lib/tema.ts";
 import { apagarVarias, mensagemApagar } from "../lib/apagar-historico.ts";
@@ -125,6 +125,7 @@ export function Assistente({ loja, menu, aoNavegar, identidadeCompacta = false }
     window.addEventListener("nano:perguntar", f); return () => window.removeEventListener("nano:perguntar", f);
   }, []);
   const [ocupado, setOcupado] = useState(false);
+  const [faseTurno, setFaseTurno] = useState<string | null>(null);
   const [esq, setEsq] = useState(false), [dir, setDir] = useState(false);
   const [menuAnexos, setMenuAnexos] = useState(false);
   const [fotoEstudio, setFotoEstudio] = useState<File | null>(null);
@@ -334,23 +335,25 @@ export function Assistente({ loja, menu, aoNavegar, identidadeCompacta = false }
      if (!/^[A-Za-z0-9_.\/-]{1,60}$/.test(codigo) || codigo.startsWith(".")) { setErroHistorico("Use /ficha ou /revisar seguido de SKU, por exemplo /revisar CI000016."); return; }
      const origem = loja.id; setMsgs(m => [...m, { de: "eu", texto: t }]); setTexto(""); setOcupado(true); setErroHistorico("");
      try {
+       setFaseTurno("Consultando a ficha do produto…");
        const d = await chamada("chat_ficha_produto", { codigo });
         if (lojaAtual.current === origem) {
           const checklist = revisao && !d.erro ? "\n\nREVISÃO DE CADASTRO — SEM IA\n• Conferir chassi, motor, ano e fonte técnica da aplicação.\n• Conferir fabricante, marca, OEM, GTIN e códigos cruzados, sem presumir equivalência.\n• Conferir dimensões, peso, imagens, categoria e descrição.\n• Conferir fiscal, preço e estoque somente no ERP autenticado.\n• Deixar campos sem evidência pendentes.\nRascunho de conferência: nenhuma alteração gravada no Bling." : "";
           setMsgs(m => [...m, { de: "ia", texto: String(d.resposta ?? "Consulta sem resultado.") + checklist, evidencias: d.evidencias, simulado: d.simulado }]);
         }
      } catch (e) { if (lojaAtual.current === origem) setErroHistorico(msgErro(e)); }
-     finally { if (lojaAtual.current === origem) setOcupado(false); }
+     finally { if (lojaAtual.current === origem) { setOcupado(false); setFaseTurno(null); } }
      return;
    }
    // Pergunta estruturada sobre o contexto vivo (seleção/produto ativo): resposta direta do banco, sem provedor de IA; funciona com o Gemini no limite.
    if (!repetir && perguntaDeContexto(t) && !ocupado && !administrando && !retentativa && !anexos.length) {
      const origem = loja.id; setMsgs(m => [...m, { de: "eu", texto: t }]); setTexto(""); setOcupado(true); setErroHistorico("");
      try {
+       setFaseTurno("Consultando o contexto da loja…");
        const d = await chamada("chat_contexto_vivo", {});
        if (lojaAtual.current === origem) setMsgs(m => [...m, { de: "ia", texto: String(d.resposta ?? "Contexto indisponível.") }]);
      } catch (e) { if (lojaAtual.current === origem) setErroHistorico(msgErro(e)); }
-     finally { if (lojaAtual.current === origem) setOcupado(false); }
+     finally { if (lojaAtual.current === origem) { setOcupado(false); setFaseTurno(null); } }
      return;
    }
    if (!t.trim() || ocupado || !podeEnviar || administrando || retentativa && !repetir) return;
@@ -371,11 +374,13 @@ export function Assistente({ loja, menu, aoNavegar, identidadeCompacta = false }
     try {
       const campos = { texto: t, ...(persistente ? { conversa_id: conv, idempotency_key: chave, consentimento_ia: aceitaEnvio, consentimento_fallback_free: autorizaFallbackFree && ((prov === "gemini" && config.fallback_free_disponivel === true) || (prov === "openrouter_free" && config.fallback_auxiliar_disponivel === true)) } : { historico }), ...(provedor === "agente_qr" ? { idempotency_key: chave } : prov ? { provedor: prov } : { sem_ia: true }), ...(anexosEnvio.length ? { anexos: anexosEnvio.map(({ nome, tipo, dados }) => ({ nome, tipo, dados })) } : {}) };
       // B2b (#166): com o servidor anunciando streaming, o texto aparece enquanto o provedor escreve; o que vale é o resultado final registrado.
+      setFaseTurno(provedor === "agente_qr" ? "Aguardando resposta do agente conectado…" : "Aguardando resposta do serviço…");
       let data = provedor === "agente_qr" ? await chamada("chat_qr_perguntar", campos) : persistente && config.streaming ? await perguntarStreaming(campos, lojaDoEnvio) : await chamada(persistente ? "chat_perguntar" : "perguntar", campos);
       if (lojaAtual.current !== lojaDoEnvio) return;
       // O servidor espera 30s; a resposta pode chegar depois disso, ainda dentro dos 90s da fila.
       // Consulte apenas o histórico desta pessoa e loja: não enfileire a mesma pergunta outra vez.
       if (provedor === "agente_qr" && data.codigo === "agente_qr_em_espera" && typeof data.conversa_id === "string") {
+        setFaseTurno("Pergunta registrada; aguardando retorno do agente…");
         setConversaId(data.conversa_id);
         let respostaQr: Registro | undefined;
         let falhas = 0;
@@ -404,10 +409,10 @@ export function Assistente({ loja, menu, aoNavegar, identidadeCompacta = false }
         evidencias: data.evidencias, simulado: data.simulado, propostas: propostasDoTurno(data.propostas),
         ...(motor ? { modeloUsado: motor.rotulo, modeloContingencia: motor.contingencia } : {}) }]);
       setRetentativa(null);
-      if (persistente) { setConversaId(data.conversa_id); if (!conv && data.conversa_id) setIdsSessao(registrarNaSessao(typeof sessionStorage === "undefined" ? null : sessionStorage, loja.id, String(data.conversa_id))); await listarConversas(false); }
+      if (persistente) { setFaseTurno("Atualizando o histórico da conversa…"); setConversaId(data.conversa_id); if (!conv && data.conversa_id) setIdsSessao(registrarNaSessao(typeof sessionStorage === "undefined" ? null : sessionStorage, loja.id, String(data.conversa_id))); await listarConversas(false); }
       if (lerAltoRef.current) voz.falar(resposta);
     } catch (e) { if (lojaAtual.current === lojaDoEnvio) { setMsgs(m => m.filter((x) => !x.parcial)); setUltimoMotorFalhou(true); setErroHistorico(msgErro(e)); await recuperarSemIa(t, e, lojaDoEnvio); } }
-    finally { if (lojaAtual.current === lojaDoEnvio) { setOcupado(false); setMotorPendente(null); } }
+    finally { if (lojaAtual.current === lojaDoEnvio) { setOcupado(false); setMotorPendente(null); setFaseTurno(null); } }
   }
   /** Provedor de IA falhou (cota/sobrecarga): mostra a ficha direta do SKU solicitado (ação SEM IA) ou diz o que dá para fazer sem IA. Não troca de LLM nem grava. */
   async function recuperarSemIa(pergunta: string, erro: unknown, lojaDoEnvio: string) {
@@ -415,6 +420,7 @@ export function Assistente({ loja, menu, aoNavegar, identidadeCompacta = false }
     const sku = config.bling ? skuEmFoco(pergunta, msgsRef.current.filter(m => m.de === "eu").map((m) => m.texto)) : null;
     if (!sku) { setMsgs(m => [...m, { de: "ia", texto: DICA_SEM_IA }]); return; }
     try {
+      setFaseTurno("Consultando ficha sem IA após falha do provedor…");
       const d = await chamada("chat_ficha_produto", { codigo: sku });
       if (lojaAtual.current !== lojaDoEnvio) return;
       setMsgs(m => [...m, { de: "ia", texto: d.erro ? DICA_SEM_IA : PREFIXO_FICHA + String(d.resposta ?? ""), evidencias: d.evidencias, simulado: d.simulado }]);
@@ -427,6 +433,7 @@ export function Assistente({ loja, menu, aoNavegar, identidadeCompacta = false }
     setMsgs(m => [...m, { de: "ia", texto: "", parcial: true }]);
     const r = await perguntarComStreaming({ loja_id: loja.id, ...campos }, s.session.access_token, (delta) => {
       if (lojaAtual.current !== lojaDoEnvio) return;
+      if(delta.length) setFaseTurno("Recebendo a resposta…");
       setMsgs(m => m.map((x) => x.parcial ? { ...x, texto: x.texto + delta } : x));
     });
     if (r.status >= 400 || Number(r.corpo.http_status) >= 400 || typeof r.corpo.erro === "string") throw erroDoChat(r.corpo);
@@ -533,7 +540,7 @@ export function Assistente({ loja, menu, aoNavegar, identidadeCompacta = false }
       <section className="abas-centro" aria-label="Conversa com o Nano.ia">
       <div className="agente">
         <button type="button" className="sec ic-aba" aria-expanded={esq} aria-controls="aba-conversas" aria-label="Abrir menu do Nano.IA" onClick={() => { setEsq((v) => !v); setMenuAnexos(false); if (estreito()) setDir(false); }}><Icone nome="menu" tamanho={17} /></button>
-        {!identidadeCompacta&&<AvatarNanoAprovado tamanho={33} estado={normalizarEstado(estado)} decorativo />}<div className="agente-titulo">{!identidadeCompacta&&<h1 style={{ margin: 0 }}>Nano.ia</h1>}<span className="estado" aria-live="polite"><span className="nano-agente-estado">{estado === "pensando" && !acaoLocal && <PontosPensando />}{acaoLocal?.texto ?? ({ parado: "Pronto para ajudar", ouvindo: "Ouvindo você…", pensando: "Pensando…", falando: "Falando…" } as Record<string, string>)[estado] ?? "Trabalhando…"}</span><span className="nano-motor-compacto" title={textoMotor} aria-label={textoMotor}>{nomeMotorCompacto}</span></span></div>
+        {!identidadeCompacta&&<AvatarNanoAprovado tamanho={33} estado={normalizarEstado(estado)} decorativo />}<div className="agente-titulo">{!identidadeCompacta&&<h1 style={{ margin: 0 }}>Nano.ia</h1>}<span className="estado" aria-live="polite"><span className="nano-agente-estado">{acaoLocal?.texto ?? ({ parado: "Pronto para ajudar", ouvindo: "Ouvindo você…", pensando: "Operação em andamento", falando: "Falando…" } as Record<string, string>)[estado] ?? "Trabalhando…"}</span><span className="nano-motor-compacto" title={textoMotor} aria-label={textoMotor}>{nomeMotorCompacto}</span></span></div>
         {<button className="sec nova-conv" style={{ marginLeft: "auto" }} disabled={ocupado} onClick={nova} aria-label="Nova conversa"><span aria-hidden="true"><Icone nome="mais" tamanho={17} /></span></button>}
         <button type="button" className="sec ic-aba" aria-expanded={dir} aria-controls="aba-modelo" aria-label="Modelo e privacidade" onClick={() => { setDir((v) => !v); if (estreito()) setEsq(false); }}><Icone nome="ajustes" tamanho={17} /></button>
       </div>
@@ -542,7 +549,10 @@ export function Assistente({ loja, menu, aoNavegar, identidadeCompacta = false }
         <span className="nano-motor-texto">{textoMotor}</span>
         <button type="button" className="sec mini nano-motor-config" onClick={() => { setDir(true); if (estreito()) setEsq(false); }}>Modelos</button>
       </div>
-      {estado !== "parado" && <div className="faixa-acao" role="status" data-estado={estado}><span className="faixa-pulso" aria-hidden="true" />{acaoLocal?.texto ?? { ouvindo: "Ouvindo você…", pensando: "Consultando o modelo e os dados da loja…", falando: "Lendo a resposta em voz alta…" }[estado as string] ?? ""}{estado === "falando" && <button type="button" className="mini sec" onClick={voz.calar}>Parar</button>}</div>}
+            {estado !== "parado" && <div className="faixa-acao" role="status" aria-live="polite" data-estado={estado}>
+        {acaoLocal || ocupado ? <ThinkingSpinner texto={acaoLocal?.texto ?? faseTurno ?? "Operação em andamento…"}/> : <><span className="faixa-pulso" aria-hidden="true"/>{estado==="ouvindo"?"Ouvindo você…":"Lendo a resposta em voz alta…"}</>}
+        {estado === "falando" && <button type="button" className="mini sec" onClick={voz.calar}>Parar</button>}
+      </div>}
       {carregando && <p role="status">Verificando provedores…</p>}
       {erroConfig && <p role="alert" className="msg-erro">{erroConfig} <button type="button" onClick={() => setTentativaConfig(n => n + 1)}>Tentar de novo</button></p>}
       {erroHistorico && <p role="status">{erroHistorico}</p>}
