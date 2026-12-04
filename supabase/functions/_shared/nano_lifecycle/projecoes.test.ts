@@ -301,3 +301,14 @@ test("INT-95-06: manifesto revogado contraditório bloqueia todas as projeções
  const alias=lib92.map(r=>r===alvo?{...r,estado:"revogado" as const,direitos:false}:r.no_id==="hr"&&r.nivel==="compacto"?{...r,sha256:alvo.sha256}:r);
  for(const tipo of [{tipo:"site_publico"},{tipo:"conecta"},{tipo:"bling_previa",pausado:false}] as const)assert.throws(()=>projetarDestinoProduto("l",[p],"p",[c92],alias,tipo));
 });
+
+test("VIS-570: foto veicular exige evidencia vinculada a geracao e digest",()=>{
+ const r={...registro(vis[0]),tipo:"geracao" as const,finalidade_midia:"foto_veicular" as const};
+ const e={hash:r.sha256,hashRevisado:r.sha256,identidade:r.no_id,identidadeRevisada:r.no_id,fonte:"https://example.com/foto.jpg",direitoConfirmado:true,fotoReal:true,fundoBranco:true,veiculoCompleto:true,semMarcaDagua:true,semPessoasCenario:true,revisorAutorizado:true};
+ assert.equal(validarBibliotecaVisual("l",[{...r,evidencia_foto_veicular:e}]).length,1);
+ assert.equal(validarBibliotecaVisual("l",[r]).length,0);
+ for(const alteracao of [{fundoBranco:false},{identidade:"outra"},{hash:"b".repeat(64)},{revisorAutorizado:false}]){
+  assert.equal(validarBibliotecaVisual("l",[{...r,evidencia_foto_veicular:{...e,...alteracao}}]).length,0);
+ }
+ assert.equal(validarBibliotecaVisual("l",[registro(vis[0])]).length,1);
+});
