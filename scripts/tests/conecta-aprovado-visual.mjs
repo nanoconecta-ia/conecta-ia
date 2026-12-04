@@ -94,6 +94,14 @@ try{
     await seletorModelo.selectOption(modelo);
     assert.equal(await painel.getAttribute('data-conecta-modelo'),modelo);
     assert.ok(await painel.locator('.ap-modelo-atalhos nav a').count()>0);
+    const identidade=await painel.evaluate(el=>{
+      const menu=[...el.querySelectorAll(".ap-sidebar nav a")];
+      const atalhos=[...el.querySelectorAll(".ap-modelo-atalhos nav a")];
+      const icone=a=>a.querySelector("[data-ma-icone]")?.getAttribute("data-ma-icone");
+      return {semIcone:menu.filter(a=>!icone(a)||icone(a)==="ausente").map(a=>a.getAttribute("href")),
+        divergentes:atalhos.filter(a=>!icone(a)||icone(a)==="ausente"||!menu.some(m=>m.getAttribute("href")===a.getAttribute("href")&&icone(m)===icone(a))).map(a=>a.getAttribute("href"))};
+    });
+    assert.deepEqual(identidade,{semIcone:[],divergentes:[]},"identidade MA consistente nas rotas reais");
     for(const tema of ['hibrido','industrial','clean','premium']){
       await seletorTema.selectOption(tema);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'dashboard sem overflow '+modelo+' '+tema+' '+width);
