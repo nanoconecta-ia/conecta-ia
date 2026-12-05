@@ -4,6 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { FONTES, PERFIS, variaveisCss, type Fonte } from "../_shared/loja/tema.ts";
 import { modoCliente } from "../_shared/loja/publicacao.ts";
+import { suprimirDadosComerciais } from "../_shared/loja/meta_publicacao_informativa.ts";
 import { urlProduto } from "../_shared/seo/url.ts";
 import { podeConsultarAplicacao, projetarAplicacaoLegada } from "../_shared/seo/aplicacao.ts";
 import { cabecalhoIpConfigurado, guardarPublico, portaViaRpc, segredoDoLimite } from "../_shared/limite/publico.ts";
@@ -51,7 +52,7 @@ Deno.serve(async (req) => {
   const faseCliente = modoCliente(fase, loja.modo_venda);
   // Regra mestra: catálogo informativo NÃO mostra preço nem estoque do Bling.
   // Preço do Bling não é preço autorizado para exibição pública.
-  const suprimirPreco = fase === "teste" || faseCliente.modo_venda === "catalogo";
+  const suprimirPreco = suprimirDadosComerciais(loja.slug, fase, faseCliente.modo_venda);
   // Prévia controlada: somente Mobis no link de teste por slug (nunca por domínio)
   // e somente SKUs selecionados pelo lojista com exibicao_teste=true.
   // A prévia não é indexável, não anuncia preço/estoque nem homologa aplicações.
@@ -151,7 +152,8 @@ Deno.serve(async (req) => {
   if(marcaSolicitada && !marcasFiltro.length)
     return json({erro:"Marca não disponível no catálogo público."},400);
 
-  let consulta = sb.from("produtos").select("id, nome, sku, preco, estoque, marca, descricao_curta, sincronizado_em, publicado, exibicao_teste, taxonomia_no_id", { count: "exact" })
+  const colunasCatalogo = "id, nome, sku, marca, descricao_curta, sincronizado_em, publicado, exibicao_teste, taxonomia_no_id";
+  let consulta = sb.from("produtos").select(suprimirPreco ? colunasCatalogo : colunasCatalogo + ", preco, estoque", { count: "exact" })
     .eq("loja_id", loja.id);
   consulta = modoPreviaCatalogo
     ? consulta.eq("exibicao_teste", true).eq("situacao", "A")
