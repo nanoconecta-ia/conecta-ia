@@ -31,13 +31,14 @@ comment on table public.produto_industrial
 create table public.produto_loja_industrial (
   id uuid primary key default gen_random_uuid(),
   loja_id uuid not null references public.lojas(id) on delete cascade,
-  produto_id uuid not null references public.produtos(id) on delete cascade,
+  produto_id uuid not null,
   produto_industrial_id uuid not null references public.produto_industrial(id) on delete restrict,
   aprovado boolean not null default false,
   aprovado_por uuid,
   aprovado_em timestamptz,
   criado_em timestamptz not null default now(),
 
+  foreign key (produto_id, loja_id) references public.produtos(id, loja_id) on delete cascade,
   unique (loja_id, produto_id, produto_industrial_id)
 );
 
@@ -49,14 +50,13 @@ comment on table public.produto_loja_industrial
 
 -- RLS
 alter table public.produto_industrial enable row level security;
-create policy produto_industrial_ver on public.produto_industrial
-  for select to authenticated using (true);
-create policy produto_industrial_publico on public.produto_industrial
-  for select to anon using (true);
 
 alter table public.produto_loja_industrial enable row level security;
-create policy produto_loja_ind_ver on public.produto_loja_industrial
-  for select to authenticated using (private.pode_ver_loja(loja_id));
+
+-- Gate META: acesso exclusivamente pelo backend autorizado. Não conceder acesso
+-- direto a tabelas de pesquisa, rascunhos, evidências ou auditoria.
+revoke all privileges on table public.produto_industrial from public, anon, authenticated;
+revoke all privileges on table public.produto_loja_industrial from public, anon, authenticated;
 
 -- =============================================================================
 -- DOWN
