@@ -56,7 +56,7 @@ export interface ContextoFerramenta {
 type ContextoIdentidadeMcp=ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null};
 function adminPropostaDirigida(c:ContextoFerramenta,e:Record<string,unknown>){
  const ctx=c as ContextoIdentidadeMcp;
- return adminPropostaMcp(c.admin,c.lojaId,donoMcp(ctx),e,ctx.origem==="gateway_mcp");
+ return adminPropostaMcp(c.admin,c.lojaId,donoMcp(ctx),e,true);
 }
 function origemMcp(c:ContextoFerramenta){return (c as ContextoIdentidadeMcp).origem==="gateway_mcp";}
 const midiaSemReserva=()=>({erro:"Proposta de mídia MCP indisponível nesta revisão: falta vínculo transacional à tarefa e tentativa. Não foi baixado nem gravado arquivo."});
