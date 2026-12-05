@@ -128,7 +128,7 @@ export function adminPropostaMcp(admin:import("../ia/escrita.ts").AdminRpc,loja:
   rpc:async(fn,args)=>{
    if(!dono||!identidade||args.p_loja!==loja||args.p_produto!==identidade.id||!["enriquecimento_propor","codigo_propor","aplicacao_propor"].includes(fn))return {data:null,error:{message:"Proposta fora do fluxo MCP autorizado."}};
    // A gravação revalida a MESMA reserva e o snapshot físico sob locks no banco.
-   const r=await admin.rpc("mcp_propor_reserva",{p_loja:loja,p_dono:dono,p_tarefa:tarefa,p_tentativa:tentativa,p_operacao:fn,p_args:args});
+   const r=await admin.rpc("mcp_propor_reserva",{p_loja:loja,p_dono:dono,p_tarefa:tarefa,p_tentativa:tentativa,p_operacao:fn,p_args:{...args,p_bling_id:identidade.bling,p_sku:identidade.sku}});
    return r.error||r.data?.ok!==true?{data:null,error:r.error??{message:r.data?.erro??"Proposta não confirmada."}}:r;
   }
  };
