@@ -96,11 +96,42 @@ export async function concluirPluginMcp(c:{rpc(fn:string,args:Record<string,unkn
  * técnicos/logísticos passam pela RPC que associa evidência à reserva. */
 export function adminPropostaMcp(admin:import("../ia/escrita.ts").AdminRpc,loja:string,dono:string|null,e:Record<string,unknown>):import("../ia/escrita.ts").AdminRpc{
  if(!dono && e.tarefa_id==null && e.tentativa==null)return admin;
- return {from:t=>admin.from(t),rpc:async(fn,args)=>{
-  if(!dono || !["enriquecimento_propor","codigo_propor","aplicacao_propor"].includes(fn))return {data:null,error:{message:"Proposta fora do fluxo MCP autorizado."}};
-  const r=await admin.rpc("mcp_propor_reserva",{p_loja:loja,p_dono:dono,p_tarefa:e.tarefa_id??null,p_tentativa:e.tentativa??null,p_operacao:fn,p_args:args});
-  return r.error||r.data?.ok!==true?{data:null,error:r.error??{message:r.data?.erro??"Proposta não confirmada."}}:r;
- }};
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ const falha=(erro:string)=>({id:null,erro});
+ // Fixar parâmetros da chamada, sem ler campos mutáveis do payload na escrita.
+ const tarefa=e.tarefa_id,tentativa=e.tentativa,produtoPedido=e.produto_id,blingPedido=e.bling_id;
+ let identidade:{id:string;sku:string;bling:string}|null=null;
+ return {
+  from:t=>admin.from(t),
+  async resolverProdutoReservado(l,sku){
+   identidade=null;
+   if(l!==loja||!dono||typeof tarefa!=="string"||!uuid.test(tarefa)||typeof tentativa!=="number"||!Number.isInteger(tentativa)||tentativa<1||tentativa>3)
+    return falha("Proposta MCP exige tarefa e tentativa autorizadas.");
+   try{
+    const {data:t,error}=await admin.from("enriquecimento_tarefas")
+      .select("id,produto_id,mcp_sku_reservado,mcp_bling_id_reservado")
+      .eq("loja_id",loja).eq("id",tarefa).eq("mcp_agente_autorizado",dono)
+      .eq("lease_por",dono).eq("status","reivindicada").eq("tentativas",tentativa).maybeSingle();
+    if(error||!t||t.id!==tarefa||!uuid.test(t.produto_id??"")||t.mcp_sku_reservado!==sku||typeof t.mcp_bling_id_reservado!=="string"||!t.mcp_bling_id_reservado.trim()
+      ||(produtoPedido!=null&&produtoPedido!==t.produto_id)||(blingPedido!=null&&String(blingPedido)!==t.mcp_bling_id_reservado))
+      return falha("Identidade da reserva não confirmada.");
+    // A RPC canônica verifica prazo, credencial, consentimento, loja, pausa,
+    // trava e snapshot Bling. Tentativa não nula nunca cria/renova reserva.
+    const r=await admin.rpc("mcp_reservar_tarefa_individual",{p_loja:loja,p_dono:dono,p_tarefa:tarefa,p_produto:t.produto_id,p_sku:sku,p_tentativa:tentativa,p_encerrar_bloqueado:false});
+    const p=r.data?.produto;
+    if(r.error||r.data?.ok!==true||r.data?.tarefa_id!==tarefa||r.data?.tentativa!==tentativa||p?.id!==t.produto_id||p?.sku!==sku||p?.situacao!=="A"||String(p?.bling_id)!==t.mcp_bling_id_reservado)
+     return falha("Reserva, identidade ou autorização indisponível; proposta não enviada.");
+    identidade={id:p.id,sku,bling:t.mcp_bling_id_reservado};
+    return {id:p.id};
+   }catch{return falha("Identidade da reserva indisponível; proposta não enviada.");}
+  },
+  rpc:async(fn,args)=>{
+   if(!dono||!identidade||args.p_loja!==loja||args.p_produto!==identidade.id||!["enriquecimento_propor","codigo_propor","aplicacao_propor"].includes(fn))return {data:null,error:{message:"Proposta fora do fluxo MCP autorizado."}};
+   // A gravação revalida a MESMA reserva e o snapshot físico sob locks no banco.
+   const r=await admin.rpc("mcp_propor_reserva",{p_loja:loja,p_dono:dono,p_tarefa:tarefa,p_tentativa:tentativa,p_operacao:fn,p_args:args});
+   return r.error||r.data?.ok!==true?{data:null,error:r.error??{message:r.data?.erro??"Proposta não confirmada."}}:r;
+  }
+ };
 }
 
 /** Reserva dirigida: somente uma RPC transacional, sem fallback para a fila genérica. */
