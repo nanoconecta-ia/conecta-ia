@@ -53,6 +53,13 @@ export interface ContextoFerramenta {
   fetch?: typeof fetch;
 }
 
+type ContextoIdentidadeMcp=ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null};
+function adminPropostaDirigida(c:ContextoFerramenta,e:Record<string,unknown>){
+ const ctx=c as ContextoIdentidadeMcp;
+ return adminPropostaMcp(c.admin,c.lojaId,donoMcp(ctx),e,ctx.origem==="gateway_mcp");
+}
+function origemMcp(c:ContextoFerramenta){return (c as ContextoIdentidadeMcp).origem==="gateway_mcp";}
+const midiaSemReserva=()=>({erro:"Proposta de mídia MCP indisponível nesta revisão: falta vínculo transacional à tarefa e tentativa. Não foi baixado nem gravado arquivo."});
 type Handler = (e: any, c: ContextoFerramenta) => Promise<unknown>;
 const rpc = async (c: ContextoFerramenta, fn: string, args: Record<string, unknown>) => {
   const { data, error } = await c.rpc(fn, args);
@@ -224,12 +231,12 @@ export const HANDLERS: Record<string, Handler> = {
     return c.dados.prontoPublicacao({ sku: e.sku });
   },
   "conecta.proposta.criar": (e, c) => criarPropostaVersionada(c, e),
-  "conecta.enriquecimento.propor": (e, c) => proporEnriquecimento(adminPropostaMcp(c.admin,c.lojaId,donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null}),e), c.lojaId, e),
-  "conecta.codigo.propor": (e, c) => proporCodigo(adminPropostaMcp(c.admin,c.lojaId,donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null}),e), c.lojaId, e),
-  "conecta.aplicacao.propor": (e, c) => proporAplicacao(adminPropostaMcp(c.admin,c.lojaId,donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null}),e), c.lojaId, e),
-  "conecta.imagem.propor": (e, c) => proporImagem(c.admin, c.lojaId, e, (u) => baixarImagemOriginal(u, { resolver: resolverDns })),
-  "conecta.midia.anexar_produto": (e, c) => anexarMidiaMcp(c, e, "foto_produto", { resolver: resolverDns, fetchFn: c.fetch }),
-  "conecta.banner.anexar": (e, c) => anexarMidiaMcp(c, e, "banner", { resolver: resolverDns, fetchFn: c.fetch }),
+  "conecta.enriquecimento.propor": (e, c) => proporEnriquecimento(adminPropostaDirigida(c,e), c.lojaId, e),
+  "conecta.codigo.propor": (e, c) => proporCodigo(adminPropostaDirigida(c,e), c.lojaId, e),
+  "conecta.aplicacao.propor": (e, c) => proporAplicacao(adminPropostaDirigida(c,e), c.lojaId, e),
+  "conecta.imagem.propor": async (e,c) => origemMcp(c)?midiaSemReserva():proporImagem(c.admin,c.lojaId,e,(u)=>baixarImagemOriginal(u,{resolver:resolverDns})),
+  "conecta.midia.anexar_produto": async (e,c) => origemMcp(c)?midiaSemReserva():anexarMidiaMcp(c,e,"foto_produto",{resolver:resolverDns,fetchFn:c.fetch}),
+  "conecta.banner.anexar": async (e,c) => origemMcp(c)?midiaSemReserva():anexarMidiaMcp(c,e,"banner",{resolver:resolverDns,fetchFn:c.fetch}),
   "conecta.imagem.buscar_web": async (e, c) => {
     const provedor = escolherProvedorBusca(c);
     if (!provedor) return SEM_PROVEDOR();
