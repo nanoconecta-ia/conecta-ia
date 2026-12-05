@@ -44,10 +44,10 @@ create trigger perfis_visuais_atualizado
 
 -- RLS
 alter table public.perfis_visuais enable row level security;
-create policy perfis_visuais_ver on public.perfis_visuais
-  for select to authenticated using (true);
-create policy perfis_visuais_publicos on public.perfis_visuais
-  for select to anon using (aprovado = true);
+
+-- Gate META: acesso exclusivamente pelo backend autorizado. Não conceder acesso
+-- direto a tabelas de pesquisa, rascunhos, evidências ou auditoria.
+revoke all privileges on table public.perfis_visuais from public, anon, authenticated;
 
 -- =============================================================================
 -- DOWN
