@@ -17,3 +17,15 @@
 .ma-eng-aplicacoes{list-style:none;padding:0;margin:0;display:grid;gap:7px}
 .ma-eng-aplicacoes li{display:grid;gap:4px}
 @media(max-width:560px){.ma-eng-abas button{flex:1 1 125px}.ma-eng-painel{padding:10px}}
+
+/* R05: somente a ficha contextual; não altera variáveis da raiz, logotipo ou masthead. */
+.ma-eng{--ma-context-accent:#b7232d;--ma-context-deep:#1f2327;--ma-context-soft:#eaf2f6}
+.ma-eng>header{background:var(--ma-context-deep);border-left-color:var(--ma-context-accent)}
+.ma-eng>header small,.ma-eng>header p{color:#fff}
+.ma-eng-contexto{padding:12px 14px;background:var(--ma-context-soft);color:#1f2327}
+.ma-eng-contexto p,.ma-eng-contexto small{color:#1f2327}
+.ma-eng-contexto>div{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.ma-eng-contexto button{font:inherit;font-size:.85rem;font-weight:650;border:1px solid #50575e;min-height:44px;padding:8px 12px;border-radius:6px;background:#fff;color:#1f2327;cursor:pointer}
+.ma-eng-contexto button[aria-pressed=true],.ma-eng-abas button[aria-pressed=true]{background:var(--ma-context-accent);border-color:var(--ma-context-accent);color:#fff}
+.ma-eng-contexto button:focus-visible{outline:3px solid #1f2327;outline-offset:2px}
+.ma-eng-contexto small{font-size:.76rem;display:block;line-height:1.5}
