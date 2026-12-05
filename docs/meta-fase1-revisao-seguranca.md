@@ -28,3 +28,10 @@ Executar supabase/tests/rodar_tudo.sh em Postgres descartável. O teste novo é 
 - A identidade técnica canônica para este diagnóstico continua pecas_ref e o vínculo direto aprovado produto_pecas_ref. Não preencher produto_industrial/produto_loja_industrial até reconciliar a duplicidade de modelagem. O diagnóstico não é exposto em API nem front-end.
 - Teste meta_fase2_espelho.sql usa duas lojas e registros sintéticos, bloqueio de excluído/pausado, privilégios e preservação de preço/saldo. Validar no HEAD final, não no CI anterior.
 - A próxima integração deverá confrontar a #577 (sync protegido) e #555 (concessão) antes de alterar o sincronizador, e preservar as decisões existentes. Nenhum merge/deploy.
+
+
+## Continuidade Fase 3 — taxonomia universal
+- CI do HEAD de43752 acusou erro de sintaxe na migration 20261205100003, delimitador do corpo PL/pgSQL reduzido a um cifrão. Corrigido em 0caece8 com tag nomeada. Revalidar banco e testes das fases 1–3 no HEAD atual.
+- A função privada meta_matriz_aplicacoes(loja UUID, produto UUID) reutiliza produtos, produto_pecas_ref, pecas_ref, pecas_aplicacoes_tecnicas, versoes, geracoes, modelos, montadoras, motores e versao_motor; não cria árvore paralela. Apenas peça e vínculo direto aprovados. Separa versão BR, versão internacional e revisão; conflitos entre mercados, aplicação sem versão, status pendente e motor sem vínculo aprovado entram em revisão. Período de catálogo não é fim de produção. Sem propagação por ref_cruzada. A função não autoriza escrita/publicação e não está integrada à API pública.
+- A fixture camada_conhecimento.sql testa regionalização, ausência de transitividade, conflito de mercado, candidato, ano final ausente, isolamento por UUID e privilégios. Continua pendente validar motor e janelas com fixtures específicas, regras de categoria e documentos/fonte, taxonomia de veículos fora das categorias atuais do schema e integração com facetas #554. Não declarar a taxonomia universal completa.
+- Sem merge, deploy, alteração de ERP ou banco hospedado.
