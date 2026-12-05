@@ -59,17 +59,43 @@ test("conclusão usa apenas a RPC transacional, sem aceitar evidência local",as
  }};
  assert.deepEqual(await concluirPluginMcp(c,loja,dono,o),{erro:"Nenhuma proposta vinculada."});assert.equal(chamadas,1);
 });
-test("escrita de proposta usa somente a identidade autenticada e tentativa; falha sem fallback",async()=>{
- let chamadas=0;
- const args={p_loja:loja,p_produto:id,p_campo:"peso_kg",p_valor:"1",p_fonte:"documento",p_confianca:0.9};
- const c={from:()=>{throw new Error("não consultar aqui")},rpc:async(fn:string,e:Record<string,unknown>)=>{
-  chamadas++;assert.equal(fn,"mcp_propor_reserva");assert.deepEqual(e,{p_loja:loja,p_dono:dono,p_tarefa:"tarefa",p_tentativa:2,p_operacao:"enriquecimento_propor",p_args:args});
-  return {data:{erro:"reserva vencida"},error:null};
+test("propostas MCP exigem resolução prévia pela reserva e nunca recaem em SKU",async()=>{
+ const L="e8260000-0000-0000-0000-000000000001",P="e8261000-0000-0000-0000-000000000001",T="e8262000-0000-0000-0000-000000000001";
+ const D="mcp:e8263000-0000-0000-0000-000000000001";
+ let chamadas:string[]=[],consultas:string[]=[],filtros:Record<string,unknown>={},recusar=false;
+ const c={from(t:string){
+   consultas.push(t);assert.equal(t,"enriquecimento_tarefas");
+   const q={select(){return q},eq(k:string,v:unknown){filtros[k]=v;return q},async maybeSingle(){return {data:{id:T,produto_id:P,mcp_sku_reservado:"CI1",mcp_bling_id_reservado:"123"},error:null}}};return q;
+ },rpc:async(fn:string,a:Record<string,unknown>)=>{
+   chamadas.push(fn);
+   if(fn==="mcp_reservar_tarefa_individual"){
+    assert.deepEqual(a,{p_loja:L,p_dono:D,p_tarefa:T,p_produto:P,p_sku:"CI1",p_tentativa:2,p_encerrar_bloqueado:false});
+    return {data:recusar?{erro:"reserva vencida"}:{ok:true,tarefa_id:T,tentativa:2,produto:{id:P,sku:"CI1",bling_id:"123",situacao:"A"}},error:null};
+   }
+   assert.equal(fn,"mcp_propor_reserva");assert.equal(a.p_loja,L);assert.equal(a.p_dono,D);assert.equal(a.p_tarefa,T);assert.equal(a.p_tentativa,2);assert.equal((a.p_args as any).p_produto,P);
+   return {data:{ok:true,gravadas:1},error:null};
  }};
- const proxy=adminPropostaMcp(c,loja,dono,{tarefa_id:"tarefa",tentativa:2,agente:"impostor"});
+ const e={tarefa_id:T,tentativa:2,produto_id:P,bling_id:"123",sku:"CI1",agente:"impostor"};
+ const args={p_loja:L,p_produto:P,p_campo:"peso_kg",p_valor:"1",p_fonte:"documento",p_confianca:0.9};
+ const proxy=adminPropostaMcp(c,L,D,e);
+ assert.ok((await proxy.rpc("enriquecimento_propor",args)).error);assert.equal(chamadas.length,0);
+ assert.deepEqual(await proxy.resolverProdutoReservado!(L,"CI1"),{id:P});
+ assert.deepEqual(filtros,{loja_id:L,id:T,mcp_agente_autorizado:D,lease_por:D,status:"reivindicada",tentativas:2});
+ for(const fn of ["enriquecimento_propor","codigo_propor","aplicacao_propor"])assert.equal((await proxy.rpc(fn,args)).error,null);
+ assert.deepEqual(chamadas,["mcp_reservar_tarefa_individual","mcp_propor_reserva","mcp_propor_reserva","mcp_propor_reserva"]);
+ assert.ok((await proxy.rpc("enriquecimento_propor",{...args,p_produto:T})).error);
+ assert.ok((await proxy.rpc("enriquecimento_propor",{...args,p_loja:T})).error);
+ assert.ok((await proxy.rpc("imagem_propor",args)).error);
+ assert.ok((await proxy.rpc("publicar_produto",args)).error);
+ for(const extra of [{tarefa_id:undefined},{tentativa:undefined},{tentativa:4},{produto_id:T},{bling_id:"999"}]){
+  const p=adminPropostaMcp(c,L,D,{...e,...extra});
+  assert.equal((await p.resolverProdutoReservado!(L,"CI1")).id,null);
+  assert.ok((await p.rpc("enriquecimento_propor",args)).error);
+ }
+ assert.ok(consultas.every(t=>t==="enriquecimento_tarefas"));
+ recusar=true;assert.equal((await proxy.resolverProdutoReservado!(L,"CI1")).id,null);
  assert.ok((await proxy.rpc("enriquecimento_propor",args)).error);
- assert.equal(chamadas,1);assert.ok((await proxy.rpc("publicar_produto",args)).error);assert.equal(chamadas,1);
- assert.equal(adminPropostaMcp(c,loja,null,{}),c);
+ assert.equal(adminPropostaMcp(c,L,null,{}),c);
 });
 test("pausa e trava impedem enfileirar; agente diferente não recebe tarefa",async()=>{
  const {c,rows}=banco();rows.produto_automacao.push({loja_id:loja,produto_id:id,pausado:true});
