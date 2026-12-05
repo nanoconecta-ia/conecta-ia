@@ -10,15 +10,6 @@ type Props = { params: Promise<{ slug: string; pagina: string }> };
 const SLUG = /^[a-z0-9-]{2,120}$/;
 const DATA = (s: string | null) => (s ? new Date(s).toLocaleDateString("pt-BR") : null);
 
-/** Cor de referência por montadora (padrão): Hyundai=azul, Kia=vermelho. Sem dedução de compatibilidade — só rótulo visual. */
-function montadora(texto: string): { nome: string; classe: string; cor: string } {
-  const t = ` ${texto.toLowerCase()} `;
-  if (/\b(kia|bongo|k2500|k2700|sportage|sorento|cerato|carnival)\b/.test(t)) return { nome: "Kia", classe: "kia", cor: "#e2181a" };
-  if (/\b(mitsubishi|l200|pajero|triton)\b/.test(t)) return { nome: "Mitsubishi", classe: "", cor: "#e2181a" };
-  if (/\b(hyundai|hr|galloper|h1|starex|h100|porter|terracan|tucson|santa|creta|ix35)\b/.test(t)) return { nome: "Hyundai", classe: "hyundai", cor: "#1877f2" };
-  return { nome: "", classe: "", cor: "#e2181a" };
-}
-
 /** Componente da peça pelo que a FONTE do código afirma (sem inventar: só rotula o que está comprovado). */
 function componente(c: ProdutoCodigo): { label: string; icon: "cabecote" | "bloco" } | null {
   const f = (c.fonte ?? "").toLowerCase();
@@ -49,12 +40,10 @@ async function carregar({ slug, pagina }: { slug: string; pagina: string }) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const d = await carregar(await params);
   if (!d) return {};
-  const base = d.loja.slug === "mobis" ? "https://mobisautopecas.com.br" : process.env.APP_URL ?? "http://localhost:3000";
-  const url = `${base}/loja/${d.loja.slug}/aplicacao/${d.pa.aplicacao.pagina_slug}`;
   return {
     title: tituloAplicacao(d.pa),
     description: descricaoAplicacao(d.pa),
-    alternates: { canonical: url },
+    // SSR ainda não recebe domínio e prova SEO verificados; não emitir canonical especulativo.
     robots: deveIndexarAplicacao(d.pa) ? undefined : { index: false, follow: true },
   };
 }
@@ -64,14 +53,14 @@ export default async function PaginaDeAplicacao({ params }: Props) {
   if (!d) notFound();
   const { loja, pa, irmas } = d;
   const { aplicacao: a, produto, codigos } = pa;
-  const oem = codigos.filter((c) => c.tipo === "oem" || c.tipo === "fabricante");
+  const oem = codigos.filter((c) => c.tipo === "oem");
   const comComponente = oem.filter((c) => componente(c) !== null);
   const semComponente = oem.filter((c) => componente(c) === null);
 
   const base = loja.slug === "mobis" ? "https://mobisautopecas.com.br" : process.env.APP_URL ?? "http://localhost:3000";
   const url = `${base}/loja/${loja.slug}/aplicacao/${a.pagina_slug}`;
   const veiculo = veiculoRotulo(a);
-  const mk = montadora(`${a.modelo} ${produto.nome ?? ""}`);
+  const mk = {nome:"",classe:"",cor:"#e2181a"}; // Não deduzir montadora a partir do texto livre.
   const anos = faixaAnos(a) ?? "conforme homologação";
   const wa = loja.whatsapp
     ? `https://wa.me/${loja.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(
@@ -134,14 +123,14 @@ export default async function PaginaDeAplicacao({ params }: Props) {
             </div>
             <div className="mf-models">
               {irmas.map((ir) => {
-                const m = montadora(`${ir.modelo} ${ir.motorizacao ?? ""}`);
+                const m = {nome:"",classe:"",cor:"#e2181a"};
                 const fa = [ir.ano_inicial, ir.ano_final].filter(Boolean).join("–");
                 return (
                   <a key={ir.pagina_slug} className={`mf-model mf-cut ${m.classe}`} href={`/loja/${loja.slug}/aplicacao/${ir.pagina_slug}`}>
                     <span className="mf-brand">
                       <svg viewBox="0 0 24 24"><path d="M3 15V9l3-4h8l4 4h2a1 1 0 0 1 1 1v5" /><path d="M3 15h18" /><circle cx="7.5" cy="16.5" r="1.6" /><circle cx="16.5" cy="16.5" r="1.6" /></svg>
                     </span>
-                    <span className="mt"><b>{m.nome ? `${m.nome} ${ir.modelo}` : ir.modelo}</b><span>{[ir.motorizacao, fa && `${fa}${ir.ano_final ? "" : "+"}`].filter(Boolean).join(" · ")}</span></span>
+                    <span className="mt"><b>{m.nome ? `${m.nome} ${ir.modelo}` : ir.modelo}</b><span>{[ir.motorizacao, fa && `${fa}${ir.ano_final ? "" : " (fim não informado)"}`].filter(Boolean).join(" · ")}</span></span>
                     <span className="go">›</span>
                   </a>
                 );
