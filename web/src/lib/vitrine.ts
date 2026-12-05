@@ -16,7 +16,7 @@ function projetarProduto(p: Partial<Produto>): Produto {
 function projetarCodigo(c:ProdutoCodigo):ProdutoCodigo {
   return {tipo:c.tipo,valor:c.valor,coletado_em:c.coletado_em??null,fonte:null,confianca:null};
 }
-function projetarAplicacao(a:ProdutoAplicacao):ProdutoAplicacao {
+function projetarAplicacao(a:Omit<ProdutoAplicacao,"fonte"|"confianca">):ProdutoAplicacao {
   return {modelo:a.modelo,motorizacao:a.motorizacao,ano_inicial:a.ano_inicial,ano_final:a.ano_final,
     coletado_em:a.coletado_em??null,fonte:null,confianca:null,pagina_slug:a.pagina_slug,
     pagina_titulo:a.pagina_titulo,pagina_descricao:a.pagina_descricao,pagina_indexavel:a.pagina_indexavel};
@@ -95,7 +95,7 @@ export async function paginaAplicacao(lojaId: string, slug: string): Promise<Pag
   const imgs = await imagensPublicas(lojaId, [produtoId]);
   const lista = imgs.get(produtoId) ?? [];
   return {
-    aplicacao: {...projetarAplicacao(ap as ProdutoAplicacao),pagina_slug:slug},
+    aplicacao: {...projetarAplicacao(ap),pagina_slug:slug},
     produto: projetarProduto(prod as Produto),
     codigos: ((cod ?? []) as ProdutoCodigo[]).map(projetarCodigo),
     imagem: lista.find((i) => i.principal) ?? lista[0] ?? null,
