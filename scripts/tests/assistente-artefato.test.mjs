@@ -14,7 +14,7 @@ const chaveCifra = btoa('x'.repeat(32)); // exclusivamente sintética
 const segredo = 'chave-sintetica-nao-valida';
 const cifrada = await cifrar(segredo, chaveCifra);
 
-async function ambiente({ papel = 'editor', loja = 'A', configurado = true, provedor = 'claude', falhaConfig = false, falhaRPC = false, statusIA = 200, limite = null, tokens = 0, tool = false } = {}) {
+async function ambiente({ papel = 'editor', loja = 'A', configurado = true, provedor = 'claude', falhaConfig = false, falhaRPC = false, statusIA = 200, limite = null, tokens = 0, tool = false, mcpOnly = undefined } = {}) {
   let handler, chamadas = 0;
   const auditoria = [], rpcs = [], updates = [], consultas = [];
   const metadado = { provedor, ativa: true, principal: true, modelo: 'modelo-sintetico', base_url: 'https://api.openai.com/v1', limite_mensal_tokens: limite, tokens_mes: tokens, mes_ref: '2026-10-01', cifrada: segredo };
@@ -58,7 +58,7 @@ async function ambiente({ papel = 'editor', loja = 'A', configurado = true, prov
     return Response.json({ choices: [{ message: uso ? { tool_calls: [{ id: 't1', function: { name: 'ver_produto', arguments: '{"sku":"TEST-1"}' } }] } : { content: 'Resposta SIMULADA' } }], usage: { total_tokens: 5 } });
   };
   const ctx = createContext({ Response, Request, Headers, URL, TextEncoder, TextDecoder, Uint8Array, crypto, btoa, atob, AbortSignal, fetch: rede,
-    Deno: { env: { get: (k) => k === 'CREDENCIAIS_CHAVE_CIFRA' ? chaveCifra : 'sintetico' }, serve: (f) => { handler = f; } } });
+    Deno: { env: { get: (k) => k === 'NANO_MCP_ONLY' ? mcpOnly : k === 'CREDENCIAIS_CHAVE_CIFRA' ? chaveCifra : 'sintetico' }, serve: (f) => { handler = f; } } });
   const ext = new SyntheticModule(['createClient'], function () { this.setExport('createClient', () => cliente); }, { context: ctx });
   const modulo = new SourceTextModule(codigo, { context: ctx });
   assert.deepEqual(Array.from(modulo.moduleRequests, (r) => r.specifier), [SDK]);
@@ -158,4 +158,16 @@ for (const statusIA of [401, 429, 503]) test(`falha ${statusIA} do provedor não
 test('resumo local explicitamente não chama IA nem obtém chave', async () => {
   const a = await ambiente(); const r = await a.chamar({ texto: 'resumo da loja', sem_ia: true });
   assert.equal(r.status, 200); assert.equal(a.chamadas(), 0); assert.ok(!a.rpcs.some((r) => r.fn === 'ia_chave_ativa'));
+});
+
+test('MCP_ONLY: artefato bloqueia provedores explícitos, fallback e QR, mantém resumo e aprovação local', async () => {
+  const a=await ambiente({mcpOnly:'1',papel:'lojista'});
+  const p=await a.chamar({acao:'provedores'});
+  assert.equal(p.status,200);assert.equal(p.body.provedores.length,0);
+  for(const body of [{acao:'perguntar',texto:'oi',provedor:'claude'},{acao:'chat_perguntar',texto:'oi'},{acao:'chat_qr_perguntar',texto:'oi'}]) {
+    assert.equal((await a.chamar(body)).status,403);
+  }
+  assert.equal((await a.chamar({texto:'resumo da loja'})).status,200);
+  assert.equal((await a.chamar({acao:'decidir',id:'item',decisao:'aprovar'})).status,200);
+  assert.equal(a.chamadas(),0);assert.ok(!a.rpcs.some(r=>r.fn==='ia_chave_ativa'));
 });
