@@ -44,7 +44,7 @@ create table public.nos_pnc (
   fonte_id uuid references public.fontes(id) on delete set null,
   criado_em timestamptz not null default now(),
 
-  unique (prancha_id, codigo_pnc)
+  check ((coord_x is null) = (coord_y is null))
 );
 
 create index nos_pnc_oem_idx
@@ -59,16 +59,13 @@ comment on column public.nos_pnc.poligono
 
 -- RLS: pranchas e nós são dados técnicos globais
 alter table public.pranchas_epc enable row level security;
-create policy pranchas_ver on public.pranchas_epc
-  for select to authenticated using (true);
-create policy pranchas_publicas on public.pranchas_epc
-  for select to anon using (imagem_licenciada = true);
 
 alter table public.nos_pnc enable row level security;
-create policy nos_pnc_ver on public.nos_pnc
-  for select to authenticated using (true);
-create policy nos_pnc_publicos on public.nos_pnc
-  for select to anon using (true);
+
+-- Gate META: acesso exclusivamente pelo backend autorizado. Não conceder acesso
+-- direto a tabelas de pesquisa, rascunhos, evidências ou auditoria.
+revoke all privileges on table public.pranchas_epc from public, anon, authenticated;
+revoke all privileges on table public.nos_pnc from public, anon, authenticated;
 
 -- =============================================================================
 -- DOWN
