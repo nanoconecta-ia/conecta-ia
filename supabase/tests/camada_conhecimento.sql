@@ -75,4 +75,29 @@ select public.afirma(public.filtros_da_vitrine('c9000000-0000-0000-0000-00000000
 select public.afirma(jsonb_array_length(public.filtros_da_vitrine('c9000000-0000-0000-0000-0000000000c2')->'categorias') = 0, 'outra loja não vê os filtros da primeira');
 select public.afirma(public.aplicacoes_publicas_do_produto('c9000000-0000-0000-0000-0000000000c1', 'CK-1')->'aplicacoes'->0->>'regime_montagem' = 'ckd', 'bloco de aplicações traz o regime de montagem BR');
 select public.afirma(jsonb_array_length(public.aplicacoes_publicas_do_produto('c9000000-0000-0000-0000-0000000000c1', 'CK-2')->'aplicacoes') = 0, 'sem aplicação aprovada, sem bloco (não confirmado)');
+
+-- META Fase 3: reutiliza a fixture da camada de conhecimento e verifica a matriz por UUID.
+insert into public.versoes (id, geracao_id, mercado, nome_comercial) values
+ ('b4000000-0000-0000-0000-0000000000a2','b3000000-0000-0000-0000-0000000000a1','EU','CK EU');
+insert into public.pecas_aplicacoes_tecnicas (peca_id,versao_id,mercado,periodo_inicio,fonte_id,verificado_em,status) values
+ ('b7000000-0000-0000-0000-0000000000a1','b4000000-0000-0000-0000-0000000000a2','EU',2015,'f0000000-0000-0000-0000-0000000000f4',now(),'aprovado'),
+ ('b7000000-0000-0000-0000-0000000000a1','b4000000-0000-0000-0000-0000000000a2','BR',2016,'f0000000-0000-0000-0000-0000000000f4',now(),'aprovado'),
+ ('b7000000-0000-0000-0000-0000000000a1','b4000000-0000-0000-0000-0000000000a1','BR',2017,null,null,'a_confirmar'),
+ ('b7000000-0000-0000-0000-0000000000a2','b4000000-0000-0000-0000-0000000000a1','BR',2018,'f0000000-0000-0000-0000-0000000000f4',now(),'aprovado');
+do $meta_teste$
+declare l uuid:='c9000000-0000-0000-0000-0000000000c1'; outra uuid:='c9000000-0000-0000-0000-0000000000c2'; p uuid:='c8000000-0000-0000-0000-0000000000a1'; d jsonb; r text;
+begin
+ d:=public.meta_matriz_aplicacoes(l,p);
+ perform public.afirma(jsonb_array_length(d->'brasil')=1,'META: BR direta aprovada, sem herdar aplicação de equivalente');
+ perform public.afirma(jsonb_array_length(d->'internacional')=1,'META: aplicação EU separada');
+ perform public.afirma(jsonb_array_length(d->'revisao')=2,'META: divergência de mercado e candidata não homologadas');
+ perform public.afirma(d->'brasil'->0->>'ano_inicio_catalogo'='2014' and d->'brasil'->0->>'ano_fim_catalogo' is null,'META: período de catálogo não inventa ano final');
+ perform public.afirma((d->>'escrita_liberada')::boolean=false and (d->>'publicacao_liberada')::boolean=false,'META: matriz não autoriza operação');
+ d:=public.meta_matriz_aplicacoes(outra,p);
+ perform public.afirma((d->>'encontrado')::boolean=false and jsonb_array_length(d->'brasil')=0 and jsonb_array_length(d->'revisao')=0,'META: produto de outra loja não localizado');
+ foreach r in array array['anon','authenticated'] loop
+   perform public.afirma(not has_function_privilege(r,'public.meta_matriz_aplicacoes(uuid,uuid)','EXECUTE'),'META: matriz privada '||r);
+ end loop;
+end $meta_teste$;
+
 rollback;
