@@ -25,7 +25,7 @@ begin
    if jsonb_typeof(v)<>'number' or (v#>>'{}')::numeric<=0 then raise exception 'medida inválida' using errcode='22023'; end if;
    if jsonb_typeof(p_antes->k) not in ('number','null') then raise exception 'snapshot numérico inválido' using errcode='22023'; end if;
   else
-   if jsonb_typeof(v)<>'string' or btrim(v#>>'{}')='' or length(v#>>'{}')>case k when 'nome' then 120 when 'marca' then 100 when 'descricao_curta' then 2000 when 'descricao_complementar' then 12000 else 20 end
+   if jsonb_typeof(v)<>'string' or btrim(v#>>'{}')='' or length(v#>>'{}')>(case k when 'nome' then 120 when 'marca' then 100 when 'descricao_curta' then 2000 when 'descricao_complementar' then 12000 else 20 end)
     then raise exception 'texto inválido' using errcode='22023'; end if;
    if k='gtin' and (v#>>'{}') !~ '^([0-9]{8}|[0-9]{12}|[0-9]{13}|[0-9]{14})$' then raise exception 'GTIN inválido' using errcode='22023'; end if;
    if k='categoria_bling_id' and (v#>>'{}') !~ '^[1-9][0-9]{0,19}$' then raise exception 'categoria inválida' using errcode='22023'; end if;
@@ -40,7 +40,7 @@ begin
  novo:=jsonb_populate_record(null::public.produtos,p_patch);
  if atual.sincronizado_em is distinct from esperado.sincronizado_em then perform set_config('nano.lifecycle_fence','',true); return false; end if;
  for k in select jsonb_object_keys(p_patch) loop
-  if to_jsonb(atual)->k is distinct from to_jsonb(esperado)->k then perform set_config('nano.lifecycle_fence','',true); return false; end if;
+  if to_jsonb(atual)->k is distinct from p_antes->k then perform set_config('nano.lifecycle_fence','',true); return false; end if;
   -- Não aceitar arredondamento/truncamento silencioso pelo tipo da coluna.
   if to_jsonb(novo)->k is distinct from p_patch->k then raise exception 'valor fora da precisão da coluna' using errcode='22023'; end if;
  end loop;
