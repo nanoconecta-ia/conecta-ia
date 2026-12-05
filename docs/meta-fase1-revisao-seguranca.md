@@ -56,3 +56,11 @@ Executar supabase/tests/rodar_tudo.sh em Postgres descartável. O teste novo é 
 - epc_overlay.ts converte coordenadas normalizadas em dados para viewBox/círculo/polígono, sem interpretar HTML externo. O componente visual futuro deverá renderizar apenas esses dados e textos escapados, usando mídia autorizada e hash conferido. Testes de escala e entradas inválidas; ainda não é viewer integrado.
 - Testes SQL com diagramas e códigos fictícios: PNC contextual, licença ausente, evidência trocada, isolamento de loja, geometria inválida e privilégios. Sem coletar pranchas reais PartSouq nem importar material de terceiros. Pendente: coletor autorizado, revisão de licença, armazenamento, associação OEM comprovada por fonte e aplicação, gate de mídia, auditoria de revisões, integração do visualizador e testes browser responsivos.
 - Sem merge/deploy/escrita no Bling ou Supabase hospedado. Validar CI do HEAD final.
+
+
+## Continuidade Fase 6 — Porteiro e MCP
+- HEAD c0f05ea: falha de sintaxe na migration EPC, causada por substituição textual do delimitador de regex SHA-256 que duplicou parte do arquivo. Reparada em d40bb5e; exige novo CI.
+- meta_contexto_reserva reusa mcp_reservar_tarefa_individual com tentativa explícita (1–3), sem renovar lease nem criar reserva. Revalida dono autenticado, consentimento, loja, tarefa, produto, SKU, identidade, pausa e travas do Porteiro. Bloqueia histórico ambíguo de SKU; não substitui confirmação Bling/NF.
+- Nova ferramenta conecta.enriquecimento.contexto_tecnico no registro existente, escopo propor, somente MCP, sem chat. Handler deriva dono da credencial autenticada, nunca dos argumentos. Retorno limitado a indicadores e contagens; sem documentos, URL, custo, estoque ou escrita. Não substitui a pesquisa nem concede aprovação.
+- Testes no script de reserva existente: tentativa/credencial incorreta, produto/loja/SKU divergente, pausa, expiração e prazo/tentativa preservados. Validação depende do novo CI. A ferramenta não foi descoberta pelo cliente externo nem testada em sessão OAuth real. Nenhuma alteração no contrato das ferramentas anteriores, nenhuma execução de fila de produção.
+- Pendente: homologar preflight do tools/list na conexão efetiva, renovar OAuth de verdade, revisar PRs 555 e 578, conferir proposta persistida e revogação, integração do painel e pesquisa real com fontes. Sem merge/deploy.
