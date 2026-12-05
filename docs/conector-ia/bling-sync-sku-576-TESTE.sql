@@ -1,9 +1,9 @@
 -- PostgreSQL descartável do CI; nenhuma chamada de rede ou ao ERP.
 begin;
 -- A migração candidata já foi aplicada no bootstrap descartável.
-do $ begin
+do $preflight$ begin
  if to_regclass('public.produtos_loja_sku') is not null or to_regclass('public.produtos_loja_sku_ativo_uk') is null then raise exception 'migração candidata ausente'; end if;
-end $;
+end $preflight$;
 create function pg_temp.afirma(ok boolean,msg text) returns void language plpgsql as $fn$
 begin if ok is distinct from true then raise exception 'FALHOU: %',msg; end if; raise notice 'ok #576: %',msg; end $fn$;
 create function pg_temp.recusa(cmd text,msg text) returns void language plpgsql as $fn$
