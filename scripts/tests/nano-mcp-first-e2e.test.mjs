@@ -68,6 +68,8 @@ async function renovar(a){
  // Mesma assinatura utilizada pela suíte SQL de OAuth.
  const r=await rpc('oauth_pair_renovar',{p_refresh_hash:hash(a.refresh),p_cliente_hash:a.cliente,p_token_hash:hash(t),p_sal_hash:hash(s),p_novo_refresh_hash:hash(ref)});
  assert.ok(r,'renovação não confirmada');
+ const v=await rpc('oauth_validar_para_recurso',{p_token_hash:hash(t),p_sal_hash:hash(s),p_recurso:'conector-mcp'});
+ assert.equal(v?.sessao_id,a.id,'renovação não deve transferir a credencial da tarefa');
  return {...a,t,s,refresh:ref,token:t+'.'+s};
 }
 async function chamar(a,method,params){
@@ -134,7 +136,7 @@ caso('H-E2E','OAuth real no SQL, tarefa, proposta, conclusão, histórico e requ
  const novo=await renovar(A);assert.equal((await chamar(A,'ping')).http,401);assert.equal((await chamar(novo,'ping')).http,200);A=novo;
 });
 caso('S01','OAuth expirado',async()=>{const a=await emitir();sql('update public.pair_sessoes set expira_em=now()-interval \'1 second\' where id='+val(a.id));assert.equal((await chamar(a,'ping')).http,401)});
-caso('S02','OAuth revogado',async()=>{const a=await emitir();await rpc('oauth_pair_revogar',{p_token_hash:hash(a.t),p_cliente_hash:a.cliente,p_sal_hash:hash(a.s)});assert.equal((await chamar(a,'ping')).http,401)});
+caso('S02','OAuth revogado',async()=>{const a=await emitir();await rpc('oauth_pair_revogar',{p_hash:hash(a.t),p_cliente_hash:a.cliente,p_sal_hash:hash(a.s)});assert.equal((await chamar(a,'ping')).http,401)});
 caso('S03','somente leitura não propõe',async()=>{const a=await emitir(L,U,['mcp:leitura']);const f=await fixture();await negar(a,reserva,alvo(f),/escopo_insuficiente/);semReserva(f)});
 caso('S04','agente errado não assume',async()=>{const f=await fixture();await negar(B,reserva,alvo(f),/credencial/);semReserva(f)});
 caso('S05','outra loja',async()=>{const b=await emitir(L2,U2);const f=await fixture(b);await negar(A,reserva,alvo(f),/Tarefa específica/);semReserva(f)});
