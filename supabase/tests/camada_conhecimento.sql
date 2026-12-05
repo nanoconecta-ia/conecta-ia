@@ -100,4 +100,38 @@ begin
  end loop;
 end $meta_teste$;
 
+
+-- META Fase 4: código coincidente de outro fabricante não é identidade;
+-- A -> B -> C não implica A -> C e B -> A não equivale a A -> B.
+insert into public.pecas_ref(id,classe,fabricante_id,codigo,taxonomia_no_id,fonte_id,verificado_em,status) values
+ ('b7000000-0000-0000-0000-0000000000a3','aftermarket_equivalente','b1000000-0000-0000-0000-0000000000a3','JG-100','b6000000-0000-0000-0000-0000000000a1','f0000000-0000-0000-0000-0000000000f4',now(),'aprovado'),
+ ('b7000000-0000-0000-0000-0000000000a4','aftermarket_equivalente','b1000000-0000-0000-0000-0000000000a3','JG-PENDENTE','b6000000-0000-0000-0000-0000000000a1',null,null,'a_confirmar');
+insert into public.ref_cruzada (origem_peca_id,destino_peca_id,tipo,mercado,fonte_id,verificado_em,status,evidencia_validacao) values
+ ('b7000000-0000-0000-0000-0000000000a2','b7000000-0000-0000-0000-0000000000a3','referencia_cruzada','BR','f0000000-0000-0000-0000-0000000000f4',now(),'aprovado',null),
+ ('b7000000-0000-0000-0000-0000000000a2','b7000000-0000-0000-0000-0000000000a1','substituicao_engenharia','BR','f0000000-0000-0000-0000-0000000000f4',now(),'aprovado','Fixture: substituição somente na direção declarada'),
+ ('b7000000-0000-0000-0000-0000000000a1','b7000000-0000-0000-0000-0000000000a4','referencia_cruzada','BR',null,null,'a_confirmar',null);
+insert into public.evidencias(fonte_id,tipo_relacionamento,relacionamento_id,campo,status,verificado_em)
+ select fonte_id,'intercambio',id,'codigo','confirmada',now()
+ from public.ref_cruzada where origem_peca_id='b7000000-0000-0000-0000-0000000000a1' and destino_peca_id='b7000000-0000-0000-0000-0000000000a2';
+insert into public.evidencias(fonte_id,tipo_relacionamento,relacionamento_id,campo,status,verificado_em)
+ select fonte_id,'intercambio',id,'medidas','confirmada',now()
+ from public.ref_cruzada where origem_peca_id='b7000000-0000-0000-0000-0000000000a1' and destino_peca_id='b7000000-0000-0000-0000-0000000000a2';
+do $meta_inter_teste$
+declare l uuid:='c9000000-0000-0000-0000-0000000000c1'; outra uuid:='c9000000-0000-0000-0000-0000000000c2'; p uuid:='c8000000-0000-0000-0000-0000000000a1'; d jsonb; r text;
+begin
+ d:=public.meta_matriz_intercambio(l,p);
+ perform public.afirma(jsonb_array_length(d->'referencias_documentadas')=1,'META: referência direta sem trânsito nem confusão de códigos');
+ perform public.afirma(d->'referencias_documentadas'->0->>'tipo'='referencia_cruzada','META: referência documental não é equivalência');
+ perform public.afirma(jsonb_array_length(d->'relacoes_tecnicas_registradas')=1 and d->'relacoes_tecnicas_registradas'->0->>'sentido_relativo'='entrada' and d->'relacoes_tecnicas_registradas'->0->'origem'->>'codigo'='JG-200','META: substituição direcional não invertida');
+ perform public.afirma(jsonb_array_length(d->'revisao')=1,'META: relação pendente em revisão');
+ perform public.afirma(jsonb_array_length(d->'referencias_documentadas'->0->'evidencias')=2 and (d->'referencias_documentadas'->0->>'fontes_distintas_confirmadas')::int=1,'META: duas evidências da mesma fonte não contam duas fontes');
+ perform public.afirma(jsonb_array_length(d->'referencias_documentadas'->0->'medidas_origem')=1 and jsonb_array_length(d->'referencias_documentadas'->0->'medidas_destino')=0,'META: medidas de cada peça independentes');
+ perform public.afirma((d->'referencias_documentadas'->0->>'compatibilidade_veicular_inferida')::boolean=false and (d->>'escrita_liberada')::boolean=false and (d->>'publicacao_liberada')::boolean=false,'META: nenhuma autorização ou aplicação inferida');
+ d:=public.meta_matriz_intercambio(outra,p);
+ perform public.afirma((d->>'encontrado')::boolean=false and jsonb_array_length(d->'referencias_documentadas')=0 and jsonb_array_length(d->'relacoes_tecnicas_registradas')=0 and jsonb_array_length(d->'revisao')=0,'META: intercâmbio de outra loja não localizado');
+ foreach r in array array['anon','authenticated'] loop
+  perform public.afirma(not has_function_privilege(r,'public.meta_matriz_intercambio(uuid,uuid)','EXECUTE'),'META: intercâmbio privado '||r);
+ end loop;
+end $meta_inter_teste$;
+
 rollback;
