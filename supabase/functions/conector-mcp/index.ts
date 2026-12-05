@@ -31,6 +31,7 @@ Deno.serve(async (req) => {
     return despachoEventosRuntime(req, admin, n=>Deno.env.get(n));
   }
   const portas: PortasGateway = {
+    mcpOnly: modoMcpOnly(),
     async validarChave(hash) {
       if (modoMcpOnly()) return null;
       const { data } = await admin.rpc("mcp_chave_validar", { p_hash: hash });

@@ -14,11 +14,15 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  const modo = Deno.env.get("NANO_MCP_ONLY");
+  const exclusivo = modo !== undefined && modo !== "0";
+  const negarLegado = () => new Response("MCP_ONLY: utilize conector-mcp com OAuth.", { status: 403, headers: CORS });
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || undefined;
   try {
     // Rotas do AGENTE Windows (só ele chama): puxar tarefa e devolver resultado. Auth = sessão do Conecta Pair, conferida no banco a cada chamada.
     const rota = /\/dispositivo\/(proximo|resultado)$/.exec(new URL(req.url).pathname);
+    if (rota && exclusivo) return negarLegado();
     if (rota) {
       const rd = await tratarDispositivo({ metodo: req.method, caminho: `/dispositivo/${rota[1]}`, authorization: req.headers.get("Authorization"), corpo: await req.text(), ip }, {
         async rpc(fn, args) { const { data, error } = await admin.rpc(fn, args); if (error) throw new Error(fn); return data; },
@@ -35,6 +39,7 @@ Deno.serve(async (req) => {
       limite: async (chave, max, janela) => (await admin.rpc("limite_chamada", {p_chave:chave,p_max:max,p_janela_s:janela})).data === true,
     });
     if (oauth) return oauth;
+    if (exclusivo) return negarLegado();
     const chaveCifra = await chaveiroPlataforma(admin, (k) => Deno.env.get(k));
     const { ambiente } = configuracaoPair((k) => Deno.env.get(k));
     const r = await tratar(

@@ -12,3 +12,7 @@ A rota enriquecimento-fila recusa enfileirar integrado e chave legada em MCP_ONL
 ### Exclusividade versionada
 
 A migração `supabase/migrations/20261205113513_mcp_executor_unico.sql` reproduz integralmente o candidato gerado pela CLI Supabase 2.81.3 no CI descartável. O SHA c8ecfa9b5aee9f062b8189eeb6c93abccc3279b7 passou 28/28 casos, incluindo S25–S27. Não aplicada em produção. A política permite somente uma reserva MCP vigente por loja, não impede raciocínio independente em clientes remotos e não autoriza reatribuição de tarefas.
+
+### Fechamento das rotas paralelas
+
+Com NANO_MCP_ONLY ativo, o gateway legado mantém emissão/renovação/descoberta OAuth, mas bloqueia seu plano de dados e executor Windows. O conector-mcp exige sessão OAuth, conserva S18 e permite leitura técnica; somente reivindicar, concluir e propor código, aplicação ou campo técnico sob reserva são mutações externas disponíveis. Demais mutações ficam indisponíveis até integração transacional específica (não removidas). A aprovação humana no painel não muda. S28 e o teste unitário conferem a descoberta e a rejeição direta. Clientes e modelos reais ainda dependem de homologação individual.

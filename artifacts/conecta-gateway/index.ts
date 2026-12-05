@@ -4028,6 +4028,12 @@ Deno.serve(async (req)=>{
     if (req.method === "OPTIONS") return new Response("ok", {
         headers: CORS
     });
+    const modo = Deno.env.get("NANO_MCP_ONLY");
+    const exclusivo = modo !== undefined && modo !== "0";
+    const negarLegado = ()=>new Response("MCP_ONLY: utilize conector-mcp com OAuth.", {
+        status: 403,
+        headers: CORS
+    });
     const admin = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), {
         auth: {
             persistSession: false
@@ -4036,6 +4042,7 @@ Deno.serve(async (req)=>{
     const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || undefined;
     try {
         const rota = /\/dispositivo\/(proximo|resultado)$/.exec(new URL(req.url).pathname);
+        if (rota && exclusivo) return negarLegado();
         if (rota) {
             const rd = await tratarDispositivo({
                 metodo: req.method,
@@ -4079,6 +4086,7 @@ Deno.serve(async (req)=>{
                 })).data === true
         });
         if (oauth) return oauth;
+        if (exclusivo) return negarLegado();
         const chaveCifra = await chaveiroPlataforma(admin, (k)=>Deno.env.get(k));
         const { ambiente } = configuracaoPair((k)=>Deno.env.get(k));
         const r = await tratar({

@@ -112,6 +112,7 @@ function caso(id,nome,fn){test(id+' '+nome,async t=>{requestId=null;try{await fn
 before(async()=>{
  sql('insert into public.lojas(id,nome,slug) values ('+[L,'Loja A SIMULADA','nano-ci-a-'+L.slice(0,8)].map(val).join(',')+'),('+[L2,'Loja B SIMULADA','nano-ci-b-'+L2.slice(0,8)].map(val).join(',')+'); insert into public.usuarios_loja(loja_id,user_id,papel) values ('+[L,U,'lojista'].map(val).join(',')+'),('+[L2,U2,'lojista'].map(val).join(',')+')');
  const portas={
+  mcpOnly:true,
   validarChave:async()=>null,
   validarOAuth:async(h,s)=>{const x=await db.rpc('oauth_validar_para_recurso',{p_token_hash:h,p_sal_hash:s,p_recurso:'conector-mcp'});if(x.error)throw Error('falha validação OAuth SQL');const v=x.data;if(!v)return null;return {chave_id:v.sessao_id,loja_id:v.loja_id,criada_por:v.usuario_id,nome:v.nome,via:'oauth',escopos:v.escopos.map(e=>e.replace('mcp:',''))}},
   limite:async()=>true,
@@ -208,4 +209,14 @@ caso('S27','lease vencida e resposta atrasada não recuperam autoridade',async()
  sql("update public.enriquecimento_tarefas set lease_ate=now()-interval '1 second' where id="+val(f.tarefa));
  await reservar(g,B);await negar(A,propor,prop(f));await negar(A,reserva,alvo(f),/Loja possui outra reserva/);
  assert.equal(estado(f).tentativas,1);assert.equal(contarPropostas(f),0);assert.equal(estado(g).lease_por,B.dono);
+});
+
+caso('S28','MCP_ONLY recusa propostas avulsas e rotas de mutação fora da reserva',async()=>{
+ const f=await fixture(),g=produtoNovo(L);
+ const lista=(await chamar(A,'tools/list')).j.result.tools.map(t=>t.name);
+ assert.ok(lista.includes('conecta__codigo__propor'));assert.ok(!lista.includes('conecta__proposta__criar'));
+ await negar(A,propor,{sku:g.sku,tipo:'oem',valor:'SIM-AVULSO',fonte:'Catálogo sintético CI',confianca:0.8},/mcp_only/);
+ await negar(A,'conecta__proposta__criar',{},/mcp_only/);
+ assert.equal(contarPropostas(g),0);semReserva(f);
+ await reservar(f,A);await negar(A,propor,{...prop(f),confianca:undefined},/mcp_only/);assert.equal(contarPropostas(f),0);
 });

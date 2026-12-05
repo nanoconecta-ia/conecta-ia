@@ -15,10 +15,14 @@ export const VERSAO_GATEWAY = "0.1.0";
 const VERSOES_MCP = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const MAX_CORPO = 100_000;
 const MAX_SAIDA = 20_000;
+const MCP_ONLY_PROPOSTAS = new Set(["conecta.enriquecimento.propor", "conecta.codigo.propor", "conecta.aplicacao.propor"]);
+const MCP_ONLY_MUTACOES = new Set([...MCP_ONLY_PROPOSTAS, "conecta.enriquecimento.reivindicar", "conecta.enriquecimento.concluir"]);
 
 /** `via` = como autenticou: chave MCP (padrão) ou sessão OAuth (nesse caso `chave_id` é o id da SESSÃO e nenhuma chave existe). */
 export interface ChaveMcp { chave_id: string; loja_id: string; escopos: Permissao[]; criada_por: string; nome: string; via?: "chave" | "oauth" }
 export interface PortasGateway {
+  /** Política exclusiva, definida apenas pelo servidor. */
+  mcpOnly?: boolean;
   /** Procura a chave pelo hash (não revogada, não expirada, loja ativa). null = recusar. */
   validarChave(hash: string): Promise<ChaveMcp | null>;
   /** Token OAuth (sessão emitida PARA ESTE recurso). Sem esta porta, só chave MCP é aceita. null = recusar. */
@@ -76,10 +80,11 @@ async function tratarMcpInterno(req: RequisicaoMcp, p: PortasGateway): Promise<R
   const desafio = { "www-authenticate": desafioOAuthMcp(p, token ? "invalid_token" : undefined) };
   const partesOAuth = p.validarOAuth ? separarToken(token) : null;
   if (!pareceTokenMcp(token) && !partesOAuth) return http(401, "Chave ausente ou inválida.", desafio);
+  if (p.mcpOnly && !partesOAuth) return http(401, "MCP_ONLY: OAuth obrigatório.", desafio);
   let chave: ChaveMcp | null;
   if (pareceTokenMcp(token)) chave = await p.validarChave(await sha256Hex(token));
   else chave = await p.validarOAuth!(await sha256Hex(partesOAuth!.token), await sha256Hex(partesOAuth!.sal));
-  if (!chave) return http(401, "Chave ausente, expirada ou revogada.", desafio);
+  if (!chave || (p.mcpOnly && chave.via !== "oauth")) return http(401, "Chave ausente, expirada ou revogada.", desafio);
   if (req.corpo.length > MAX_CORPO) return http(413, "Corpo grande demais.");
   if (!(await p.limite(chave.chave_id))) return http(429, "Muitas chamadas. Aguarde um instante.", { "retry-after": "30" });
 
@@ -111,11 +116,11 @@ async function tratarMcpInterno(req: RequisicaoMcp, p: PortasGateway): Promise<R
     }
     case "ping": return rpcOk(id, {});
     case "tools/list": {
-      const tools = ferramentasVisiveis("gateway_mcp", chave.escopos).filter(f=>ferramentaTecnicaMcp(f.id)).map((f) => {
+      const tools = ferramentasVisiveis("gateway_mcp", chave.escopos).filter(f=>ferramentaTecnicaMcp(f.id)&&(!p.mcpOnly||f.permissao==="leitura"||MCP_ONLY_MUTACOES.has(f.id))).map((f) => {
         const escopo = p.validarOAuth ? escopoOAuth(f.permissao) : null;
         const securitySchemes = escopo ? [{ type: "oauth2", scopes: [escopo] }] : undefined;
         return {
-          name: nomeParaLlm(f.id), title: f.id, description: `${descricaoTecnicaMcp(f.id,f.descricao)} [risco ${f.risco}; permissão ${f.permissao}]`, inputSchema: f.entrada,
+          name: nomeParaLlm(f.id), title: f.id, description: `${descricaoTecnicaMcp(f.id,f.descricao)} [risco ${f.risco}; permissão ${f.permissao}]`, inputSchema: p.mcpOnly && MCP_ONLY_PROPOSTAS.has(f.id) ? {...f.entrada, required:[...new Set([...(f.entrada.required??[]),"tarefa_id","tentativa","confianca"])]} : f.entrada,
           annotations: { readOnlyHint: f.permissao === "leitura", destructiveHint: false, idempotentHint: f.idempotencia !== "nao_se_aplica" },
           ...(securitySchemes ? { securitySchemes } : {}),
           ...(securitySchemes || f.fileParams?.length ? { _meta: {
@@ -135,6 +140,16 @@ async function tratarMcpInterno(req: RequisicaoMcp, p: PortasGateway): Promise<R
       // Restrição adicional antes de montar o contexto, sem substituir nenhuma decisão do Porteiro.
       if (definicao?.estado === "ativa" && definicao.exposicao.mcp && (!ferramentaTecnicaMcp(ferramenta) || entradaComercialMcp(entrada))) {
         return rpcOk(id, { content:[{type:"text",text:JSON.stringify({erro:"restricao_comercial_mcp: utilize o painel administrativo",decisao:"negada"})}], isError:true });
+      }
+      // Mutações sem reserva ficam indisponíveis no piloto exclusivo, inclusive por chamada direta.
+      if (p.mcpOnly && definicao?.estado === "ativa" && definicao.exposicao.mcp && definicao.permissao !== "leitura" &&
+          (!MCP_ONLY_MUTACOES.has(ferramenta) || (MCP_ONLY_PROPOSTAS.has(ferramenta) &&
+            (!entrada || typeof entrada !== "object" || Array.isArray(entrada) ||
+             typeof entrada.tarefa_id !== "string" || !entrada.tarefa_id ||
+             !Number.isInteger(entrada.tentativa) || entrada.tentativa < 1 ||
+             typeof entrada.confianca !== "number" || !Number.isFinite(entrada.confianca) ||
+             entrada.confianca < 0 || entrada.confianca > 1)))) {
+        return rpcOk(id, {content:[{type:"text",text:JSON.stringify({erro:"mcp_only: proposta técnica exige reserva vigente, tarefa, tentativa e confiança",decisao:"negada"})}],isError:true});
       }
       const ctx = await p.contexto(chave);
       const r = await despachar(ferramenta, entrada, { ...ctx, origem: "gateway_mcp", escopos: chave.escopos, mcpChaveId: chave.via === "oauth" ? null : chave.chave_id, pairSessaoId: chave.via === "oauth" ? chave.chave_id : null });
