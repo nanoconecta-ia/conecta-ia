@@ -82,7 +82,13 @@ export function criarPsql(banco: string) {
         if (this.contar) count = Number(sql(`select count(*) from public.${ident(this.tabela)}${w}`));
         if (this.cabeca) return { data: null, error: null, count };
         const dados = json(`select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from (select ${this.cols} from public.${ident(this.tabela)}${w}${this.ord}${this.lim}) t`) as any[];
-        if (this.unico) return { data: dados[0] ?? null, error: null, count };
+        // PostgREST: maybeSingle aceita zero ou uma linha; single exige uma.
+        // Nunca escolher arbitrariamente a primeira linha de um SKU ambíguo.
+        if (this.unico) {
+          if (dados.length>1 || (this.unico==="single" && dados.length!==1))
+            return {data:null,error:{code:"PGRST116",message:"Cardinalidade incompatível com objeto único"},count};
+          return {data:dados[0]??null,error:null,count};
+        }
         return { data: dados, error: null, count };
       } catch (e) { return { data: null, error: { message: (e as Error).message }, count: null }; }
     }
