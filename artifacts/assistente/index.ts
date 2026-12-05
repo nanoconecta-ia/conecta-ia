@@ -2554,11 +2554,11 @@ async function registrarResumo(admin, lojaId, chaveId, e) {
         resumo: r.texto
     };
     if (typeof e.sku === "string" && e.sku.trim()) {
-        const { data } = await admin.from("produtos").select("id").eq("loja_id", lojaId).eq("sku", e.sku.trim()).limit(1);
-        const id = Array.isArray(data) && data[0]?.id;
-        if (!id) return {
-            erro: "Produto não encontrado nesta loja."
+        const { data, error } = await admin.from("produtos").select("id").eq("loja_id", lojaId).eq("sku", e.sku.trim()).limit(2);
+        if (error || !Array.isArray(data) || data.length !== 1 || !data[0]?.id) return {
+            erro: "Identidade do produto não confirmada; revisar SKU histórico ou ambíguo."
         };
+        const id = data[0].id;
         linha.produto_id = id;
     }
     const { error } = await admin.from("agente_atividades").insert(linha);
