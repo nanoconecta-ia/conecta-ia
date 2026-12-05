@@ -52,6 +52,22 @@ end $$;
 select public.afirma(true, 'proposta de código em produto pausado é recusada pelo banco');
 do $$ begin begin perform public.bula_propor('c9000000-0000-0000-0000-0000000000d1', 'c8000000-0000-0000-0000-0000000000d2', '{"a": {"valor": 1, "unidade": "mm"}}', '{}', 'f'); raise exception 'deveria recusar'; exception when sqlstate '55000' then null; end; end $$;
 select public.afirma(true, 'bula proposta em produto pausado é recusada pelo banco');
+-- META: comprovar a fronteira RPC real da aplicação, não apenas mock do gateway.
+set local role service_role;
+do $meta_pausa$
+declare l uuid:='c9000000-0000-0000-0000-0000000000d1'; p uuid:='c8000000-0000-0000-0000-0000000000d2'; antes bigint;
+begin
+ select count(*) into antes from public.produto_aplicacoes where loja_id=l and produto_id=p;
+ begin
+  perform public.aplicacao_propor(l,p,'Modelo sintético','Motor sintético',2014,2016,'Fixture META',0.4);
+  raise exception 'FALHOU: RPC aceitou aplicação em produto pausado';
+ exception when sqlstate '55000' then
+  if position('automacao_pausada' in sqlerrm)=0 then raise; end if;
+ end;
+ perform public.afirma((select count(*) from public.produto_aplicacoes where loja_id=l and produto_id=p)=antes,'META: RPC de aplicação bloqueada pelo banco sem persistir proposta');
+end $meta_pausa$;
+reset role;
+
 -- retomar libera
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"51111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
