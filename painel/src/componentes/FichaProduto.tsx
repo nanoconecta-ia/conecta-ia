@@ -11,7 +11,7 @@ const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", curren
 type ReferenciaAprovada = { tipo: string; valor: string };
 type ProdutoComReferencias = Produto & { consulta_previa?: boolean; referencias_aprovadas?: ReferenciaAprovada[] };
 
-export function FichaProduto({ produto, veiculos, mostrarDetalhes = false, tecnicaPiloto = null, especificacoes = [], fotosMobis }: { produto: ProdutoComReferencias; veiculos: FichaVeiculo[]; mostrarDetalhes?: boolean; tecnicaPiloto?: CampoTecnicoMobis[] | null; especificacoes?: EspecificacaoPublica[]; fotosMobis?: string[] }) {
+export function FichaProduto({ produto, veiculos, mostrarDetalhes = false, tecnicaPiloto = null, especificacoes = [], fotosMobis, perfisVisuais }: { produto: ProdutoComReferencias; veiculos: FichaVeiculo[]; mostrarDetalhes?: boolean; tecnicaPiloto?: CampoTecnicoMobis[] | null; especificacoes?: EspecificacaoPublica[]; fotosMobis?: string[]; perfisVisuais?:unknown }) {
   const mobis = fotosMobis!==undefined;
   const previa=produto.consulta_previa===true;
   const f = montarFicha(produto, previa ? [] : veiculos);
@@ -56,7 +56,7 @@ export function FichaProduto({ produto, veiculos, mostrarDetalhes = false, tecni
         {referenciasOem.length ? <ul>{referenciasOem.map((r, i) => <li key={`${r.valor}-${i}`}>{r.valor}</li>)}</ul> : <p>Referências em validação.</p>}
         <p>Confirme o código e o chassi antes de comprar ou montar.</p>
       </section>}
-      {mobis && <FichaEngenhariaMobis key={produto.sku} previa={previa} referencias={produto.referencias_aprovadas} veiculos={veiculos} especificacoes={especificacoes}/>}
+      {mobis && <FichaEngenhariaMobis key={produto.sku} previa={previa} referencias={produto.referencias_aprovadas} veiculos={veiculos} especificacoes={especificacoes} perfis={perfisVisuais}/>}
       </>}
       {produto.whatsapp && <a className="ficha-wa" href={produto.whatsapp} target="_blank" rel="noopener noreferrer">Consultar com vendedor no WhatsApp</a>}
     </article>
