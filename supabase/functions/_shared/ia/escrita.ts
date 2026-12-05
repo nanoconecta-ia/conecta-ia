@@ -26,14 +26,24 @@ import { validarAplicacao, validarConfrontoFisico, type BaseAplicacao, type Font
 import { validarTextoSeo } from "../aplicacoes/regras_seo.ts";
 
 // deno-lint-ignore no-explicit-any
-export interface AdminRpc { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: any; error: any }>; from: (t: string) => any }
+export interface AdminRpc { resolverProdutoReservado?: (loja:string,sku:string)=>Promise<{id:string|null;erro?:string}>; rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: any; error: any }>; from: (t: string) => any }
 
 const txt = (v: unknown, max = 500) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const conf = (v: unknown) => (typeof v === "number" && v >= 0 && v <= 1 ? v : null);
 
-async function idDoSku(admin: AdminRpc, lojaId: string, sku: string): Promise<string | null> {
-  const { data } = await admin.from("produtos").select("id").eq("loja_id", lojaId).eq("sku", sku).maybeSingle();
-  return data?.id ?? null;
+/** O gateway MCP fornece um resolvedor autenticado, sem fallback para SKU.
+ * Fluxos internos legados permanecem separados e não podem alegar reserva. */
+async function resolverProdutoProposta(admin:AdminRpc,lojaId:string,sku:string,e:Record<string,unknown>):Promise<{id:string|null;erro?:string}> {
+  try {
+    if(admin.resolverProdutoReservado) return await admin.resolverProdutoReservado(lojaId,sku);
+    if(e.tarefa_id!=null||e.tentativa!=null) return {id:null,erro:"Reserva exige gateway MCP autenticado."};
+    const {data,error}=await admin.from("produtos").select("id,sku,situacao,bling_id").eq("loja_id",lojaId).eq("sku",sku).maybeSingle();
+    if(error||!data?.id||data.situacao!=="A"||typeof data.bling_id!=="string"||!data.bling_id.trim()||data.sku!==sku)
+      return {id:null,erro:"Produto não encontrado ou identidade ativa ambígua nesta loja."};
+    if((e.produto_id!=null&&e.produto_id!==data.id)||(e.bling_id!=null&&String(e.bling_id)!==data.bling_id))
+      return {id:null,erro:"Identidade física divergente."};
+    return {id:data.id};
+  } catch { return {id:null,erro:"Identidade do produto indisponível; proposta não enviada."}; }
 }
 
 export async function proporEnriquecimento(admin: AdminRpc, lojaId: string, e: Record<string, unknown>): Promise<unknown> {
@@ -44,8 +54,9 @@ export async function proporEnriquecimento(admin: AdminRpc, lojaId: string, e: R
   if (e.valor == null || e.valor === "") return { erro: "Informe o valor proposto." };
   const problema = problemaNoValor(campo, e.valor);
   if (problema) return { erro: problema };
-  const produtoId = await idDoSku(admin, lojaId, sku);
-  if (!produtoId) return { erro: "Produto não encontrado nesta loja." };
+  const identidade=await resolverProdutoProposta(admin,lojaId,sku,e);
+  const produtoId=identidade.id;
+  if(!produtoId)return {erro:identidade.erro??"Identidade do produto não confirmada."};
   if (CAMPOS_TEXTO_SEO.has(campo)) {
     // Texto que vai ao site só pode citar aplicações e códigos já APROVADOS deste produto; "original/genuína/homologada" nunca, sem prova.
     const apps = await listar(admin.from("produto_aplicacoes").select("modelo, motorizacao, ano_inicial, ano_final").eq("produto_id", produtoId).eq("status", "aprovado"));
@@ -66,8 +77,9 @@ export async function proporCodigo(admin: AdminRpc, lojaId: string, e: Record<st
   if (!sku || !valor) return { erro: "Informe o SKU e o código." };
   if (!(TIPOS_CODIGO as readonly string[]).includes(tipo)) return { erro: `Tipo não reconhecido. Use um de: ${TIPOS_CODIGO.join(", ")}.` };
   if (!fonte) return { erro: "Informe a fonte de onde veio o código." };
-  const produtoId = await idDoSku(admin, lojaId, sku);
-  if (!produtoId) return { erro: "Produto não encontrado nesta loja." };
+  const identidade=await resolverProdutoProposta(admin,lojaId,sku,e);
+  const produtoId=identidade.id;
+  if(!produtoId)return {erro:identidade.erro??"Identidade do produto não confirmada."};
   const { error } = await admin.rpc("codigo_propor", { p_loja: lojaId, p_produto: produtoId, p_tipo: tipo, p_valor: valor, p_fonte: fonte, p_confianca: conf(e.confianca) });
   if (error) return { erro: "Não foi possível registrar o código (talvez já exista)." };
   return { ok: true, status: "a_confirmar" };
@@ -88,8 +100,9 @@ async function listar(consulta: any): Promise<any[]> { try { const r = await con
 export async function proporAplicacao(admin: AdminRpc, lojaId: string, e: Record<string, unknown>): Promise<unknown> {
   const sku = txt(e.sku, 80);
   if (!sku) return { erro: "Informe o SKU." };
-  const produtoId = await idDoSku(admin, lojaId, sku);
-  if (!produtoId) return { erro: "Produto não encontrado nesta loja." };
+  const identidade=await resolverProdutoProposta(admin,lojaId,sku,e);
+  const produtoId=identidade.id;
+  if(!produtoId)return {erro:identidade.erro??"Identidade do produto não confirmada."};
   // A pausa e uma trava de seguranca: nem mesmo a proposta pode contornar o porteiro.
   const { data: automacao, error: falhaAutomacao } = await admin.from("produto_automacao")
     .select("pausado").eq("loja_id", lojaId).eq("produto_id", produtoId).maybeSingle();
@@ -150,8 +163,9 @@ export async function proporImagem(admin: AdminRpc, lojaId: string, e: Record<st
   if (!/^https:\/\//i.test(url)) return { erro: "A imagem precisa ser um endereço https." };
   const segura = urlImagemSegura(url);
   if (!segura.ok) return { erro: segura.erro };
-  const produtoId = await idDoSku(admin, lojaId, sku);
-  if (!produtoId) return { erro: "Produto não encontrado nesta loja." };
+  const identidade=await resolverProdutoProposta(admin,lojaId,sku,e);
+  const produtoId=identidade.id;
+  if(!produtoId)return {erro:identidade.erro??"Identidade do produto não confirmada."};
   let conferida: ImagemInspecionada | null = null;
   if (verificar) {
     const v = await verificar(url);
