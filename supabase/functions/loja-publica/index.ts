@@ -12,6 +12,7 @@ import { aplicacaoCombinaMobis, textoSimples, montarBanners, montarVitrine, norm
 import { facetasMarcaMobis, marcaPublicaMobis, marcasBrutasDaSelecao } from "../_shared/loja/marca_mobis.ts";
 import { montarCascata } from "../_shared/loja/cascata.ts";
 import { especificacoesPublicas, type EspecificacaoPublica } from "../_shared/loja/publica.ts";
+import { perfisPublicos, type PerfilVisual } from "../_shared/loja/meta_perfil_visual.ts";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -216,7 +217,7 @@ Deno.serve(async (req) => {
 
   // Ficha do produto (página do produto): pedido com { sku } devolve as aplicações aprovadas daquele produto publicado
   const skuFicha = typeof c?.sku === "string" && c.sku.length <= 80 && !/[\u0000-\u001F\u007F]/.test(c.sku) ? c.sku : "";
-  let ficha: { veiculos: ReturnType<typeof veiculosDaFicha>; fotos?:string[]; especificacoes?:EspecificacaoPublica[] } | null = null;
+  let ficha: { veiculos: ReturnType<typeof veiculosDaFicha>; fotos?:string[]; especificacoes?:EspecificacaoPublica[]; perfis_visuais?:PerfilVisual[] } | null = null;
   if (skuFicha) {
     let consultaFicha = sb.from("produtos").select("id").eq("loja_id", loja.id).eq("sku", skuFicha);
     consultaFicha = consultaFicha.eq("publicado", true).eq("situacao", "A");
@@ -233,6 +234,12 @@ Deno.serve(async (req) => {
           .select("campo,valor,status,fonte,coletado_em").eq("loja_id", loja.id).eq("produto_id", alvo.id)
           .eq("status","aprovado").order("campo").limit(100);
         ficha.especificacoes = erroMedidas ? [] : especificacoesPublicas(medidas ?? []);
+        // Somente a ficha elegível exata. Não habilitar perfis em prévia ou retorno ambíguo.
+        const exatos=(linhas ?? []).filter((p:{id:string;sku:string|null})=>p.sku===skuFicha);
+        if(!modoPreviaCatalogo && exatos.length===1 && exatos[0].id===alvo.id){
+          const {data: perfis,error: erroPerfis}=await sb.rpc("meta_perfis_ficha",{p_loja:loja.id,p_produto:alvo.id});
+          ficha.perfis_visuais=erroPerfis?[]:perfisPublicos(perfis);
+        }
       }
     }
   }
