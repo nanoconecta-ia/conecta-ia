@@ -92,11 +92,15 @@ export function Taxonomia({ loja }: { loja: Loja }) {
 
   useEffect(() => {
     let vivo = true;
+    const cancelar = new AbortController();
     setDados(null); setErroLeitura(false);
     void (async () => {
+      // StrictMode desmonta e remonta o efeito no mesmo ciclo: não iniciar a leitura descartada.
+      await Promise.resolve();
+      if (!vivo) return;
       const [n, p, b, cb, mo, md, mt, ap] = await Promise.all([
         supabase.from("taxonomia_nos").select("id, pai_id, nome, slug, ordem").eq("perfil_ramo", loja.perfil_ramo).order("ordem").order("nome"),
-        lerPaginasTaxonomia<Produto>((inicio, fim) => supabase.from("produtos").select("id, sku, nome, marca, situacao, publicado, taxonomia_no_id", { count: "exact" }).eq("loja_id", loja.id).order("id").range(inicio, fim)),
+        lerPaginasTaxonomia<Produto>((inicio, fim) => supabase.from("produtos").select("id, sku, nome, marca, situacao, publicado, taxonomia_no_id", { count: "exact" }).eq("loja_id", loja.id).order("id").range(inicio, fim).abortSignal(cancelar.signal)),
         supabase.from("bling_categoria_taxonomia").select("bling_categoria_id, taxonomia_no_id").eq("loja_id", loja.id),
         supabase.from("bling_categorias").select("bling_id, nome, pai_bling_id").eq("loja_id", loja.id).limit(2000),
         supabase.from("montadoras").select("id, nome").order("nome"),
@@ -112,7 +116,7 @@ export function Taxonomia({ loja }: { loja: Loja }) {
         montadoras: (mo.data ?? []) as Montadora[], modelos: (md.data ?? []) as Modelo[], motores: (mt.data ?? []) as Motor[], aplicacoes: ap.count ?? 0,
       });
     })().catch(() => { if (vivo) setErroLeitura(true); });
-    return () => { vivo = false; };
+    return () => { vivo = false; cancelar.abort(); };
   }, [loja.id, loja.perfil_ramo, recarregar]);
 
   const v = useMemo(() => {
