@@ -11,6 +11,7 @@ import { SincroniaBling } from "../componentes/SincroniaBling.tsx";
 import { conferir, type CategoriaBling, type Ligacao } from "../lib/taxonomiaBling.ts";
 import { eixoDaRaiz, indicePecas, pct, sinaisVeiculo, sugerirPeca, type NoPeca, type Sugestao, type TermoVeiculo } from "../lib/lentesTaxonomia.ts";
 import { AuditoriaVeicular } from "../componentes/AuditoriaVeicular.tsx";
+import { marcaPublicaMobis } from "../../../supabase/functions/_shared/loja/marca_mobis.ts";
 import "./taxonomia.css";
 
 type Produto = { id: string; sku: string | null; nome: string | null; marca: string | null; situacao: string | null; publicado: boolean; taxonomia_no_id: string | null };
@@ -137,7 +138,7 @@ export function Taxonomia({ loja }: { loja: Loja }) {
       return { ...m, modelos, citados: modelos.reduce((s, x) => s + x.citados, 0) };
     }).sort((a, b) => b.citados - a.citados || a.nome.localeCompare(b.nome, "pt-BR"));
     const motores = dados.motores.map((m) => ({ ...m, citados: porTermo.get(m.id) ?? 0 })).sort((a, b) => b.citados - a.citados || a.codigo.localeCompare(b.codigo));
-    const marcas = [...contar(dados.produtos, (p) => (p.marca ?? "").trim() || "Sem marca informada")].map(([nome, total]) => ({ nome, total })).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, "pt-BR"));
+    const marcas = [...contar(dados.produtos, (p) => ((loja.slug === "mobis" ? marcaPublicaMobis(p.marca) : p.marca) ?? "").trim() || "Sem marca informada")].map(([nome, total]) => ({ nome, total })).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, "pt-BR"));
     const total = dados.produtos.length, classificados = total - fila.length;
     return {
       raizes, raizesPeca, fila, veiculos, motores, marcas, total, classificados,
@@ -145,7 +146,7 @@ export function Taxonomia({ loja }: { loja: Loja }) {
       publicados: dados.produtos.filter((p) => p.publicado).length, semMarca: dados.produtos.filter((p) => !(p.marca ?? "").trim()).length,
       maxPeca: Math.max(1, ...raizesPeca.map((r) => r.produtos)), maxMarca: Math.max(1, ...marcas.map((m) => m.total)),
     };
-  }, [dados]);
+  }, [dados, loja.slug]);
 
   const conferencia = useMemo(() => (dados ? conferir(dados.nos, dados.categoriasBling, dados.ligacoes) : null), [dados]);
   const trilha = useMemo(() => caminhoAte(v?.raizesPeca ?? [], sel), [v, sel]);
@@ -259,7 +260,7 @@ export function Taxonomia({ loja }: { loja: Loja }) {
 
             {lente === "marcas" && (
               <section className="tx-painel" role="tabpanel" aria-label="Marcas">
-                <p className="tx-aviso">Marca do cadastro no Bling (campo estruturado). {v.semMarca} produto(s) sem marca informada.</p>
+                <p className="tx-aviso">Marca comercial agrupada pelas equivalências autorizadas da Mobis; o valor original do Bling é preservado. {v.semMarca} produto(s) sem marca informada. Inclui registros históricos do espelho.</p>
                 <ul className="tx-ranking">
                   {v.marcas.map((m) => (
                     <li key={m.nome} className={m.nome === "Sem marca informada" ? "tx-atencao" : ""}>
