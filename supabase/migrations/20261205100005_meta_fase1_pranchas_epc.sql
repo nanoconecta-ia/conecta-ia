@@ -161,9 +161,47 @@ $meta_epc$;
 revoke all on function public.meta_matriz_epc(uuid,uuid) from public, anon, authenticated;
 grant execute on function public.meta_matriz_epc(uuid,uuid) to service_role;
 
+
+-- Fase 6: contexto da reserva vigente, sem criar lease nem persistir proposta.
+-- Revalida credencial, consentimento, produto, tentativa, pausa e travas pela RPC existente.
+create function public.meta_contexto_reserva(p_loja uuid,p_dono text,p_tarefa uuid,p_produto uuid,p_sku text,p_tentativa int)
+returns jsonb language plpgsql security invoker set search_path='' as $meta_reserva$
+declare r jsonb; d jsonb; a jsonb; i jsonb; e jsonb;
+begin
+ if p_tentativa is null or p_tentativa not between 1 and 3 then
+  return jsonb_build_object('ok',false,'erro','Tentativa obrigatória.');
+ end if;
+ r:=public.mcp_reservar_tarefa_individual(p_loja,p_dono,p_tarefa,p_produto,p_sku,p_tentativa,false);
+ if r->>'ok' is distinct from 'true' then return jsonb_build_object('ok',false,'erro','Reserva vigente não confirmada.'); end if;
+ d:=public.meta_diagnostico_espelho(p_loja,p_produto);
+ if (d->>'encontrado')::boolean is distinct from true
+    or (d->>'ativos_sku')::int is distinct from 1
+    or (d->>'historicos_sku')::int is distinct from 0 then
+  return jsonb_build_object('ok',false,'erro','Identidade do espelho requer revisão documental.');
+ end if;
+ a:=public.meta_matriz_aplicacoes(p_loja,p_produto);
+ i:=public.meta_matriz_intercambio(p_loja,p_produto);
+ e:=public.meta_matriz_epc(p_loja,p_produto);
+ -- Somente contagens e indicadores. Não exportar evidências privadas, URLs ou notas de auditoria.
+ return jsonb_build_object('ok',true,'tarefa_id',p_tarefa,'produto_id',p_produto,'tentativa',p_tentativa,
+  'aplicacoes_br',jsonb_array_length(a->'brasil'),
+  'aplicacoes_internacionais',jsonb_array_length(a->'internacional'),
+  'aplicacoes_revisao',jsonb_array_length(a->'revisao'),
+  'referencias_documentadas',jsonb_array_length(i->'referencias_documentadas'),
+  'relacoes_tecnicas_registradas',jsonb_array_length(i->'relacoes_tecnicas_registradas'),
+  'intercambios_revisao',jsonb_array_length(i->'revisao'),
+  'nos_epc_registrados',jsonb_array_length(e->'nos'),
+  'identidade_tecnica_pendente',(d->>'vinculos_diretos_aprovados')::int=0,
+  'escrita_liberada',false,'publicacao_liberada',false,
+  'orientacao','Diagnóstico somente leitura. Pesquisa externa e propostas permanecem sujeitas ao Porteiro.');
+end $meta_reserva$;
+revoke all on function public.meta_contexto_reserva(uuid,text,uuid,uuid,text,int) from public, anon, authenticated;
+grant execute on function public.meta_contexto_reserva(uuid,text,uuid,uuid,text,int) to service_role;
+
 -- =============================================================================
 -- DOWN
 -- =============================================================================
+-- drop function if exists public.meta_contexto_reserva(uuid,text,uuid,uuid,text,int);
 -- drop function if exists public.meta_matriz_epc(uuid,uuid);
 -- drop policy if exists nos_pnc_publicos on public.nos_pnc;
 -- drop policy if exists nos_pnc_ver on public.nos_pnc;
