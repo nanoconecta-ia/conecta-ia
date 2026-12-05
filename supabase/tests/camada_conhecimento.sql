@@ -174,4 +174,38 @@ begin
  end loop;
 end $meta_epc_teste$;
 
+
+-- META Fase 8: paletas sintéticas por loja e identidade; não cria perfis reais.
+do $meta_perf_teste$
+declare l uuid:='c9000000-0000-0000-0000-0000000000c1'; outra uuid:='c9000000-0000-0000-0000-0000000000c2';
+ p uuid:='c8000000-0000-0000-0000-0000000000a1'; u uuid:='b8000000-0000-0000-0000-0000000000a8';
+ fab uuid:='b1000000-0000-0000-0000-0000000000a2'; mont uuid:='b0000000-0000-0000-0000-0000000000a1';
+ mod uuid:='b2000000-0000-0000-0000-0000000000a1';
+ tokens jsonb:='{"accent":"#164d80","deep":"#112e4e","soft":"#eaf1f8","extra":"privado"}'; d jsonb; r text;
+begin
+ insert into public.usuarios_loja(loja_id,user_id,papel) values(l,u,'lojista');
+ insert into public.perfis_visuais(loja_id,escopo_tipo,escopo_id,nome,tokens_cor,contraste_validado,aprovado,aprovado_por,aprovado_em,logotipo_url)
+ values(l,'marca',fab,'Candidato sintético',tokens,true,true,u,now(),'https://example.invalid/privado'),
+       (l,'montadora',mont,'Contexto sintético',tokens,true,true,u,now(),null),
+       (outra,'marca',fab,'Outro tenant',tokens,true,true,u,now(),null);
+ d:=public.meta_perfis_ficha(l,p);
+ perform public.afirma(jsonb_array_length(d)=1 and d->0->>'nome'='FabPecaTeste','META PERFIL: fabricante direto aprovado, sem contexto de aplicação ainda privada');
+ perform public.afirma(position('privado' in d::text)=0 and not(d->0 ? 'aprovado_por'),'META PERFIL: apenas nome canônico e três tokens');
+ insert into public.produto_aplicacoes(loja_id,produto_id,modelo,modelo_id,status,fonte,coletado_em,ano_inicial)
+ values(l,p,'UtilCK',mod,'aprovado','Fixture sintética',now(),2014);
+ d:=public.meta_perfis_ficha(l,p);
+ perform public.afirma(jsonb_array_length(d)=2 and exists(select 1 from jsonb_array_elements(d) j where j->>'tipo'='montadora' and j->>'nome'='MarcaCK'),'META PERFIL: montadora vinculada à aplicação BR e à pública');
+ perform public.afirma(jsonb_array_length(public.meta_perfis_ficha(outra,p))=0,'META PERFIL: outra loja não recebe paleta');
+ update public.perfis_visuais set aprovado=false where loja_id=l and escopo_tipo='montadora';
+ perform public.afirma(jsonb_array_length(public.meta_perfis_ficha(l,p))=1,'META PERFIL: revogar aprovação retira contexto');
+ update public.perfis_visuais set tokens_cor='{"accent":"url(evil)","deep":"#112e4e","soft":"#eaf1f8"}' where loja_id=l and escopo_tipo='marca';
+ perform public.afirma(jsonb_array_length(public.meta_perfis_ficha(l,p))=0,'META PERFIL: token arbitrário recusado');
+ update public.perfis_visuais set tokens_cor=tokens where loja_id=l and escopo_tipo='marca';
+ delete from public.usuarios_loja where loja_id=l and user_id=u;
+ perform public.afirma(jsonb_array_length(public.meta_perfis_ficha(l,p))=0,'META PERFIL: aprovação sem lojista vigente não aparece');
+ foreach r in array array['anon','authenticated'] loop
+  perform public.afirma(not has_function_privilege(r,'public.meta_perfis_ficha(uuid,uuid)','EXECUTE'),'META PERFIL: RPC restrita '||r);
+ end loop;
+end $meta_perf_teste$;
+
 rollback;
