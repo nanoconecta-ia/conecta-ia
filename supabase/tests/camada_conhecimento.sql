@@ -194,8 +194,9 @@ begin
  d:=public.meta_perfis_ficha(l,p);
  perform public.afirma(jsonb_array_length(d)=1 and d->0->>'nome'='FabPecaTeste','META PERFIL: fabricante direto aprovado, sem contexto de aplicação ainda privada');
  perform public.afirma(position('privado' in d::text)=0 and not(d->0 ? 'aprovado_por'),'META PERFIL: apenas nome canônico e três tokens');
- insert into public.produto_aplicacoes(loja_id,produto_id,modelo,modelo_id,status,fonte,coletado_em,ano_inicial)
- values(l,p,'UtilCK',mod,'aprovado','Fixture sintética',now(),2014);
+ insert into public.marcas(id,loja_id,nome,tipo,status) values('b8000000-0000-0000-0000-0000000000a9',l,'Marca veicular fixture','veiculo','aprovado');
+ insert into public.produto_aplicacoes(loja_id,produto_id,modelo,modelo_id,status,fonte,coletado_em,ano_inicial,codigo_oem,montadora_origem_id)
+ values(l,p,'UtilCK',mod,'aprovado','Fixture sintética',now(),2014,'OEM-FICTICIO-META','b8000000-0000-0000-0000-0000000000a9');
  d:=public.meta_perfis_ficha(l,p);
  perform public.afirma(jsonb_array_length(d)=2 and exists(select 1 from jsonb_array_elements(d) j where j->>'tipo'='montadora' and j->>'nome'='MarcaCK'),'META PERFIL: montadora vinculada à aplicação BR e à pública');
  perform public.afirma(jsonb_array_length(public.meta_perfis_ficha(outra,p))=0,'META PERFIL: outra loja não recebe paleta');
