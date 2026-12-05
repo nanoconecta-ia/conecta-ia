@@ -46,8 +46,12 @@ export interface Existente extends Omit<Partial<LinhaProduto>, "sincronizado_em"
 export function precisaDetalhe(l: ItemLista, e: Existente | undefined, agora: number, maxIdadeMs = 24 * 3600_000): boolean {
   if (!e) return true;
   const num = (v: unknown) => (v == null ? null : Number(v));
-  if ((l.nome ?? null) !== (e.nome ?? null) || (l.codigo || null) !== (e.sku ?? null) || (l.situacao ?? null) !== (e.situacao ?? null)) return true;
-  if (num(l.preco) !== num(e.preco) || num(l.estoque?.saldoVirtualTotal) !== num(e.estoque)) return true;
+  // Campo omitido pelo resumo não é evidência de mudança nem deve invalidar todo detalhe já conferido.
+  if (l.nome !== undefined && txt(l.nome) !== txt(e.nome)) return true;
+  if (l.codigo !== undefined && txt(l.codigo) !== txt(e.sku)) return true;
+  if (l.situacao !== undefined && txt(l.situacao) !== txt(e.situacao)) return true;
+  if (l.preco !== undefined && num(l.preco) !== num(e.preco)) return true;
+  if (l.estoque?.saldoVirtualTotal !== undefined && num(l.estoque.saldoVirtualTotal) !== num(e.estoque)) return true;
   return !e.sincronizado_em || agora - Date.parse(e.sincronizado_em) > maxIdadeMs;
 }
 
@@ -182,8 +186,8 @@ export async function sincronizar(lojaId: string, p: PortasSync, orcamentoMs = 1
         const id = String(it.id);
         vistos.add(id); r.vistos++;
         const situacao = grupo === "ativos" ? "A" : grupo === "inativos" ? "I" : "E";
-        // E é o critério explícito de listagem; A/I contraditórios não são prova.
-        if (grupo !== "excluidos" && it.situacao && it.situacao !== situacao) {
+        // Estado explícito contraditório não constitui prova de nenhuma das três situações.
+        if (it.situacao && it.situacao !== situacao) {
           r.erro = "situação contraditória na listagem do Bling";
           await p.registrarErro(r.erro, { pagina, grupo, bling_id: id }); return r;
         }
@@ -212,7 +216,12 @@ export async function sincronizar(lojaId: string, p: PortasSync, orcamentoMs = 1
     v.grupo !== "ativos" && ex.get(String(v.item.id))?.situacao === "A" ? 0 :
     normalizar(v.item.codigo) && forcar.has(normalizar(v.item.codigo)) ? 1 :
     v.grupo === "ativos" ? 2 : 3;
-  inventario.sort((a,b) => prioridade(a) - prioridade(b));
+  // Retomar por dados já persistidos: dentro de cada prioridade, novos e mais antigos primeiro.
+  const idade = (v: typeof inventario[number]) => {
+    const t = Date.parse(ex.get(String(v.item.id))?.sincronizado_em ?? "");
+    return Number.isFinite(t) ? t : 0;
+  };
+  inventario.sort((a,b) => prioridade(a) - prioridade(b) || idade(a) - idade(b));
   for (const {item, grupo} of inventario) {
     const id = String(item.id);
     const anterior = ex.get(id);
@@ -232,11 +241,14 @@ export async function sincronizar(lojaId: string, p: PortasSync, orcamentoMs = 1
       linha = resumirExcluido(lojaId, item, anterior, new Date(p.agora()).toISOString());
       r.resumosExcluidos++;
     } else {
+      // Revalidar o ID e o estado; não despublicar com evidência contraditória.
+      if (d.id !== item.id || (d.situacao && d.situacao !== item.situacao)) {
+        falhasDetalhe++; await p.registrarErro("identidade ou situação contraditória no detalhe do Bling", { bling_id: item.id, grupo }); continue;
+      }
       linha = mapearProduto(lojaId, item, d, new Date(p.agora()).toISOString());
-      // Não permitir detalhe contraditório reativar histórico ou liberar um SKU ocupado.
-      if (grupo === "excluidos") linha.situacao = "E";
-      else if (linha.situacao !== item.situacao) {
-        falhasDetalhe++; await p.registrarErro("situação contraditória no detalhe do Bling", { bling_id: item.id, grupo }); continue;
+      // Um SKU diferente do inventário ativo pode ocultar outro conflito: não escolher pelo detalhe.
+      if (grupo === "ativos" && normalizar(linha.sku) !== skuLista) {
+        falhasDetalhe++; await p.registrarErro("SKU divergente entre lista e detalhe do Bling", { bling_id: item.id, grupo }); continue;
       }
     }
     const sku = normalizar(linha.sku);

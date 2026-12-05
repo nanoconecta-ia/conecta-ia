@@ -36,7 +36,7 @@ function portas(itens: ItemLista[], ex: Existente[] = [], falhaNaPagina?: number
   const gravados: LinhaProduto[][] = []; const erros: string[] = []; let ausentes: string[] = []; let t = AGORA; let detalhes = 0;
   const p: PortasSync = {
     listarPagina: async (pg, lim, grupo = "ativos") => (falhaNaPagina === pg && grupo === "ativos" ? { erro: "Bling 503" } : { itens: (grupo === "excluidos" ? excluidos : grupo === "inativos" ? inativos : itens).slice((pg - 1) * lim, pg * lim) }),
-    detalhe: async (id) => { detalhes++; if (semDetalhe.includes(id)) return null; return { ...detalheReal, id, codigo: `S${id}`, nome: `N${id}`, situacao: excluidos.some((i) => i.id === id) ? "E" : inativos.some((i) => i.id === id) ? "I" : "A" }; },
+    detalhe: async (id) => { detalhes++; if (semDetalhe.includes(id)) return null; return { ...detalheReal, id, codigo: [...itens, ...inativos, ...excluidos].find(i=>i.id===id)?.codigo ?? "", nome: `N${id}`, situacao: excluidos.some((i) => i.id === id) ? "E" : inativos.some((i) => i.id === id) ? "I" : "A" }; },
     existentes: async () => ex, gravar: async (l) => { gravados.push(l); },
     marcarAusentes: async (ids) => { ausentes = ids; }, registrarErro: async (m) => { erros.push(m); },
     espera: async (ms) => { t += ms; }, agora: () => t,
@@ -206,7 +206,7 @@ test("sincronizar: entrega imagens à porta opcional; falha nela não derruba a 
   assert.equal(r.completo, true); assert.equal(r.imagensNovas, 3);
   assert.deepEqual([...new Set(recebidas.map((i) => i.bling_id))], ["1"]);
   const h2 = portas(itens);
-  h2.p.detalhe = async (id) => ({ ...detalheReal, id, codigo: `S${id}`, midia: midiaReal });
+  h2.p.detalhe = async (id) => ({ ...detalheReal, id, codigo: itens.find(i=>i.id===id)?.codigo, midia: midiaReal });
   h2.p.registrarImagens = async () => { throw new Error("banco fora"); };
   const r2 = await sincronizar("L", h2.p);
   assert.equal(r2.completo, true); assert.ok(h2.erros.includes("falha ao registrar imagens do Bling"));
@@ -282,4 +282,38 @@ test("P0 #576: falha ao persistir desativação não grava candidato ativo",asyn
   const h=portas([{id:11,codigo:"X",situacao:"A"}],ex,undefined,[],[{id:10,codigo:"X",situacao:"E"}],[10]);
   h.p.gravar=async linhas=>{assert.ok(linhas.every(l=>l.bling_id==="10"));throw Error("falha simulada");};
   await assert.rejects(sincronizar("L",h.p),/falha simulada/);
+});
+
+test("P0 #576: detalhe contraditório não desativa o histórico nem libera o novo SKU",async()=>{
+ const ex:Existente[]=[{bling_id:"10",sku:"X",nome:"Antigo",preco:1,estoque:0,situacao:"A",sincronizado_em:null}];
+ const h=portas([{id:11,codigo:"X",situacao:"A"}],ex,undefined,[],[{id:10,codigo:"X",situacao:"E"}]);
+ h.p.detalhe=async id=>({id,codigo:"X",situacao:"A"});
+ const r=await sincronizar("L",h.p);
+ assert.equal(r.completo,false);assert.equal(r.gravados,0);assert.deepEqual(h.ausentes,[]);
+ assert.ok(h.erros.includes("identidade ou situação contraditória no detalhe do Bling"));
+});
+test("P0 #576: divergência de SKU no detalhe ativo não elege o candidato",async()=>{
+ const h=portas([{id:1,codigo:"X",situacao:"A"}]);
+ h.p.detalhe=async id=>({id,codigo:"Y",situacao:"A"});
+ const r=await sincronizar("L",h.p);assert.equal(r.completo,false);assert.equal(r.gravados,0);
+ assert.ok(h.erros.includes("SKU divergente entre lista e detalhe do Bling"));
+});
+test("P0 #576: campo omitido em resumo histórico não gera releitura desnecessária",()=>{
+ const ex:Existente={bling_id:"10",sku:"X",nome:"Histórico",preco:99,estoque:1,situacao:"E",sincronizado_em:new Date(AGORA).toISOString()};
+ assert.equal(precisaDetalhe({id:10,codigo:"X",situacao:"E"},ex,AGORA),false);
+ assert.equal(precisaDetalhe({id:10,codigo:"X",situacao:"E",estoque:{saldoVirtualTotal:0}},ex,AGORA),true);
+});
+test("P0 #576: rodada parcial persiste detalhes e próxima rodada prioriza os ainda não lidos",async()=>{
+ const itens:ItemLista[]=Array.from({length:40},(_,i)=>({id:i+1,codigo:"S"+(i+1),nome:"N"+(i+1),situacao:"A"}));
+ const estado=new Map<string,Existente>();
+ const executar=async()=>{
+   const h=portas(itens,[...estado.values()]);
+   h.p.detalhe=async id=>({id,codigo:"S"+id,nome:"N"+id,situacao:"A"});
+   h.p.gravar=async ls=>{for(const l of ls)estado.set(l.bling_id,l)};
+   const r=await sincronizar("L",h.p,6000);
+   assert.deepEqual(h.ausentes,[]);return r;
+ };
+ const a=await executar();assert.equal(a.completo,false);
+ const n=estado.size;assert.ok(n>0&&n<40);
+ await executar();assert.ok(estado.size>n,"retoma pelos registros pendentes");
 });
