@@ -116,6 +116,28 @@ erro_json "$(concluir "$D2" 1 propostas)"
 ok_json "$(concluir "$D1" 1 propostas)"
 afirma 'conclusão com evidência real' "$(sql "select status from public.enriquecimento_tarefas where id='$T'")" concluida
 reset
+
+# META Fase 6: contexto usa a mesma reserva, não reivindica, não renova, não aprova.
+contexto(){ psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select public.meta_contexto_reserva('$1','$2','$3','$4','$5',$6)"; }
+ok_json "$(claim "$A" "$D1" "$T" "$P" 'TESTE-549/')"
+prazo_meta=$(sql "select lease_ate from public.enriquecimento_tarefas where id='$T'")
+ctx=$(contexto "$A" "$D1" "$T" "$P" 'TESTE-549/' 1)
+ok_json "$ctx"
+[[ "$ctx" == *'"escrita_liberada": false'* && "$ctx" == *'"publicacao_liberada": false'* && "$ctx" == *'"aplicacoes_br": 0'* ]]
+erro_json "$(contexto "$A" "$D2" "$T" "$P" 'TESTE-549/' 1)"
+erro_json "$(contexto "$A" "$D1" "$T" "$P" 'TESTE-549/' 2)"
+erro_json "$(contexto "$B" "$D1" "$T" "$P" 'TESTE-549/' 1)"
+erro_json "$(contexto "$A" "$D1" "$T" "$Q" 'TESTE-549/' 1)"
+erro_json "$(contexto "$A" "$D1" "$T" "$P" 'TESTE-549' 1)"
+afirma 'META contexto mantém tentativa' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 1
+afirma 'META contexto mantém prazo' "$(sql "select lease_ate from public.enriquecimento_tarefas where id='$T'")" "$prazo_meta"
+sql "insert into public.produto_automacao(produto_id,loja_id,pausado) values ('$P','$A',true)" >/dev/null
+erro_json "$(contexto "$A" "$D1" "$T" "$P" 'TESTE-549/' 1)"
+sql "delete from public.produto_automacao where produto_id='$P' and loja_id='$A'; update public.enriquecimento_tarefas set lease_ate=now()-interval '1 minute' where id='$T'" >/dev/null
+erro_json "$(contexto "$A" "$D1" "$T" "$P" 'TESTE-549/' 1)"
+reset
+echo 'ok: META contexto privado, tentativa, identidade, pausa e prazo'
+
 # 10: recuperação administrativa não permite roubar reserva ativa nem outra loja.
 encerrar(){ psql -XqAt -v ON_ERROR_STOP=1 -c "set role authenticated; select set_config('request.jwt.claims',jsonb_build_object('sub','$U','role','authenticated')::text,false); select public.mcp_encerrar_tarefa('$1','$2','$3');" | tail -1; }
 ok_json "$(claim "$A" "$D1" "$T" "$P" 'TESTE-549/')"
