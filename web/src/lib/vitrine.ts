@@ -18,8 +18,8 @@ export async function lojaPorSlug(slug: string): Promise<LojaPublica | null> {
 async function imagensPublicas(lojaId: string, ids: string[]) {
   if (ids.length === 0) return new Map<string, Imagem[]>();
   const { data } = await supabasePublico()
-    .from("imagens_publicaveis").select("id, produto_id, url, ordem, tipo, principal")
-    .eq("loja_id", lojaId).in("produto_id", ids).order("ordem");
+    .from("produto_imagens").select("id, produto_id, url, ordem, tipo, principal, aprovada")
+    .eq("loja_id", lojaId).eq("aprovada", true).in("produto_id", ids).order("ordem");
   const mapa = new Map<string, Imagem[]>();
   for (const i of (data ?? []) as (Imagem & { produto_id: string })[]) {
     mapa.set(i.produto_id, [...(mapa.get(i.produto_id) ?? []), {id:i.id,url:i.url,ordem:i.ordem,tipo:i.tipo,principal:i.principal,aprovada:true}]);
