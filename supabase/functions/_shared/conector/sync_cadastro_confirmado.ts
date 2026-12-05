@@ -10,7 +10,9 @@ import { mapearProduto } from "../bling_sync.ts";
 
 const permitidos = new Set<string>(CAMPOS_CADASTRAIS_PILOTO);
 const normalizar=(v:unknown)=>typeof v==="string"?v.trim():v;
-export async function sincronizarEspelhoCadastro(bling:PortaBling|undefined,db:ClienteDados,lojaId:string,item:ItemExecucao,estado:string){
+// A porta opcional é exclusivamente do servidor e preserva o CAS de campos aprovados.
+export type EscritaCadastroCAS=(antes:Record<string,unknown>,patch:Record<string,unknown>)=>Promise<boolean>;
+export async function sincronizarEspelhoCadastro(bling:PortaBling|undefined,db:ClienteDados,lojaId:string,item:ItemExecucao,estado:string,escritaProtegida?:EscritaCadastroCAS){
   let gravado=false;
   const falha=(motivo:string)=>({sincronizado:false,espelho_gravado:gravado,publicacao_liberada:false,motivo});
   if(estado!=="confirmada"||item.operacao!=="bling.produtos.alterar"||!item.produto_id||!item.alvo||!/^\d{1,20}$/.test(item.alvo)||!bling||bling.simulado)return falha("Operação cadastral confirmada e leitura real obrigatórias.");
@@ -38,12 +40,17 @@ export async function sincronizarEspelhoCadastro(bling:PortaBling|undefined,db:C
     const igual=(x:any)=>x&&x.loja_id===lojaId&&String(x.id)===item.produto_id&&String(x.bling_id)===item.alvo&&x.sku===antes.sku&&x.situacao==="A"&&campos.every(k=>String(normalizar(x[k]))===String(normalizar(patch[k])));
     if(!igual(antes)){
       // CAS por identidade, estado, SKU e snapshot dos campos; não sobrescreve atualização concorrente.
-      let q=db.from("produtos").update(patch).eq("loja_id",lojaId).eq("id",item.produto_id).eq("bling_id",item.alvo).eq("sku",antes.sku).eq("situacao","A");
-      for(const k of ["sincronizado_em",...campos])q=antes[k]==null?q.is(k,null):q.eq(k,antes[k]);
-      const {data:atual,error:e}=await q.select(colunas).maybeSingle();
-      if(e||!atual)return falha("Espelho mudou durante sincronização ou escrita não confirmada.");
-      gravado=true;
-      if(!igual(atual))return falha("Valores gravados divergentes.");
+      if(escritaProtegida){
+        if(!await escritaProtegida(antes,patch))return falha("Reserva, identidade ou snapshot não confirmados.");
+        gravado=true;
+      }else{
+        let q=db.from("produtos").update(patch).eq("loja_id",lojaId).eq("id",item.produto_id).eq("bling_id",item.alvo).eq("sku",antes.sku).eq("situacao","A");
+        for(const k of ["sincronizado_em",...campos])q=antes[k]==null?q.is(k,null):q.eq(k,antes[k]);
+        const {data:atual,error:e}=await q.select(colunas).maybeSingle();
+        if(e||!atual)return falha("Espelho mudou durante sincronização ou escrita não confirmada.");
+        gravado=true;
+        if(!igual(atual))return falha("Valores gravados divergentes.");
+      }
     }
     const {data:depois,error:ef}=await consultar();
     if(ef||!igual(depois)||!await ler())return falha("Conferência final ERP/espelho divergente; revisar sem repetir às cegas.");

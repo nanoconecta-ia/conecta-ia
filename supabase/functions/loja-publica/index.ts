@@ -150,7 +150,7 @@ Deno.serve(async (req) => {
   if(marcaSolicitada && !marcasFiltro.length)
     return json({erro:"Marca não disponível no catálogo público."},400);
 
-  let consulta = sb.from("produtos").select("nome, sku, preco, estoque, marca, descricao_curta, sincronizado_em, publicado, exibicao_teste, taxonomia_no_id", { count: "exact" })
+  let consulta = sb.from("produtos").select("id, nome, sku, preco, estoque, marca, descricao_curta, sincronizado_em, publicado, exibicao_teste, taxonomia_no_id", { count: "exact" })
     .eq("loja_id", loja.id);
   consulta = modoPreviaCatalogo
     ? consulta.eq("exibicao_teste", true).eq("situacao", "A")
@@ -242,8 +242,8 @@ Deno.serve(async (req) => {
   const imagens = new Map<string, string>();
   const codigosAprovadosPorSku = new Map<string, { tipo: string; valor: string }[]>();
   if (skus.length) {
-    const { data: ids } = await sb.from("produtos").select("id, sku").eq("loja_id", loja.id).in("sku", skus);
-    const porId = new Map((ids ?? []).map((p: { id: string; sku: string }) => [p.id, p.sku]));
+    // Usar os IDs da própria página já autorizada, nunca buscar históricos pelo SKU.
+    const porId = new Map((linhas ?? []).filter((p: {id?:string;sku?:string}) => p.id && p.sku).map((p: {id:string;sku:string}) => [p.id,p.sku]));
     if (loja.slug === "mobis" && porId.size) {
       const { data: referencias, error: errRef } = await sb.from("produto_codigos")
         .select("produto_id,tipo,valor").eq("loja_id", loja.id).eq("status", "aprovado")

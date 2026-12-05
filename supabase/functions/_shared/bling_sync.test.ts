@@ -36,7 +36,7 @@ function portas(itens: ItemLista[], ex: Existente[] = [], falhaNaPagina?: number
   const gravados: LinhaProduto[][] = []; const erros: string[] = []; let ausentes: string[] = []; let t = AGORA; let detalhes = 0;
   const p: PortasSync = {
     listarPagina: async (pg, lim, grupo = "ativos") => (falhaNaPagina === pg && grupo === "ativos" ? { erro: "Bling 503" } : { itens: (grupo === "excluidos" ? excluidos : grupo === "inativos" ? inativos : itens).slice((pg - 1) * lim, pg * lim) }),
-    detalhe: async (id) => { detalhes++; if (semDetalhe.includes(id)) return null; return { ...detalheReal, id, codigo: `S${id}`, nome: `N${id}`, situacao: excluidos.some((i) => i.id === id) ? "E" : inativos.some((i) => i.id === id) ? "I" : "A" }; },
+    detalhe: async (id) => { detalhes++; if (semDetalhe.includes(id)) return null; return { ...detalheReal, id, codigo: [...itens, ...inativos, ...excluidos].find(i=>i.id===id)?.codigo ?? "", nome: `N${id}`, situacao: excluidos.some((i) => i.id === id) ? "E" : inativos.some((i) => i.id === id) ? "I" : "A" }; },
     existentes: async () => ex, gravar: async (l) => { gravados.push(l); },
     marcarAusentes: async (ids) => { ausentes = ids; }, registrarErro: async (m) => { erros.push(m); },
     espera: async (ms) => { t += ms; }, agora: () => t,
@@ -206,7 +206,7 @@ test("sincronizar: entrega imagens à porta opcional; falha nela não derruba a 
   assert.equal(r.completo, true); assert.equal(r.imagensNovas, 3);
   assert.deepEqual([...new Set(recebidas.map((i) => i.bling_id))], ["1"]);
   const h2 = portas(itens);
-  h2.p.detalhe = async (id) => ({ ...detalheReal, id, codigo: `S${id}`, midia: midiaReal });
+  h2.p.detalhe = async (id) => ({ ...detalheReal, id, codigo: itens.find(i=>i.id===id)?.codigo, midia: midiaReal });
   h2.p.registrarImagens = async () => { throw new Error("banco fora"); };
   const r2 = await sincronizar("L", h2.p);
   assert.equal(r2.completo, true); assert.ok(h2.erros.includes("falha ao registrar imagens do Bling"));
@@ -250,3 +250,70 @@ test("sincronizar: SKU forçado não é lido duas vezes na mesma execução", as
 
 test("resposta inválida não equivale a página vazia; detalhe exige o ID solicitado",()=>{for(const v of [null,{}, {data:null},{data:{}},{data:[null]},{data:[{id:0}]},{data:[{id:"123"}]}])assert.ok("erro" in interpretarPaginaBling(v));assert.deepEqual(interpretarPaginaBling({data:[]}),{itens:[]});assert.deepEqual(interpretarPaginaBling({data:[{id:123}]}),{itens:[{id:123}]});assert.equal(interpretarDetalheBling({data:{id:124}},123),null);assert.equal(interpretarDetalheBling({data:{}},123),null);assert.deepEqual(interpretarDetalheBling({data:{id:123}},123),{id:123})});
 test("falha de formato em um grupo impede marcar ausentes",async()=>{const h=portas([{id:1}], [{bling_id:"999",sku:"Z",nome:"Z",preco:1,estoque:0,situacao:"A",sincronizado_em:null}]);const orig=h.p.listarPagina;h.p.listarPagina=async (p,l,g)=>g==="inativos"?interpretarPaginaBling({erro:"resposta inesperada"}):orig(p,l,g);const r=await sincronizar("L",h.p);assert.equal(r.completo,false);assert.deepEqual(h.ausentes,[])});
+
+test("P0 #576: A + E + E mesmo SKU, desativa o ID antigo antes de gravar o ativo e preserva históricos", async () => {
+  const ex: Existente[] = [{bling_id:"10",sku:" CI001549 ",nome:"Histórico",preco:1,estoque:-1,situacao:"A",sincronizado_em:null,gtin:"7899526583783"}];
+  const ativos: ItemLista[] = [{id:11,codigo:"CI001549",situacao:"A"}];
+  const excluidos: ItemLista[] = [{id:10,codigo:"CI001549",situacao:"E"},{id:12,codigo:"ci001549",situacao:"E"}];
+  const h=portas(ativos,ex,undefined,[],excluidos,[10,12]);
+  h.p.detalhe=async id=>id===11?{id,codigo:"CI001549",situacao:"A",gtin:""}:null;
+  const estado=new Map(ex.map(e=>[e.bling_id,e.situacao]));
+  const gravar=h.p.gravar;
+  h.p.gravar=async linhas=>{for(const l of linhas){if(l.situacao==="A")assert.notEqual(estado.get("10"),"A");estado.set(l.bling_id,l.situacao);}await gravar(linhas);};
+  const r=await sincronizar("L",h.p);
+  assert.equal(r.completo,true);assert.equal(r.gravados,3);
+  assert.equal(h.gravados.flat().find(l=>l.bling_id==="10")?.gtin,"7899526583783");
+  assert.equal(h.gravados.flat().find(l=>l.bling_id==="11")?.gtin,null);
+  assert.deepEqual([...estado.entries()].sort(),[["10","E"],["11","A"],["12","E"]]);
+});
+test("P0 #576: dois ativos com SKU normalizado igual, nenhum escolhido", async()=>{
+  const h=portas([{id:1,codigo:"X",situacao:"A"},{id:2,codigo:" x ",situacao:"A"}]);
+  const r=await sincronizar("L",h.p);assert.equal(r.completo,false);assert.equal(r.gravados,0);assert.deepEqual(h.ausentes,[]);
+  assert.equal(h.erros.filter(e=>e==="SKU ativo repetido entre IDs do Bling").length,1);
+});
+test("P0 #576: falha na listagem histórica não libera SKU ocupado nem marca ausentes",async()=>{
+  const ex:Existente[]=[{bling_id:"10",sku:"X",nome:"Antigo",preco:1,estoque:0,situacao:"A",sincronizado_em:null}];
+  const h=portas([{id:11,codigo:"X",situacao:"A"}],ex);
+  const orig=h.p.listarPagina;h.p.listarPagina=async(p,l,g)=>g==="excluidos"?{erro:"indisponível"}:orig(p,l,g);
+  const r=await sincronizar("L",h.p);assert.equal(r.completo,false);assert.equal(r.gravados,0);assert.deepEqual(h.ausentes,[]);
+});
+test("P0 #576: falha ao persistir desativação não grava candidato ativo",async()=>{
+  const ex:Existente[]=[{bling_id:"10",sku:"X",nome:"Antigo",preco:1,estoque:0,situacao:"A",sincronizado_em:null}];
+  const h=portas([{id:11,codigo:"X",situacao:"A"}],ex,undefined,[],[{id:10,codigo:"X",situacao:"E"}],[10]);
+  h.p.gravar=async linhas=>{assert.ok(linhas.every(l=>l.bling_id==="10"));throw Error("falha simulada");};
+  await assert.rejects(sincronizar("L",h.p),/falha simulada/);
+});
+
+test("P0 #576: detalhe contraditório não desativa o histórico nem libera o novo SKU",async()=>{
+ const ex:Existente[]=[{bling_id:"10",sku:"X",nome:"Antigo",preco:1,estoque:0,situacao:"A",sincronizado_em:null}];
+ const h=portas([{id:11,codigo:"X",situacao:"A"}],ex,undefined,[],[{id:10,codigo:"X",situacao:"E"}]);
+ h.p.detalhe=async id=>({id,codigo:"X",situacao:"A"});
+ const r=await sincronizar("L",h.p);
+ assert.equal(r.completo,false);assert.equal(r.gravados,0);assert.deepEqual(h.ausentes,[]);
+ assert.ok(h.erros.includes("identidade ou situação contraditória no detalhe do Bling"));
+});
+test("P0 #576: divergência de SKU no detalhe ativo não elege o candidato",async()=>{
+ const h=portas([{id:1,codigo:"X",situacao:"A"}]);
+ h.p.detalhe=async id=>({id,codigo:"Y",situacao:"A"});
+ const r=await sincronizar("L",h.p);assert.equal(r.completo,false);assert.equal(r.gravados,0);
+ assert.ok(h.erros.includes("SKU divergente entre lista e detalhe do Bling"));
+});
+test("P0 #576: campo omitido em resumo histórico não gera releitura desnecessária",()=>{
+ const ex:Existente={bling_id:"10",sku:"X",nome:"Histórico",preco:99,estoque:1,situacao:"E",sincronizado_em:new Date(AGORA).toISOString()};
+ assert.equal(precisaDetalhe({id:10,codigo:"X",situacao:"E"},ex,AGORA),false);
+ assert.equal(precisaDetalhe({id:10,codigo:"X",situacao:"E",estoque:{saldoVirtualTotal:0}},ex,AGORA),true);
+});
+test("P0 #576: rodada parcial persiste detalhes e próxima rodada prioriza os ainda não lidos",async()=>{
+ const itens:ItemLista[]=Array.from({length:40},(_,i)=>({id:i+1,codigo:"S"+(i+1),nome:"N"+(i+1),situacao:"A"}));
+ const estado=new Map<string,Existente>();
+ const executar=async()=>{
+   const h=portas(itens,[...estado.values()]);
+   h.p.detalhe=async id=>({id,codigo:"S"+id,nome:"N"+id,situacao:"A"});
+   h.p.gravar=async ls=>{for(const l of ls)estado.set(l.bling_id,l)};
+   const r=await sincronizar("L",h.p,6000);
+   assert.deepEqual(h.ausentes,[]);return r;
+ };
+ const a=await executar();assert.equal(a.completo,false);
+ const n=estado.size;assert.ok(n>0&&n<40);
+ await executar();assert.ok(estado.size>n,"retoma pelos registros pendentes");
+});

@@ -34,6 +34,17 @@ select pg_temp.afirma(not has_table_privilege('nano_lifecycle_escritor','public.
 select pg_temp.afirma(public.nano_lifecycle_gravar_espelho('eb000000-0000-0000-0000-000000000001','eb100000-0000-0000-0000-000000000001',1,'[{"loja_id":"eb000000-0000-0000-0000-000000000001","bling_id":"123","sku":"NANO-G1","nome":"Protegido","preco":99,"estoque":3,"situacao":"A","categoria_bling_id":null,"marca":null,"gtin":null,"gtin_tributario":null,"descricao_curta":null,"descricao_complementar":null,"peso_kg":null,"largura_cm":null,"altura_cm":null,"profundidade_cm":null,"unidade":null,"condicao":null,"formato":null,"pai_bling_id":null,"volumes":null,"sincronizado_em":"2026-11-26T12:00:00Z"}]'::jsonb)=1,'RPC integral protegida aceita lote');
 select pg_temp.afirma((select nome='Protegido' and preco=99 and estoque=3 and publicado and protegido_por_nf from public.produtos where loja_id='eb000000-0000-0000-0000-000000000001'),'RPC preserva campos do lojista');
 select pg_temp.afirma(coalesce(current_setting('nano.lifecycle_fence',true),'')='','marcador limpo após RPC');
+
+-- #576: reproduzir as formas reais de escrita dos três caminhos legados.
+-- São contraprovas do guard, não integração de produção.
+select pg_temp.recusa($t$insert into public.produtos(loja_id,bling_id,sku,nome,situacao,estoque)
+ values ('eb000000-0000-0000-0000-000000000001','123','NANO-G1','Varredura obsoleta','A',0)
+ on conflict(loja_id,bling_id) do update set nome=excluded.nome,estoque=excluded.estoque$t$,'#576 cron/manual: upsert direto não contorna reserva');
+select pg_temp.recusa($t$update public.produtos set situacao='ausente',publicado=false where loja_id='eb000000-0000-0000-0000-000000000001' and bling_id in ('123')$t$,'#576 varredura: ausência direta bloqueada');
+select pg_temp.recusa($t$update public.produtos set situacao='E',publicado=false,sincronizado_em=clock_timestamp() where loja_id='eb000000-0000-0000-0000-000000000001' and bling_id='123'$t$,'#576 webhook: exclusão direta não contorna reserva');
+select pg_temp.recusa($t$update public.produtos set marca='Marca alterada' where loja_id='eb000000-0000-0000-0000-000000000001' and bling_id='123' and sku='NANO-G1' and situacao='A' and marca is null and sincronizado_em='2026-11-26T12:00:00Z'::timestamptz$t$,'#576 cadastro confirmado: CAS direto também requer autoridade protegida');
+select pg_temp.afirma((select nome='Protegido' and situacao='A' and publicado and protegido_por_nf and marca is null and estoque=3 from public.produtos where loja_id='eb000000-0000-0000-0000-000000000001' and bling_id='123'),'#576 os três caminhos não alteraram o registro protegido');
+
 select pg_temp.recusa($t$update public.produtos set nome='Direto depois da RPC' where loja_id='eb000000-0000-0000-0000-000000000001'$t$,'marcador não vaza para escrita posterior');
 select pg_temp.afirma(public.nano_lifecycle_encerrar_reserva('eb000000-0000-0000-0000-000000000001','eb100000-0000-0000-0000-000000000001',1),'reserva encerrada');
 select set_config('nano.lifecycle_fence','eb000000-0000-0000-0000-000000000001:eb100000-0000-0000-0000-000000000001:1',true);
