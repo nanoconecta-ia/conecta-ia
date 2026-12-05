@@ -58,9 +58,55 @@ alter table public.produto_loja_industrial enable row level security;
 revoke all privileges on table public.produto_industrial from public, anon, authenticated;
 revoke all privileges on table public.produto_loja_industrial from public, anon, authenticated;
 
+
+-- Fase 2: diagnóstico privado do espelho, sem selecionar mestre nem modificar ERP.
+-- Reutiliza o vínculo direto e_esta_peca do grafo existente; equivalências são pistas.
+create function public.meta_diagnostico_espelho(p_loja uuid, p_produto uuid)
+returns jsonb language plpgsql stable security invoker set search_path = '' as $
+declare
+  v public.produtos%rowtype;
+  v_ativos bigint;
+  v_historico bigint;
+  v_pecas bigint;
+  v_pausado boolean;
+  v_bloqueios text[] := array[]::text[];
+begin
+  select * into v from public.produtos where loja_id=p_loja and id=p_produto;
+  if not found then
+    return jsonb_build_object('encontrado',false,'escrita_liberada',false,'bloqueios',jsonb_build_array('produto_ausente_na_loja'));
+  end if;
+  if v.situacao::text is distinct from 'A' then
+    v_bloqueios := array_append(v_bloqueios,'produto_nao_ativo');
+  end if;
+  if coalesce(btrim(v.sku),'')='' or coalesce(btrim(v.bling_id::text),'')='' then
+    v_bloqueios := array_append(v_bloqueios,'identidade_incompleta');
+  end if;
+  select count(*) filter (where p.situacao::text='A'), count(*) filter (where p.id<>v.id)
+    into v_ativos,v_historico from public.produtos p
+    where p.loja_id=p_loja and upper(btrim(p.sku))=upper(btrim(v.sku));
+  if v_ativos<>1 then v_bloqueios := array_append(v_bloqueios,'sku_ativo_ambiguo_ou_ausente'); end if;
+  if v_historico>0 then v_bloqueios := array_append(v_bloqueios,'historico_requer_revisao_documental'); end if;
+  select exists(select 1 from public.produto_automacao a where a.loja_id=p_loja and a.produto_id=p_produto and a.pausado) into v_pausado;
+  if v_pausado then v_bloqueios := array_append(v_bloqueios,'automacao_pausada'); end if;
+  select count(distinct pp.peca_id) into v_pecas
+    from public.produto_pecas_ref pp join public.pecas_ref pr on pr.id=pp.peca_id
+    where pp.loja_id=p_loja and pp.produto_id=p_produto and pp.status='aprovado'
+      and pp.relacao='e_esta_peca' and pr.status='aprovado';
+  if v_pecas=0 then v_bloqueios := array_append(v_bloqueios,'identidade_tecnica_direta_pendente'); end if;
+  if v_pecas>1 then v_bloqueios := array_append(v_bloqueios,'multiplos_vinculos_revisar_composicao'); end if;
+  return jsonb_build_object('encontrado',true,'produto_id',v.id,'sku',v.sku,
+    'situacao',v.situacao,'ativos_sku',v_ativos,'historicos_sku',v_historico,
+    'vinculos_diretos_aprovados',v_pecas,'automacao_pausada',v_pausado,
+    'bloqueios',to_jsonb(v_bloqueios),'escrita_liberada',false,
+    'escopo','somente_espelho_local_sem_confirmacao_bling_nf_ou_porteiro');
+end $;
+revoke all on function public.meta_diagnostico_espelho(uuid,uuid) from public, anon, authenticated;
+grant execute on function public.meta_diagnostico_espelho(uuid,uuid) to service_role;
+
 -- =============================================================================
 -- DOWN
 -- =============================================================================
+-- drop function if exists public.meta_diagnostico_espelho(uuid,uuid);
 -- drop policy if exists produto_loja_ind_ver on public.produto_loja_industrial;
 -- drop table if exists public.produto_loja_industrial;
 -- drop policy if exists produto_industrial_publico on public.produto_industrial;
