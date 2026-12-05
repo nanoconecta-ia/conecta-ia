@@ -1,0 +1,25 @@
+# META — entrega técnica condicionada e plano de aceite (Fase 12)
+Data: 2026-12-05. PR 580 permanece Draft. Não constitui autorização de produção.
+
+## Evidências fixadas por commit
+Base de validação 9d4db85bb42b3d52cb455997a06a720ffa1a347d: 10/12 workflows concluídos com sucesso, 0 falhas, 2 cancelados (Estúdio e Chat). Teste de integração SEO "META: domínio cadastrado não libera sitemap, Merchant, canonical ou dados comerciais da Mobis" confirmado no job funções 145851648982. Banco, conector, Next, painel, interface, OAuth, pair, preparação, Cloudflare e validação protegida passaram. Não transferir resultado para HEAD posterior sem CI.
+Base anterior 5033d64: 11/12 workflows, 1 cancelado; 61 suítes SQL, 59 verificações de conhecimento, 570 testes de painel, 1359/1362 TS integrado, 3 TODO. Capturas sintéticas nos artefatos 15956283381 e 15956680566 do run 47576260975.
+
+## Trabalho desta revisão
+- Commit d64ea3e: novo teste no SQL automacao_pausa.sql, executa a RPC existente aplicacao_propor como service_role em banco descartável, exige SQLSTATE 55000 com motivo automacao_pausada e compara contagem antes/depois. Não cria outro gate nem altera permissões. Prova a fronteira de inserção com pausa preexistente se o CI passar; ainda falta corrida pausa versus inserção e atualização, e revisar os escritores alternativos.
+- Commit 912d085: novo cenário no meta_fase2_espelho.sql, dois registros do mesmo SKU com IDs Bling distintos (ativo e excluído). Diagnóstico por UUID distingue histórico, exige revisão documental, não escolhe mestre nem altera origem física. Não prova conciliação automática nem substitui a identificação autorizada por tarefa. A RPC candidata de conciliação permanece bloqueada.
+- Os TODOs originais de ia/escrita.test.ts não foram removidos. Já há testes unitários de confronto físico e pausa no gateway; falta prova transversal na fronteira real de gravação e concorrência, com fonte e versão completas. Não marcar os TODOs como aceitos com base em mocks.
+
+## Dependências e ordem de integração
+Consulta GitHub: 554 (facetas), 555 (concessão explícita), 577 (histórico sync), 578 (MCP First), 579 (identidade + migrations META), 580 (continuação) estão todos abertos e Draft. 555 com mergeable=false. 580 depende diretamente de 579 no SHA f8995168f892bbc7cb68f2b9dec649c184947e80; não mergear 579 isoladamente, pois contém a RPC candidata e permissões originais que 580 corrige na branch de desenvolvimento. Não fazer merge/rebase agora.
+1. Revisar conflitos e autoridade de cada PR com mantenedor; preparar integração única em branch descartável, comparando contratos, migrations e guardas. Não duplicar fila, taxonomia nem projeção pública.
+2. P0: privacidade REST/ACL/RLS em ambiente isolado, inventário de grants/colunas/RPCs, teste anon e authenticated de tenants distintos, URLs e conteúdo livre. Tentativa anterior de alteração de ACL bloqueada; não contornar. Encaminhar a correção a mantenedor autorizado. Não basta ocultar UI/noindex.
+3. P0: testes reais das fronteiras de proposta, inclusive conflitos físicos, pausa concorrente e histórico. Manter proteção de ERP, impedir SKU isolado e não reativar automação. Provar negativa de preço/custo/estoque/fornecedor/fiscal/publicação.
+4. P0: reversão integral das migrations META: inventariar dependências e grants, preservar snapshots do schema de base, executar ida/reversão/reaplicação exclusivamente em Postgres descartável identificado e verificar equivalência estrutural e fixtures de outros módulos. Revisar DOWN em ordem inversa, incluindo funções dependentes de EPC/perfis/contexto, constraints, índices e extensões; não executar comandos destrutivos em banco hospedado, não restaurar grants excessivos como atalho. Reversão de chat já testada não substitui esta prova.
+5. P1: homologar 555/578, OAuth externo com consentimento renovável, agente real em ambiente isolado, tarefa+produto+tentativa, expiração/revogação e proposta persistida. Reativar a nova ferramenta somente após atualizar o registro autorizado e artefatos gerados, preflight e regressão.
+6. P1: completar pesquisa e documentação técnica, licença de mídia EPC, viewer, matriz de aplicações pública e intercâmbio com autorização individual; perfis reais aprovados; validar capturas e modelos MA Display desktop/mobile. OC1224 continua apenas piloto de pesquisa; nenhum produto real publicado pela META.
+7. P1: URL canônica única Edge/Next, sitemap/robots/JSON-LD coerentes, revisão de direitos e dados pessoais. Manter Mobis informativa sem oferta/Feed Merchant e sem indexação na branch até aceite explícito. Não submeter ao Google antes do aceite.
+8. Reexecutar todas as suítes aplicáveis no mesmo SHA, classificar cancelados/TODOs, demonstrar regressões corrigidas, revisar capturas. Emitir evidências e pedir autorização humana separada para qualquer merge/deploy.
+
+## Decisão
+NO-GO produção. A entrega é código candidato, testes, documentação e inventário de pendências. Não é homologação integral. Confiança 1,00 apenas para fatos verificados nos logs e no GitHub. Nenhum merge, deploy, escrita no ERP, alteração no DNS ou banco hospedado realizado por esta etapa.
