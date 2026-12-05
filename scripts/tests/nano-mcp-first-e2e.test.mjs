@@ -9,6 +9,8 @@ import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {execFile,execFileSync} from 'node:child_process';
 import {promisify} from 'node:util';
 import {tratarMcp} from '../../supabase/functions/_shared/conector/gateway.ts';
+import {BlingMock} from '../../supabase/functions/_shared/conector/bling_mock.ts';
+import {despachar} from '../../supabase/functions/_shared/conector/despacho.ts';
 import {dadosSupabase} from '../../supabase/functions/_shared/conector/dados.ts';
 import {criarPsql,lit,aspas} from '../../supabase/functions/_shared/conector/psql_cliente.testutil.ts';
 import {enfileirarPluginMcp} from '../../supabase/functions/_shared/agente/fila_plugin_mcp.ts';
@@ -48,6 +50,7 @@ const val=x=>aspas(String(x));
 const rpc=async(fn,args)=>{const r=await db.rpc(fn,args);assert.equal(r.error,null,'RPC '+fn+' falhou');return r.data};
 let server,url,A,B,seq=0,requestId,originalFetch=globalThis.fetch;
 const logs=[],externas=[],rpcs=[];
+const bling=new BlingMock();
 const admin={...db,rpc:async(fn,args)=>{rpcs.push(fn);return db.rpc(fn,args)}};
 async function emitir(loja=L,usuario=U,escopos=['mcp:leitura','mcp:propor']){
  const codigo=rand(),cliente=hash(rand()),redirect='http://127.0.0.1/callback',verifier=rand(),challenge=createHash('sha256').update(verifier).digest('base64url');
@@ -112,7 +115,7 @@ before(async()=>{
   validarChave:async()=>null,
   validarOAuth:async(h,s)=>{const x=await db.rpc('oauth_validar_para_recurso',{p_token_hash:h,p_sal_hash:s,p_recurso:'conector-mcp'});if(x.error)throw Error('falha validação OAuth SQL');const v=x.data;if(!v)return null;return {chave_id:v.sessao_id,loja_id:v.loja_id,criada_por:v.usuario_id,nome:v.nome,via:'oauth',escopos:v.escopos.map(e=>e.replace('mcp:',''))}},
   limite:async()=>true,
-  contexto:c=>({origem:'gateway_mcp',lojaId:c.loja_id,userId:c.criada_por,dados:dadosSupabase(db,c.loja_id),rpc:admin.rpc,admin,agente:{nome:'Cliente CI SIMULADO'}}),
+  contexto:c=>({origem:'gateway_mcp',lojaId:c.loja_id,userId:c.criada_por,dados:dadosSupabase(db,c.loja_id),rpc:admin.rpc,admin,bling,agente:{nome:'Cliente CI SIMULADO'}}),
   registrar:l=>logs.push(JSON.parse(l))
  };
  server=createServer(async(req,res)=>{try{const chunks=[];for await(const ch of req)chunks.push(ch);const r=await tratarMcp({metodo:req.method,cabecalhos:{authorization:req.headers.authorization,origin:req.headers.origin},corpo:Buffer.concat(chunks).toString()},portas);res.writeHead(r.status,r.cabecalhos);res.end(r.corpo)}catch{res.writeHead(500,{'content-type':'application/json'});res.end('{"erro":"fixture local falhou"}')}});
@@ -150,7 +153,33 @@ caso('S14','tentativa inexistente ou vencida',async()=>{const f=await fixture();
 caso('S15','concorrência real em conexões PostgreSQL distintas',async()=>{const f=await fixture();const claim=a=>execAsync('psql',[...psqlArgs,'-c','set role service_role; select public.mcp_reservar_tarefa_individual('+[L,a.dono,f.tarefa,f.produto,f.sku].map(val).join(',')+')'],{env:localEnv});const rr=await Promise.all([claim(A),claim(B)]);const [a,b]=rr.map(x=>JSON.parse(x.stdout.trim().split('\n').at(-1)));assert.equal(a.ok,true);assert.ok(b.erro);assert.equal(estado(f).tentativas,1);assert.equal(estado(f).lease_por,A.dono)});
 caso('S16','sem fonte',async()=>{const f=await fixture();await reservar(f);await negar(A,propor,{...prop(f),fonte:''});assert.equal(contarPropostas(f),0)});
 caso('S17','conclusão sem evidência',async()=>{const f=await fixture();await reservar(f);await negar(A,concluir,{tarefa_id:f.tarefa,tentativa:1,resultado:'propostas'},/Nenhuma proposta/);assert.equal(estado(f).status,'reivindicada')});
-caso('S18','restrição de leitura comercial',async()=>{const f=await fixture();const r=await ok(A,'conecta__catalogo__ver',{sku:f.sku});const lista=await ok(A,'conecta__catalogo__listar',{busca:f.sku});const proibido=o=>Object.keys(o).some(k=>/^(preco|estoque|custo|fornecedor|precoCusto|precoCompra|fornecedores)$/i.test(k));assert.ok(!proibido(r)&&Array.isArray(lista)&&lista.every(x=>!proibido(x)),'Campos comerciais proibidos aparecem na resposta MCP (dados sintéticos).')});
+caso('S18','restrição comercial em catálogo, Bling, propostas e descoberta; administrativo preservado',async()=>{
+ const f=await fixture();
+ const blingId=sql('select bling_id from public.produtos where id='+val(f.produto));
+ bling.semear(blingId,{codigo:f.sku,nome:'Peça SIMULADA',situacao:'A',preco:123.45,precoCusto:82.64,fornecedores:[{nome:'FORN-SINTETICO-18'}],estoque:{saldoVirtualTotal:7},marca:'Marca SIMULADA'});
+ const proibido=o=>o&&typeof o==='object'&&Object.entries(o).some(([k,v])=>/^(preco|estoque|custo|fornecedor|precoCusto|precoCompra|fornecedores|saldoVirtualTotal|price|stock|supplier)$/i.test(k)||proibido(v));
+ const r=await ok(A,'conecta__catalogo__ver',{sku:f.sku});
+ const lista=await ok(A,'conecta__catalogo__listar',{busca:f.sku});
+ const b=await ok(A,'bling__produtos__consultar',{sku:f.sku});
+ assert.equal(r.sku,f.sku);assert.equal(lista.length,1);assert.equal(lista[0].sku,f.sku);assert.equal(b.produto.codigo,f.sku);
+ for(const o of [r,lista,b]){assert.equal(!!proibido(o),false);assert.ok(!/FORN-SINTETICO-18|123\.45|82\.64/.test(JSON.stringify(o)))}
+ const adminCtx={origem:'chat',lojaId:L,userId:U,dados:dadosSupabase(db,L),rpc:admin.rpc,admin,bling,agente:{nome:'Lojista SIMULADO'}};
+ const interno=await despachar('conecta.catalogo.ver',{sku:f.sku},adminCtx);
+ assert.equal(interno.ok,true);assert.equal(Number(interno.resultado.preco),123.45);assert.equal(Number(interno.resultado.estoque),7);
+ const proposta=await despachar('bling.produtos.preparar_alteracao_preco',{sku:f.sku,preco_novo:150,motivo:'Ajuste da tabela de venda do mês'},adminCtx);
+ assert.equal(proposta.ok,true,JSON.stringify(proposta));assert.ok(proposta.resultado.proposta_id);
+ const pid=proposta.resultado.proposta_id;
+ const p=await ok(A,'conecta__proposta__estado',{proposta_id:pid});assert.equal(p.id,pid);assert.ok(!('titulo' in p)&&!('itens' in p));assert.equal(!!proibido(p),false);
+ const names=(await chamar(A,'tools/list')).j.result.tools.map(t=>t.name);
+ for(const n of ['bling__produtos__preparar_alteracao_preco','bling__produtos__preparar_cadastro','engenharia__loja__condicoes','engenharia__loja__pecas_do_veiculo','engenharia__loja__filtros','conecta__publicacao__preparar','conhecimento__buscar']){
+  assert.ok(!names.includes(n));await negar(A,n,{},/restricao_comercial_mcp/);
+ }
+ await negar(A,'conecta__proposta__criar',{titulo:'SIM',itens:[{operacao:'bling.produtos.alterar_preco',depois:{preco_venda:250},fontes:[{documento:'SIM'}]}]},/restricao_comercial_mcp/);
+ await negar(A,'conecta__enriquecimento__propor',{sku:f.sku,campo:'espec:fornecedor',valor:'SIM',fonte:'documento'},/restricao_comercial_mcp/);
+ assert.equal(sql('select preco from public.produtos where id='+val(f.produto)),'123.45');
+ assert.equal(bling.recebidos.length,0);
+ semReserva(f);
+});
 caso('S19','escrita no ERP recusada',async()=>{const f=await fixture();const antes=sql('select to_jsonb(p) from public.produtos p where id='+val(f.produto));await negar(A,'bling__produtos__alterar',{id:'123',corpo:{marca:'SIM'}});assert.equal(sql('select to_jsonb(p) from public.produtos p where id='+val(f.produto)),antes)});
 caso('S20','aprovação/publicação não disponível',async()=>{const f=await fixture();await negar(A,'conecta__publicacao__publicar',{sku:f.sku});const lista=await chamar(A,'tools/list',{});assert.ok(!lista.j.result.tools.some(t=>/__aprovar$|__publicar$/.test(t.name)));assert.equal(sql('select publicado from public.produtos where id='+val(f.produto)),'f')});
 caso('S21','perda do papel de lojista',async()=>{const a=await emitir(L2,U2);const f=await fixture(a);try{sql("update public.usuarios_loja set papel='editor' where loja_id="+val(L2)+' and user_id='+val(U2));assert.equal((await chamar(a,'ping')).http,401);semReserva(f)}finally{sql("update public.usuarios_loja set papel='lojista' where loja_id="+val(L2)+' and user_id='+val(U2))}});
