@@ -6,7 +6,7 @@ function admin(produtoId: string | null, falhaRpc = false) {
   const chamadas: { fn: string; args: unknown }[] = [];
   return {
     chamadas,
-    from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: produtoId ? { id: produtoId } : null }) }) }) }) }),
+    from: () => ({ select: () => ({ eq: () => ({ eq: (_k:string,sku:unknown) => ({ maybeSingle: async () => ({ data: produtoId ? { id: produtoId,sku,situacao:"A",bling_id:"123" } : null }) }) }) }) }),
     rpc: async (fn: string, args: Record<string, unknown>) => { chamadas.push({ fn, args }); return { data: falhaRpc ? null : true, error: falhaRpc ? new Error("falhou") : null }; },
   };
 }
@@ -113,7 +113,7 @@ function adminComAprovados(apps: unknown[], codigos: unknown[]) {
     chamadas,
     from: (t: string) => ({ select: () => ({ eq: () => ({
       maybeSingle: async () => ({ data: { id: "p1" } }),
-      eq: () => (t === "produtos" ? ({ maybeSingle: async () => ({ data: { id: "p1" } }) }) : Promise.resolve({ data: t === "produto_aplicacoes" ? apps : codigos })),
+      eq: (_k:string,sku:unknown) => (t === "produtos" ? ({ maybeSingle: async () => ({ data: { id: "p1",sku,situacao:"A",bling_id:"123" } }) }) : Promise.resolve({ data: t === "produto_aplicacoes" ? apps : codigos })),
     }) }) }),
     rpc: async (fn: string, args: Record<string, unknown>) => { chamadas.push({ fn, args }); return { data: true, error: null }; },
   };
