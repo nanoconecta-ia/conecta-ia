@@ -1,6 +1,9 @@
 -- PostgreSQL descartável do CI; nenhuma chamada de rede ou ao ERP.
 begin;
-\ir bling-sync-sku-576-MINUTA.sql
+-- A migração candidata já foi aplicada no bootstrap descartável.
+do $ begin
+ if to_regclass('public.produtos_loja_sku') is not null or to_regclass('public.produtos_loja_sku_ativo_uk') is null then raise exception 'migração candidata ausente'; end if;
+end $;
 create function pg_temp.afirma(ok boolean,msg text) returns void language plpgsql as $fn$
 begin if ok is distinct from true then raise exception 'FALHOU: %',msg; end if; raise notice 'ok #576: %',msg; end $fn$;
 create function pg_temp.recusa(cmd text,msg text) returns void language plpgsql as $fn$
@@ -31,9 +34,11 @@ select pg_temp.recusa($t$select public.nano_lifecycle_gravar_espelho('e5760000-0
 select pg_temp.afirma((select situacao='A' from public.produtos where loja_id='e5760000-0000-0000-0000-000000000001' and bling_id='101'),'ativo preservado após tentativa obsoleta');
 select pg_temp.afirma((select nome='Outra loja' and situacao='A' from public.produtos where loja_id='e5760000-0000-0000-0000-000000000002' and bling_id='100'),'isolamento entre lojas');
 reset role;
+select pg_temp.recusa('create unique index produtos_loja_sku on public.produtos(loja_id,sku) where sku is not null','reversão antiga recusada quando há históricos repetidos');
+select pg_temp.afirma(to_regclass('public.produtos_loja_sku_ativo_uk') is not null,'proteção ativa preservada após tentativa de reversão');
 select pg_temp.afirma(not has_function_privilege('anon','public.nano_lifecycle_gravar_espelho(uuid,uuid,bigint,jsonb)','execute') and not has_function_privilege('authenticated','public.nano_lifecycle_gravar_espelho(uuid,uuid,bigint,jsonb)','execute'),'RPC segue privada');
 rollback;
 do $$ begin
- if to_regclass('public.produtos_loja_sku') is null or to_regclass('public.produtos_loja_sku_ativo_uk') is not null then raise exception 'rollback de índice inválido'; end if;
- raise notice 'ok #576: rollback restaurou índice original sem dados sintéticos';
+ if to_regclass('public.produtos_loja_sku') is not null or to_regclass('public.produtos_loja_sku_ativo_uk') is null or exists(select 1 from public.lojas where slug in ('ci-sku-576-a','ci-sku-576-b')) then raise exception 'rollback de fixture inválido'; end if;
+ raise notice 'ok #576: rollback preservou índice migrado sem dados sintéticos';
 end $$;
