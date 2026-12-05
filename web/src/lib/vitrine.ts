@@ -18,11 +18,11 @@ export async function lojaPorSlug(slug: string): Promise<LojaPublica | null> {
 async function imagensPublicas(lojaId: string, ids: string[]) {
   if (ids.length === 0) return new Map<string, Imagem[]>();
   const { data } = await supabasePublico()
-    .from("produto_imagens").select("id, produto_id, url, ordem, tipo, principal, aprovada")
-    .eq("loja_id", lojaId).eq("aprovada", true).in("produto_id", ids).order("ordem");
+    .from("imagens_publicaveis").select("id, produto_id, url, ordem, tipo, principal")
+    .eq("loja_id", lojaId).in("produto_id", ids).order("ordem");
   const mapa = new Map<string, Imagem[]>();
   for (const i of (data ?? []) as (Imagem & { produto_id: string })[]) {
-    mapa.set(i.produto_id, [...(mapa.get(i.produto_id) ?? []), i]);
+    mapa.set(i.produto_id, [...(mapa.get(i.produto_id) ?? []), {id:i.id,url:i.url,ordem:i.ordem,tipo:i.tipo,principal:i.principal,aprovada:true}]);
   }
   return mapa;
 }
@@ -30,7 +30,7 @@ async function imagensPublicas(lojaId: string, ids: string[]) {
 /** Somente produtos publicados da loja. */
 export async function catalogoPublico(lojaId: string, limite = 60) {
   const { data } = await supabasePublico()
-    .from("produtos").select(COLUNAS).eq("loja_id", lojaId).eq("publicado", true).order("nome").limit(limite);
+    .from("produtos").select(COLUNAS).eq("loja_id", lojaId).eq("publicado", true).eq("situacao", "A").order("nome").limit(limite);
   const produtos = (data ?? []) as Produto[];
   const imgs = await imagensPublicas(lojaId, produtos.map((p) => p.id));
   // Não enviar ao cliente identificadores internos (bling_id/loja_id) nem preço/estoque do ERP.
@@ -74,7 +74,7 @@ export async function paginaAplicacao(lojaId: string, slug: string): Promise<Pag
   if (!ap) return null;
   const produtoId = (ap as { produto_id: string }).produto_id;
   const { data: prod } = await cli.from("produtos").select(COLUNAS)
-    .eq("loja_id", lojaId).eq("id", produtoId).eq("publicado", true).maybeSingle();
+    .eq("loja_id", lojaId).eq("id", produtoId).eq("publicado", true).eq("situacao", "A").maybeSingle();
   if (!prod) return null;
   const { data: cod } = await cli.from("produto_codigos").select(COD_COLS)
     .eq("loja_id", lojaId).eq("produto_id", produtoId).eq("status", "aprovado").order("tipo");
@@ -82,7 +82,7 @@ export async function paginaAplicacao(lojaId: string, slug: string): Promise<Pag
   const lista = imgs.get(produtoId) ?? [];
   return {
     aplicacao: ap as PaginaAplicacao["aplicacao"],
-    produto: prod as Produto,
+    produto: { ...(prod as Produto), bling_id:"", loja_id:"", preco:null, estoque:null },
     codigos: (cod ?? []) as ProdutoCodigo[],
     imagem: lista.find((i) => i.principal) ?? lista[0] ?? null,
   };
@@ -100,10 +100,10 @@ export async function aplicacoesIrmas(lojaId: string, produtoId: string) {
 
 export async function produtoPublico(lojaId: string, id: string) {
   const { data } = await supabasePublico()
-    .from("produtos").select(COLUNAS).eq("loja_id", lojaId).eq("publicado", true).eq("id", id).maybeSingle();
+    .from("produtos").select(COLUNAS).eq("loja_id", lojaId).eq("publicado", true).eq("situacao", "A").eq("id", id).maybeSingle();
   if (!data) return null;
   const [imgs, enriq] = await Promise.all([imagensPublicas(lojaId, [id]), enriquecimentoAprovado(lojaId, id)]);
-  return { produto: data as Produto, imagens: imgs.get(id) ?? [], ...enriq };
+  return { produto: { ...(data as Produto), bling_id:"", loja_id:"", preco:null, estoque:null }, imagens: imgs.get(id) ?? [], ...enriq };
 }
 
 /** Link de WhatsApp com nome, referência (SKU), código interno e URL, sem simular checkout. */
