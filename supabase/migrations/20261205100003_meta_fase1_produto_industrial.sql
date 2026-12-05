@@ -153,9 +153,83 @@ $meta_matriz$;
 revoke all on function public.meta_matriz_aplicacoes(uuid,uuid) from public, anon, authenticated;
 grant execute on function public.meta_matriz_aplicacoes(uuid,uuid) to service_role;
 
+
+-- Fase 4: relações diretas por identidade da peça e do produto físico.
+-- Não resolve códigos por texto, não inverte sucessões e não percorre transitivamente o grafo.
+create function public.meta_matriz_intercambio(p_loja uuid, p_produto uuid)
+returns jsonb language sql stable security invoker set search_path = '' as $meta_intercambio$
+  with alvo as (
+    select id from public.produtos where loja_id=p_loja and id=p_produto
+  ), diretas as (
+    select distinct pp.peca_id
+    from alvo p join public.produto_pecas_ref pp on pp.produto_id=p.id and pp.loja_id=p_loja
+    join public.pecas_ref pr on pr.id=pp.peca_id
+    where pp.relacao='e_esta_peca' and pp.status='aprovado' and pr.status='aprovado'
+  ), arestas as (
+    select d.peca_id as ancora_id, r.*, 
+      case when r.origem_peca_id=d.peca_id then 'saida' else 'entrada' end as sentido
+    from diretas d join public.ref_cruzada r on r.origem_peca_id=d.peca_id or r.destino_peca_id=d.peca_id
+  ), linhas as (
+    select r.id, r.ancora_id, r.sentido,
+      case when r.status<>'aprovado' or o.status<>'aprovado' or de.status<>'aprovado'
+              or r.fonte_id is null or r.verificado_em is null then 'revisao'
+           when r.tipo='referencia_cruzada' then 'referencia_documentada'
+           when nullif(btrim(r.evidencia_validacao),'') is null then 'revisao'
+           else 'relacao_tecnica_registrada' end as grupo,
+      jsonb_build_object('relacao_id',r.id,'ancora_peca_id',r.ancora_id,
+        'sentido_relativo',r.sentido,'tipo',r.tipo,'status',r.status,
+        'origem',jsonb_build_object('peca_id',o.id,'codigo',o.codigo,'classe',o.classe,
+          'fabricante',fo.nome,'montadora',mo.nome,'status',o.status),
+        'destino',jsonb_build_object('peca_id',de.id,'codigo',de.codigo,'classe',de.classe,
+          'fabricante',fd.nome,'montadora',md.nome,'status',de.status),
+        'mercado',r.mercado,'ano_inicio_catalogo',r.periodo_inicio,'ano_fim_catalogo',r.periodo_fim,
+        'fonte_id',r.fonte_id,'tipo_fonte',f.tipo,'verificado_em',r.verificado_em,
+        'confianca_registrada',r.confianca,
+        'evidencias',coalesce(ev.itens,'[]'::jsonb),
+        'fontes_distintas_confirmadas',coalesce(ev.fontes,0),
+        'medidas_origem',coalesce(so.itens,'[]'::jsonb),
+        'medidas_destino',coalesce(sd.itens,'[]'::jsonb),
+        'compatibilidade_veicular_inferida',false,'publicacao_liberada',false) as item
+    from arestas r
+    join public.pecas_ref o on o.id=r.origem_peca_id
+    join public.pecas_ref de on de.id=r.destino_peca_id
+    left join public.fabricantes_peca fo on fo.id=o.fabricante_id
+    left join public.fabricantes_peca fd on fd.id=de.fabricante_id
+    left join public.montadoras mo on mo.id=o.montadora_id
+    left join public.montadoras md on md.id=de.montadora_id
+    left join public.fontes f on f.id=r.fonte_id
+    left join lateral (
+      select jsonb_agg(jsonb_build_object('id',e.id,'fonte_id',e.fonte_id,
+          'campo',e.campo,'status',e.status,'verificado_em',e.verificado_em) order by e.id) itens,
+        count(distinct e.fonte_id) filter (where e.status='confirmada' and e.verificado_em is not null) fontes
+      from public.evidencias e where e.tipo_relacionamento='intercambio' and e.relacionamento_id=r.id
+    ) ev on true
+    left join lateral (
+      select jsonb_agg(jsonb_build_object('nome',s.nome,'valor',s.valor_num,'unidade',s.unidade,
+          'tolerancia',s.tolerancia,'fonte_id',s.fonte_id) order by s.nome,s.id) itens
+      from public.peca_especificacoes s where s.peca_id=o.id and s.status='aprovado'
+    ) so on true
+    left join lateral (
+      select jsonb_agg(jsonb_build_object('nome',s.nome,'valor',s.valor_num,'unidade',s.unidade,
+          'tolerancia',s.tolerancia,'fonte_id',s.fonte_id) order by s.nome,s.id) itens
+      from public.peca_especificacoes s where s.peca_id=de.id and s.status='aprovado'
+    ) sd on true
+  )
+  select jsonb_build_object('encontrado',exists(select 1 from alvo),
+    'referencias_documentadas',coalesce((select jsonb_agg(item order by ancora_id,id,sentido) from linhas where grupo='referencia_documentada'),'[]'::jsonb),
+    'relacoes_tecnicas_registradas',coalesce((select jsonb_agg(item order by ancora_id,id,sentido) from linhas where grupo='relacao_tecnica_registrada'),'[]'::jsonb),
+    'revisao',coalesce((select jsonb_agg(item order by ancora_id,id,sentido) from linhas where grupo='revisao'),'[]'::jsonb),
+    'fontes_distintas_nao_provam_independencia',true,
+    'escrita_liberada',false,'publicacao_liberada',false,
+    'escopo','diagnostico_privado_relacoes_diretas_sem_inferencia_de_aplicacao')
+$meta_intercambio$;
+revoke all on function public.meta_matriz_intercambio(uuid,uuid) from public, anon, authenticated;
+grant execute on function public.meta_matriz_intercambio(uuid,uuid) to service_role;
+
 -- =============================================================================
 -- DOWN
 -- =============================================================================
+-- drop function if exists public.meta_matriz_intercambio(uuid,uuid);
 -- drop function if exists public.meta_matriz_aplicacoes(uuid,uuid);
 -- drop function if exists public.meta_diagnostico_espelho(uuid,uuid);
 -- drop policy if exists produto_loja_ind_ver on public.produto_loja_industrial;
