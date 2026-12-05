@@ -2,7 +2,7 @@
   "versao": 1,
   "entrada": "supabase/functions/conecta-gateway/index.ts",
   "externo": "npm:@supabase/supabase-js@2.117.3",
-  "artefato_sha256": "9964510787d007987997cd134dc53b49c1f3a1e9b390aa47ea4c98629ff22a88",
+  "artefato_sha256": "c26173cebfcf437fad37147ca5f1e5419c299bc44e3afc5889c38d653e071de9",
   "fontes": [
     {
       "path": "supabase/functions/_shared/ia/reducao.ts",

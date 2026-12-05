@@ -4031,9 +4031,9 @@ Deno.serve(async (req)=>{
     const modo = Deno.env.get("NANO_MCP_ONLY");
     const exclusivo = modo !== undefined && modo !== "0";
     const negarLegado = ()=>new Response("MCP_ONLY: utilize conector-mcp com OAuth.", {
-        status: 403,
-        headers: CORS
-    });
+            status: 403,
+            headers: CORS
+        });
     const admin = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), {
         auth: {
             persistSession: false
