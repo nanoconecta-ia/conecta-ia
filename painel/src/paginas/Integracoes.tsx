@@ -36,6 +36,9 @@ const TIPOS: [string, string, string][] = [
 ];
 
 export function Integracoes({ loja }: { loja: Loja }) {
+  return import.meta.env.VITE_NANO_MCP_ONLY === "1" ? <section className="cartao"><h1>Conexões Nano MCP</h1><p>Modo MCP_ONLY: não há provedores internos nem contingência de inferência. Autorize o cliente externo por OAuth; o Porteiro valida cada tarefa.</p><a href="#/estudio">Abrir Estúdio do Nano →</a></section> : <IntegracoesLegado key={loja.id} loja={loja}/>;
+}
+function IntegracoesLegado({ loja }: { loja: Loja }) {
   const [chaves, setChaves] = useState<Record<string, Chave>>({});
   const [plugins, setPlugins] = useState<Plugin[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);

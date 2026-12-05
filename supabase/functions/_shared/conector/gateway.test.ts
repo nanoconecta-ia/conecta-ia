@@ -142,3 +142,19 @@ test("gateway: toda resposta leva x-request-id; tools/call devolve _meta e o log
   assert.equal(o.request_id, r.cabecalhos["x-request-id"]); assert.equal(o.ferramenta, "nano_diagnostico_ia");
   assert.ok(!linhas.join("").includes(token));
 });
+
+test("MCP_ONLY: OAuth, descoberta restrita e propostas avulsas bloqueadas antes do contexto", async () => {
+  const p: PortasGateway = {...portas(chaveBase),mcpOnly:true,validarOAuth:async()=>({...chaveBase,escopos:["leitura","propor"],via:"oauth"})};
+  const cab={authorization:"Bearer "+"A".repeat(43)+"."+"B".repeat(43)};
+  assert.equal((await tratarMcp(req(rpc("ping")),p)).status,401);
+  const tools=JSON.parse((await tratarMcp(req(rpc("tools/list"),cab),p)).corpo).result.tools;
+  assert.ok(tools.some((t:any)=>t.name==="conecta__catalogo__resumo"));
+  assert.ok(tools.some((t:any)=>t.name==="conecta__enriquecimento__reivindicar"));
+  assert.ok(!tools.some((t:any)=>t.name==="conecta__proposta__criar"));
+  const code=tools.find((t:any)=>t.name==="conecta__codigo__propor");
+  for(const campo of ["tarefa_id","tentativa","confianca"])assert.ok(code.inputSchema.required.includes(campo));
+  const r=JSON.parse((await tratarMcp(req(rpc("tools/call",{name:"conecta__codigo__propor",arguments:{sku:"SIM",tipo:"oem",valor:"SIM-1",fonte:"Documento",confianca:0.9}}),cab),p)).corpo);
+  assert.equal(r.result.isError,true);assert.match(r.result.content[0].text,/mcp_only/);
+  const q=JSON.parse((await tratarMcp(req(rpc("tools/call",{name:"conecta__proposta__criar",arguments:{}}),cab),p)).corpo);
+  assert.equal(q.result.isError,true);assert.match(q.result.content[0].text,/mcp_only/);
+});

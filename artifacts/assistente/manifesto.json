@@ -2,7 +2,7 @@
   "versao": 1,
   "entrada": "supabase/functions/assistente/index.ts",
   "externo": "npm:@supabase/supabase-js@2.117.3",
-  "artefato_sha256": "0eda7f968bd846ec07c30991959967220e60f2f9f49885fff7ffe9ba8b259354",
+  "artefato_sha256": "5acbeb13fed9bac9c4dfcfb8606fd91126d22215ee29bceb3ec44392ce08afc2",
   "fontes": [
     {
       "path": "supabase/functions/_shared/intencoes.ts",
@@ -18,7 +18,7 @@
     },
     {
       "path": "supabase/functions/_shared/ia/tipos.ts",
-      "sha256": "19a543153f283ae12a8f79d68e87e0e0dc2f0c588234194ea34865888ac83031"
+      "sha256": "5e30e695acc83c820a2df5302904a4d85db4b97e72de487d070159aef1641b7f"
     },
     {
       "path": "supabase/functions/_shared/ia/busca.ts",
@@ -46,11 +46,11 @@
     },
     {
       "path": "supabase/functions/_shared/ia/adaptadores.ts",
-      "sha256": "64a34ea10658fed00d9f34a18a22b99b2ba62f6247771dc72bbd4a3e666b3b0c"
+      "sha256": "0f11bc3aeca52933e82b59862a835ad4590d11608d36ad8e66d0685bf18bfbee"
     },
     {
       "path": "supabase/functions/_shared/ia/claude.ts",
-      "sha256": "00fe5ea7af0906df3c1ede8c424a3d50cae2aebd42d52bf92b86cc6a76d54fe3"
+      "sha256": "8421d02f164c56834f974a00cca7e514e5bec188225d5f9037f26090fcd64270"
     },
     {
       "path": "supabase/functions/_shared/busca_segura/imagem_original.ts",
@@ -286,11 +286,11 @@
     },
     {
       "path": "supabase/functions/_shared/assistente/chat.ts",
-      "sha256": "a39f96ac5e74b57ac35e988b89f0b0e4db687581f6cb9f3792d6687eeb40883a"
+      "sha256": "507c404d34266890e8bb59c9d122e5ac4e3fee1f5a89a70e6ee76d3bdb613cf8"
     },
     {
       "path": "supabase/functions/_shared/ia/adaptadores_stream.ts",
-      "sha256": "f5a2ddc8bb8799f638417b6d9da544ab734d0bc2526163d6e0bca9e3a8963715"
+      "sha256": "fd2171340c9aed80796b7001bcb661f91f4bff0eeeb1dcf6b6039e1238dbe50f"
     },
     {
       "path": "supabase/functions/_shared/assistente/streaming.ts",
@@ -298,7 +298,7 @@
     },
     {
       "path": "supabase/functions/assistente/index.ts",
-      "sha256": "6fa0131a8e09d6ed7b17e5a85b69a2675cc29955599db56f1599a91d9907c316"
+      "sha256": "62dcb815ffc36a26aaf568f94b423840f8b2b6d7efbdc2c7812a773ed78d4067"
     }
   ]
 }

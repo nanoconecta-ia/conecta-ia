@@ -12,22 +12,28 @@ import { BlingLeituraReal } from "../_shared/conector/porta_bling.ts";
 import { armazemSupabase } from "../_shared/bling_armazem.ts";
 import { chaveiroPlataforma } from "../_shared/plataforma.ts";
 import { metadataRecursoMcp } from "../_shared/pair/oauth.ts";
+import { modoMcpOnly } from "../_shared/ia/tipos.ts";
+import { urlsMcp } from "../_shared/pair/urls_homologacao.ts";
 
 const TRADUCAO_ESCOPO: Record<string, "leitura" | "propor"> = { "mcp:leitura": "leitura", "mcp:propor": "propor" };
 
 Deno.serve(async (req) => {
-  const urlBase = Deno.env.get("SUPABASE_URL")!.replace(/\/$/, "") + "/functions/v1";
-  const urlRecurso = urlBase + "/conector-mcp";
+  let urls: ReturnType<typeof urlsMcp>;
+  try { urls = urlsMcp(n => Deno.env.get(n)); }
+  catch { return new Response(JSON.stringify({ erro: "Configuração do gateway indisponível." }), { status: 503, headers: { "content-type": "application/json", "cache-control": "no-store" } }); }
+  const { urlRecurso, baseURL } = urls;
   // Descoberta OAuth do recurso (RFC 9728): metadado público, sem segredo. Qualquer outro GET continua 405 no gateway.
   if (req.method === "GET" && new URL(req.url).pathname.endsWith("/.well-known/oauth-protected-resource")) {
-    return new Response(JSON.stringify(metadataRecursoMcp(urlRecurso, urlBase + "/conecta-gateway")), { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=300", "access-control-allow-origin": "*" } });
+    return new Response(JSON.stringify(metadataRecursoMcp(urlRecurso, baseURL)), { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=300", "access-control-allow-origin": "*" } });
   }
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   if (new URL(req.url).pathname.endsWith("/conector-mcp/internal/events/dispatch")) {
     return despachoEventosRuntime(req, admin, n=>Deno.env.get(n));
   }
   const portas: PortasGateway = {
+    mcpOnly: modoMcpOnly(),
     async validarChave(hash) {
+      if (modoMcpOnly()) return null;
       const { data } = await admin.rpc("mcp_chave_validar", { p_hash: hash });
       return (data as any[] | null)?.[0] ?? null;
     },

@@ -1,3 +1,4 @@
+import { NanoMcpFirst } from "../componentes/NanoMcpFirst.tsx";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { supabase } from "../supabase.ts";
 import type { Loja } from "../lib/dados.ts";
@@ -68,7 +69,7 @@ const espera = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** Texto de erro para a tela: sem o prefixo técnico "Error:". */
 const msgErro = (e: unknown): string => (e instanceof Error ? e.message : String(e)).replace(/^Error:\s*/, "");
 
-export function Assistente({ loja, menu, aoNavegar, identidadeCompacta = false }: { loja: Loja; menu?: Item[]; aoNavegar?: (rota: string) => void; identidadeCompacta?: boolean }) {
+function AssistenteLegado({ loja, menu, aoNavegar, identidadeCompacta = false }: { loja: Loja; menu?: Item[]; aoNavegar?: (rota: string) => void; identidadeCompacta?: boolean }) {
   const [msgs, setMsgs] = useState<Msg[]>([{ de: "ia", texto: "Olá! Posso resumir a loja, mostrar o que aguarda aprovação e o que falta para publicar. Para conversar com IA e usar plugins, configure um provedor em Integrações de IA." }]);
   const fonte = useFonte(); // B2b: cartões de proposta leem a proposta do banco (RLS), nunca do texto do modelo
   const [config, setConfig] = useState<{ persistente: boolean; bling: boolean; leitura_administrativa: boolean; retencao_dias: number; streaming?: boolean; fallback_free_disponivel?: boolean; fallback_auxiliar_disponivel?: boolean }>({ persistente: false, bling: false, leitura_administrativa: false, retencao_dias: 180 });
@@ -707,3 +708,22 @@ export function Assistente({ loja, menu, aoNavegar, identidadeCompacta = false }
   );
 }
 
+
+// Piloto opt-in de build: nenhuma mudança na interface publicada sem aprovação/deploy.
+type AssistenteProps = Parameters<typeof AssistenteLegado>[0];
+function AssistenteMcpPiloto(props: AssistenteProps) {
+  const [modo,setModo]=useState<"mcp"|"legado">("mcp");
+  return <div style={{minWidth:0,width:"100%"}}>
+    <nav aria-label="Modo operacional do Nano" style={{display:"flex",flexWrap:"wrap",gap:8}}>
+      <button type="button" aria-pressed={modo==="mcp"} onClick={()=>setModo("mcp")}>Agente MCP · prioritário</button>
+      <button type="button" className="sec" aria-pressed={modo==="legado"} onClick={()=>setModo("legado")}>Assistente interno (opcional)</button>
+    </nav>
+    {modo==="mcp"?<NanoMcpFirst key={props.loja.id} lojaId={props.loja.id}/>:<AssistenteLegado {...props}/>}
+  </div>;
+}
+export function Assistente(props: AssistenteProps) {
+  if (import.meta.env.VITE_NANO_MCP_ONLY === "1") return <NanoMcpFirst key={props.loja.id} lojaId={props.loja.id}/>;
+  return import.meta.env.VITE_NANO_MCP_FIRST === "1"
+    ? <AssistenteMcpPiloto key={props.loja.id} {...props}/>
+    : <AssistenteLegado {...props}/>;
+}

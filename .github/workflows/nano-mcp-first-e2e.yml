@@ -1,0 +1,86 @@
+name: Nano MCP First - homologação E2E descartável
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'painel/**'
+      - 'supabase/**'
+      - 'scripts/tests/nano-mcp-first-e2e.test.mjs'
+      - 'scripts/tests/oauth-mcp-sdk.mjs'
+      - 'scripts/tests/nano-mcp-first-visual.mjs'
+      - '.github/workflows/nano-mcp-first-e2e.yml'
+permissions:
+  contents: read
+concurrency:
+  group: nano-mcp-first-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  homologacao:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/nano-mcp-first-20261205' && github.event.pull_request.draft == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: conecta_teste
+    steps:
+      - name: Verificar runner e repositório
+        env:
+          PUBLICO: ${{ github.event.repository.private == false }}
+        run: |
+          test "$PUBLICO" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_ARCH" = X64
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Criar evidências e conferir SHA
+        env:
+          SHA_ESPERADO: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir -p evidencias-nano-mcp
+          test "$(git rev-parse HEAD)" = "$SHA_ESPERADO"
+          git rev-parse HEAD > evidencias-nano-mcp/sha.txt
+          node --check scripts/tests/nano-mcp-first-e2e.test.mjs
+          node --version > evidencias-nano-mcp/node.txt
+      - name: PostgreSQL 16 efêmero exclusivamente em loopback
+        run: |
+          docker run --rm -d --name nano-mcp-ci -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5432:5432 postgres:16
+          for i in $(seq 1 60); do
+            if pg_isready -h 127.0.0.1 -p 5432 -U postgres; then break; fi
+            sleep 1
+          done
+          psql -XqAt -d postgres -v ON_ERROR_STOP=1 -c 'select version()' > evidencias-nano-mcp/postgres.txt
+      - name: Conferir migração versionada do executor exclusivo
+        run: |
+          test -s supabase/migrations/20261205113513_mcp_executor_unico.sql
+          cp supabase/migrations/20261205113513_mcp_executor_unico.sql evidencias-nano-mcp/
+      - name: Aplicar migrações e testar OAuth SQL em banco descartável
+        run: |
+          set -o pipefail
+          bash supabase/tests/rodar_local.sh tests/oauth_recurso_mcp.sql 2>&1 | tee evidencias-nano-mcp/bootstrap-oauth.txt
+      - name: Cliente SDK MCP - OAuth HTTP em loopback (consentimento sintético)
+        run: |
+          set -o pipefail
+          npm install --prefix "$RUNNER_TEMP/mcp" --no-save --package-lock=false @modelcontextprotocol/sdk@1.32.0
+          MCP_SDK_DIR="$RUNNER_TEMP/mcp/node_modules/@modelcontextprotocol/sdk" node scripts/tests/oauth-mcp-sdk.mjs 2>&1 | tee evidencias-nano-mcp/oauth-sdk.txt
+      - name: Gateway Conecta real em loopback + banco e 24 controles do Porteiro
+        run: |
+          set -o pipefail
+          node --experimental-strip-types --test --test-reporter=tap scripts/tests/nano-mcp-first-e2e.test.mjs 2>&1 | tee evidencias-nano-mcp/porteiro.tap
+      - name: Remover banco efêmero
+        if: always()
+        run: docker rm -f nano-mcp-ci || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nano-mcp-first-evidencias-sinteticas
+          path: evidencias-nano-mcp/
+          retention-days: 7
+          if-no-files-found: error

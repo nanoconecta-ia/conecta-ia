@@ -2,6 +2,7 @@
 // JWT de administrador obrigatório. Apenas ENFILEIRA propostas — não executa IA,
 // não escreve no Bling, não aprova OEM, imagem, aplicação, tributo ou publicação.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { modoMcpOnly } from "../_shared/ia/tipos.ts";
 import { enfileirarPluginMcp } from "../_shared/agente/fila_plugin_mcp.ts";
 import { diagnosticoCadastro, planejarFila, type ProdutoMin, type ReceitaMin } from "../_shared/agente/fila.ts";
 import { filtrarLoteCatalogo, validarSelecaoCatalogo, type EscopoCatalogo, type ProdutoParaFila } from "../_shared/agente/catalogo_lotes.ts";
@@ -30,6 +31,8 @@ Deno.serve(async (req) => {
   const corpo = await req.json().catch(() => ({}));
   const lojaId = typeof corpo?.loja_id === "string" ? corpo.loja_id : "";
   const acao = corpo?.acao;
+  const exclusivo = modoMcpOnly();
+  if (exclusivo && acao === "enfileirar") return json({erro:"MCP_ONLY: utilize a fila MCP autorizada.",codigo:"mcp_only"},403);
   const escopo: EscopoCatalogo | null = corpo?.escopo === "selecionados" || corpo?.escopo === "todos_ativos" ? corpo.escopo : null;
   const ids = corpo?.produto_ids ?? [];
   if (!lojaId || !/^[0-9a-f]{8}-[0-9a-f-]{27,36}$/i.test(lojaId)) return json({ erro: "Loja inválida." }, 400);
@@ -45,6 +48,7 @@ Deno.serve(async (req) => {
     if (escopo !== "selecionados" || corpo?.confirmar !== true || ids.length > 50 || ![1,10,25,50].includes(corpo?.limite) || ids.length > corpo.limite)
       return json({erro:"Confirme a seleção explícita de até 1, 10, 25 ou 50 produtos para o plugin MCP."},400);
     const agente=corpo?.agente_mcp;
+    if(exclusivo && (typeof agente!=="string" || !agente.startsWith("oauth:")))return json({erro:"MCP_ONLY: autorização OAuth individual obrigatória.",codigo:"mcp_only"},403);
     if(typeof agente!=="string"||! /^(mcp|oauth):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(agente))return json({erro:"Selecione explicitamente o agente MCP autorizado."},400);
     const {data:agentes,error:erroAgentes}=await usuario.rpc("mcp_agentes_enriquecimento",{p_loja:lojaId});
     if(erroAgentes||!Array.isArray(agentes)||!agentes.some((a:{agente:string})=>a.agente===agente))return json({erro:"Agente indisponível ou não autorizado nesta loja."},403);

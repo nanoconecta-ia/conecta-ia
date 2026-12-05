@@ -98,3 +98,12 @@
 .conecta-aprovado-root .ap-nano-workspace .ap-web-inspecao-ok{border:1px solid #9bbcad;background:#eff8f3;color:#224536}
 .conecta-aprovado-root .ap-nano-workspace .ap-web-inspecao-erro{border:1px solid #ceaaa4;background:#fcf0ee;color:#743d34}
 @media(max-width:520px){.conecta-aprovado-root .ap-nano-workspace .ap-web-inspecao{display:grid;grid-template-columns:1fr}.conecta-aprovado-root .ap-nano-workspace .ap-web-inspecao button,.conecta-aprovado-root .ap-nano-workspace .ap-web-inspecao a{justify-content:center}}
+/* Universal MCP_ONLY: a mesma área de artefatos, com navegação canônica acessível. */
+.conecta-aprovado-root .nano-matriz-unica{border:1px solid var(--borda);background:var(--cartao);border-radius:10px;padding:12px;margin-bottom:16px;min-width:0}
+.conecta-aprovado-root .nano-matriz-unica nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:6px;margin:10px 0}
+.conecta-aprovado-root .nano-matriz-unica nav button{display:flex;align-items:center;gap:7px;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;text-align:left;font-size:11px;background:var(--realce)!important;color:var(--texto);border:1px solid var(--borda);border-radius:6px;padding:6px}
+.conecta-aprovado-root .nano-matriz-unica nav button[aria-pressed="true"]{border-color:var(--marca-forte);color:var(--marca-forte);font-weight:700}
+.conecta-aprovado-root .nano-matriz-unica nav button[data-relacao="origem"]{border-color:#0d47a1}
+.conecta-aprovado-root .nano-matriz-unica nav button[data-relacao="impacto"]{border-color:#33845a}
+.conecta-aprovado-root .nano-matriz-unica h3{margin:10px 0 5px}.conecta-aprovado-root .nano-matriz-unica p,.conecta-aprovado-root .nano-matriz-unica small{font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+@media(max-width:390px){.conecta-aprovado-root .nano-matriz-unica nav{grid-template-columns:repeat(2,minmax(0,1fr))}}

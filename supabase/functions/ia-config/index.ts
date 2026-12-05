@@ -3,7 +3,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { cifrar, decifrar } from "../_shared/cripto.ts";
 import { chaveiroPlataforma } from "../_shared/plataforma.ts";
-import { conversar, IaErro } from "../_shared/ia/claude.ts";
+import { conversar, IaErro, modoMcpOnly } from "../_shared/ia/claude.ts";
 import { chaveFirecrawlValida, testarFirecrawl } from "../_shared/ia/firecrawl.ts";
 import { permissaoAtivacaoPlugin, testarPlugin, urlPublicaSegura, type PluginRegistro } from "../_shared/ia/plugin.ts";
 
@@ -38,6 +38,7 @@ Deno.serve(async (req) => {
   const lojaId = typeof c?.loja_id === "string" ? c.loja_id : "";
   const { data: adm } = await usuario.rpc("pode_administrar_loja", { p_loja_id: lojaId });
   if (adm !== true) return json({ erro: "Só o responsável da loja pode alterar as integrações de IA." }, 403);
+  if (modoMcpOnly() && !["remover_chave", "remover_busca_imagem", "remover_busca_firecrawl", "desativar_plugin", "remover_plugin"].includes(c?.acao)) return json({ erro: "MCP_ONLY: configuração de provedores internos desativada.", codigo: "mcp_only" }, 403);
 
   const sb = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data: dentro } = await sb.rpc("limite_chamada", { p_chave: `ia-config:${lojaId}:${u.user.id}`, p_max: 40, p_janela_s: 3600 });
