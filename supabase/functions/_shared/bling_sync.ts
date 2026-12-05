@@ -132,19 +132,30 @@ export function resumirExcluido(lojaId: string, item: ItemLista, anterior: Exist
   };
 }
 
-/** `forcarSkus`: lê o detalhe desses SKUs mesmo sem mudança na lista. Marca, descrição, categoria e fotos alterados só no Bling não aparecem
- * na listagem; sem isso o espelho só os atualiza depois de 24 h. Só para poucos SKUs: forçar o catálogo inteiro estoura o orçamento de tempo. */
+/** Lista todas as situações antes de gravar: SKU identifica conflito ativo, não identidade física.
+ * Um histórico confirmado E/I mantém seu próprio ID; nunca transfere cadastro, GTIN ou publicação.
+ * A varredura parcial não marca ausentes. A releitura forçada prioriza detalhes após o inventário de IDs. */
 export async function sincronizar(lojaId: string, p: PortasSync, orcamentoMs = 100_000, forcarSkus: ReadonlySet<string> = new Set()): Promise<ResultadoSync> {
   const ini = p.agora();
   const r: ResultadoSync = { paginas: 0, vistos: 0, gravados: 0, detalhes: 0, resumosExcluidos: 0, ausentes: 0, completo: false };
   const ex = new Map((await p.existentes()).map((e) => [e.bling_id, e]));
-  const skuDono = new Map<string, string>();
-  for (const e of ex.values()) if (e.sku) skuDono.set(e.sku, e.bling_id);
+  const normalizar = (s: unknown) => txt(s)?.toUpperCase() ?? null;
+  const forcar = new Set([...forcarSkus].map(normalizar));
+  const skuDonos = new Map<string, Set<string>>();
+  const adicionar = (sku: string | null, id: string) => {
+    if (!sku) return;
+    const ids = skuDonos.get(sku) ?? new Set<string>();
+    ids.add(id); skuDonos.set(sku, ids);
+  };
+  for (const e of ex.values()) if (e.situacao === "A") adicionar(normalizar(e.sku), e.bling_id);
   const vistos = new Set<string>();
+  const inventario: { item: ItemLista; grupo: GrupoLista }[] = [];
+  const ativosObservados = new Map<string, Set<string>>();
   let lote: LinhaProduto[] = [];
   let falhasDetalhe = 0;
   let falhasSku = 0;
   let imagensLote: ImagemBling[] = [];
+  const expirou = () => p.agora() - ini > orcamentoMs;
   const descarregar = async () => {
     if (lote.length) { await p.gravar(lote); r.gravados += lote.length; lote = []; }
     if (imagensLote.length && p.registrarImagens) {
@@ -153,101 +164,97 @@ export async function sincronizar(lojaId: string, p: PortasSync, orcamentoMs = 1
       catch { await p.registrarErro("falha ao registrar imagens do Bling", { produtos: new Set(pend.map((i) => i.bling_id)).size }); }
     }
   };
-  // Não incluir uma linha com SKU já pertencente a outro ID do Bling.
-  // Uma colisão é pendência humana, nunca motivo para sobrescrever o cadastro anterior.
-  const incluir = async (linha: LinhaProduto) => {
-    if (linha.sku && skuDono.has(linha.sku) && skuDono.get(linha.sku) !== linha.bling_id) {
-      falhasSku++;
-      await p.registrarErro("SKU repetido entre IDs do Bling", { bling_id: linha.bling_id, sku: linha.sku });
-      return;
-    }
-    if (linha.sku) skuDono.set(linha.sku, linha.bling_id);
-    lote.push(linha);
-    if (lote.length >= 50) await descarregar();
-  };
-
-  // SKUs pedidos à mão são lidos ANTES da varredura, direto pelo ID já espelhado: a varredura pode esgotar o tempo
-  // antes de chegar neles. SKU ainda não espelhado segue pela varredura normal.
-  const jaLidos = new Set<string>();
-  for (const e of ex.values()) {
-    if (!e.sku || !forcarSkus.has(e.sku) || e.situacao === "E" || e.situacao === "ausente") continue;
-    const idNum = Number(e.bling_id);
-    if (!Number.isSafeInteger(idNum) || idNum <= 0) continue;
-    const d = await p.detalhe(idNum);
-    r.detalhes++;
-    await p.espera(INTERVALO_MS);
-    if (!d) { await p.registrarErro("detalhe indisponível", { bling_id: idNum, forcado: true }); continue; }
-    const lista: ItemLista = {
-      id: idNum, codigo: e.sku ?? undefined, nome: e.nome ?? undefined, preco: e.preco ?? undefined,
-      situacao: e.situacao ?? undefined, formato: e.formato ?? undefined,
-      idProdutoPai: e.pai_bling_id ? Number(e.pai_bling_id) : undefined,
-      estoque: e.estoque != null ? { saldoVirtualTotal: e.estoque } : undefined,
-    };
-    await incluir(mapearProduto(lojaId, lista, d, new Date(p.agora()).toISOString()));
-    if (p.registrarImagens) imagensLote.push(...extrairImagensBling(e.bling_id, d));
-    jaLidos.add(e.bling_id);
-  }
-  if (jaLidos.size) await descarregar();
-
+  // Não escolher arbitrariamente o primeiro candidato ativo de uma paginação.
   for (const grupo of ["ativos", "inativos", "excluidos"] as GrupoLista[]) {
     for (let pagina = 1; ; pagina++) {
-      if (p.agora() - ini > orcamentoMs) {
-        await descarregar();
-        r.erro = "tempo esgotado antes de concluir a varredura";
-        return r;
-      }
+      if (expirou()) { r.erro = "tempo esgotado antes de concluir a varredura"; return r; }
       const pg = await p.listarPagina(pagina, LIMITE, grupo);
       await p.espera(INTERVALO_MS);
       if ("erro" in pg) {
-        await descarregar(); r.erro = pg.erro;
-        await p.registrarErro(pg.erro, { pagina, grupo });
-        return r;
+        r.erro = pg.erro; await p.registrarErro(pg.erro, { pagina, grupo }); return r;
       }
       r.paginas++;
       for (const it of pg.itens) {
-        if (!Number.isSafeInteger(it.id) || it.id <= 0) {
-          await descarregar();
-          r.erro = "ID inválido na listagem do Bling";
-          await p.registrarErro(r.erro, { pagina, grupo });
-          return r; // resposta inconsistente: NÃO marcar ausentes
+        if (!Number.isSafeInteger(it.id) || it.id <= 0 || vistos.has(String(it.id))) {
+          r.erro = !Number.isSafeInteger(it.id) || it.id <= 0 ? "ID inválido na listagem do Bling" : "ID repetido na listagem do Bling";
+          await p.registrarErro(r.erro, { pagina, grupo }); return r;
         }
         const id = String(it.id);
-        if (vistos.has(id)) {
-          await descarregar();
-          r.erro = "ID repetido na listagem do Bling";
-          await p.registrarErro(r.erro, { pagina, grupo, bling_id: id });
-          return r; // paginação instável: NÃO marcar ausentes
+        vistos.add(id); r.vistos++;
+        const situacao = grupo === "ativos" ? "A" : grupo === "inativos" ? "I" : "E";
+        // E é o critério explícito de listagem; A/I contraditórios não são prova.
+        if (grupo !== "excluidos" && it.situacao && it.situacao !== situacao) {
+          r.erro = "situação contraditória na listagem do Bling";
+          await p.registrarErro(r.erro, { pagina, grupo, bling_id: id }); return r;
         }
-        vistos.add(id);
-        r.vistos++;
-        const anterior = ex.get(id);
-        const listado = grupo === "excluidos" ? { ...it, situacao: "E" } : it;
-        if (jaLidos.has(id)) continue; // já lido no início desta execução
-        if (!(listado.codigo && forcarSkus.has(listado.codigo)) && !precisaDetalhe(listado, anterior, p.agora())) continue;
-        if (p.agora() - ini > orcamentoMs) {
-          await descarregar(); r.erro = "tempo esgotado durante a leitura dos detalhes";
-          return r;
+        const item = { ...it, situacao };
+        inventario.push({ item, grupo });
+        const sku = normalizar(item.codigo);
+        if (grupo === "ativos" && sku) {
+          const ids = ativosObservados.get(sku) ?? new Set<string>();
+          ids.add(id); ativosObservados.set(sku, ids);
         }
-        const d = await p.detalhe(it.id);
-        r.detalhes++;
-        await p.espera(INTERVALO_MS);
-        if (!d) {
-          if (grupo === "excluidos") {
-            await incluir(resumirExcluido(lojaId, listado, anterior, new Date(p.agora()).toISOString()));
-            r.resumosExcluidos++;
-            continue;
-          }
-          falhasDetalhe++;
-          await p.registrarErro("detalhe indisponível", { bling_id: it.id, grupo });
-          continue;
-        }
-        const linha = mapearProduto(lojaId, listado, d, new Date(p.agora()).toISOString());
-        if (grupo === "excluidos") linha.situacao = "E";
-        await incluir(linha);
-        if (p.registrarImagens && grupo !== "excluidos") imagensLote.push(...extrairImagensBling(id, d));
       }
       if (pg.itens.length < LIMITE) break;
     }
+  }
+  const conflitosRegistrados = new Set<string>();
+  const conflito = async (sku: string, ids: Set<string>) => {
+    falhasSku++;
+    const chave = sku + ":" + [...ids].sort().join(",");
+    if (conflitosRegistrados.has(chave)) return;
+    conflitosRegistrados.add(chave);
+    await p.registrarErro("SKU ativo repetido entre IDs do Bling", { sku, bling_ids: [...ids].sort() });
+  };
+  // Primeiro atualizar situações históricas de IDs antes ativos (com evidência desta rodada).
+  // Cada desativação é persistida antes de liberar seu SKU; uma falha não libera o dono.
+  const prioridade = (v: typeof inventario[number]) =>
+    v.grupo !== "ativos" && ex.get(String(v.item.id))?.situacao === "A" ? 0 :
+    normalizar(v.item.codigo) && forcar.has(normalizar(v.item.codigo)) ? 1 :
+    v.grupo === "ativos" ? 2 : 3;
+  inventario.sort((a,b) => prioridade(a) - prioridade(b));
+  for (const {item, grupo} of inventario) {
+    const id = String(item.id);
+    const anterior = ex.get(id);
+    const skuLista = normalizar(item.codigo);
+    if (grupo === "ativos" && skuLista && (ativosObservados.get(skuLista)?.size ?? 0) > 1) {
+      await conflito(skuLista, ativosObservados.get(skuLista)!); continue;
+    }
+    if (!forcar.has(skuLista) && !precisaDetalhe(item, anterior, p.agora())) continue;
+    if (expirou()) { await descarregar(); r.erro = "tempo esgotado durante a leitura dos detalhes"; return r; }
+    const d = await p.detalhe(item.id);
+    r.detalhes++; await p.espera(INTERVALO_MS);
+    let linha: LinhaProduto;
+    if (!d) {
+      if (grupo !== "excluidos") {
+        falhasDetalhe++; await p.registrarErro("detalhe indisponível", { bling_id: item.id, grupo }); continue;
+      }
+      linha = resumirExcluido(lojaId, item, anterior, new Date(p.agora()).toISOString());
+      r.resumosExcluidos++;
+    } else {
+      linha = mapearProduto(lojaId, item, d, new Date(p.agora()).toISOString());
+      // Não permitir detalhe contraditório reativar histórico ou liberar um SKU ocupado.
+      if (grupo === "excluidos") linha.situacao = "E";
+      else if (linha.situacao !== item.situacao) {
+        falhasDetalhe++; await p.registrarErro("situação contraditória no detalhe do Bling", { bling_id: item.id, grupo }); continue;
+      }
+    }
+    const sku = normalizar(linha.sku);
+    if (linha.situacao === "A" && sku) {
+      const outros = new Set([...(skuDonos.get(sku) ?? []), ...(ativosObservados.get(sku) ?? [])]);
+      outros.delete(id);
+      if (outros.size) { outros.add(id); await conflito(sku, outros); continue; }
+    }
+    lote.push(linha);
+    if (p.registrarImagens && d && grupo === "ativos") imagensLote.push(...extrairImagensBling(id, d));
+    // A desativação só libera o SKU depois de gravada. Não libera por ausência ou por nome.
+    if (anterior?.situacao === "A" && linha.situacao !== "A") {
+      await descarregar();
+      const antigo = normalizar(anterior.sku);
+      if (antigo) skuDonos.get(antigo)?.delete(id);
+    }
+    if (linha.situacao === "A") adicionar(sku, id);
+    if (lote.length >= 50 || forcar.has(skuLista)) await descarregar();
   }
   await descarregar();
   if (falhasDetalhe || falhasSku) {
