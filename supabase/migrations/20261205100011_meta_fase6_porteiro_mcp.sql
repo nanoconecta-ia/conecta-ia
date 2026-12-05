@@ -142,7 +142,7 @@ create policy porteiro_regras_ver on public.porteiro_regras
 alter table public.porteiro_resultados enable row level security;
 create policy porteiro_resultados_ver on public.porteiro_resultados
   for select to authenticated
-  using (public.pode_ver_loja(loja_id));
+  using (private.pode_ver_loja(loja_id));
 
 alter table public.mcp_escopos enable row level security;
 create policy mcp_escopos_ver on public.mcp_escopos
@@ -151,7 +151,7 @@ create policy mcp_escopos_ver on public.mcp_escopos
 alter table public.nano_fila enable row level security;
 create policy nano_fila_ver on public.nano_fila
   for select to authenticated
-  using (public.pode_ver_loja(loja_id));
+  using (private.pode_ver_loja(loja_id));
 
 -- =============================================================================
 -- DOWN
