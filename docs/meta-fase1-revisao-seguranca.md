@@ -46,3 +46,13 @@ Executar supabase/tests/rodar_tudo.sh em Postgres descartável. O teste novo é 
 - Testes em camada_conhecimento.sql: código coincidente de outro fabricante, aresta indireta, direção de sucessão, candidato, duplicação de fonte, medidas independentes, isolamento de loja e bloqueio de acesso direto. Validar no HEAD final.
 - Pendente: integração com executor de pesquisa, provas de independência de fontes, atributos categoria-específicos (rosca, válvula bypass, vedação, tolerância etc.), autorização por tarefa, portão de aprovação e API pública. Não declarar fase 4 integralmente homologada.
 - Nenhum merge, deploy, escrita no Bling ou banco hospedado.
+
+
+## Continuidade Fase 5 — EPC e PNC
+- HEAD 8138008: cinco workflows concluídos com sucesso, chat operacional cancelado (não contar como aprovado). Job banco 145840312701: 61 suítes SQL, camada_conhecimento 38 verificações, segurança 10, espelho 5.
+- Estendidas pranchas_epc e nos_pnc (migrations ainda em Draft). Prancha identifica fonte, catálogo, código, versão, mercado e revisão; licença registrada requer fonte, data de revisão, SHA-256 e dimensões. PNC contextualizado por prancha, aplicação e referência genuína OEM; não é chave universal.
+- Geometria normalizada com par x/y, polígono numérico limitado a 3–64 vértices distintos, coordenadas 0–1 e área não nula. Validação de auto-interseções de todos os polígonos ainda pendente.
+- meta_matriz_epc(loja UUID, produto UUID) é invoker, restrita ao backend; reutiliza matriz de aplicações, valida versão, montadora do OEM e evidência do próprio nó; sem licença registrada ou vínculo documentado omite geometria. Nunca retorna URL original, arquivo, markup ou autorização de mídia/publicação. Licença registrada é metadado, não prova jurídica independente. A associação precisa de verificação humana e fonte real.
+- epc_overlay.ts converte coordenadas normalizadas em dados para viewBox/círculo/polígono, sem interpretar HTML externo. O componente visual futuro deverá renderizar apenas esses dados e textos escapados, usando mídia autorizada e hash conferido. Testes de escala e entradas inválidas; ainda não é viewer integrado.
+- Testes SQL com diagramas e códigos fictícios: PNC contextual, licença ausente, evidência trocada, isolamento de loja, geometria inválida e privilégios. Sem coletar pranchas reais PartSouq nem importar material de terceiros. Pendente: coletor autorizado, revisão de licença, armazenamento, associação OEM comprovada por fonte e aplicação, gate de mídia, auditoria de revisões, integração do visualizador e testes browser responsivos.
+- Sem merge/deploy/escrita no Bling ou Supabase hospedado. Validar CI do HEAD final.
