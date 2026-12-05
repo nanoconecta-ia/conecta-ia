@@ -79,7 +79,7 @@ export default async function PaginaProduto({ params }: Props) {
   const url = `${base}/loja/${loja.slug}/produto/${produto.id}`;
   const wa = linkWhatsapp(loja, produto, url);
   // Dados estruturados com os mesmos valores exibidos (sem preço no catálogo informativo).
-  const jsonLd = montarJsonLdProduto({ produto, url, imagemUrl: principal?.url, precoAutorizado });
+  const jsonLd = montarJsonLdProduto({ produto, url, imagemUrl: principal?.url, precoAutorizado, codigos });
 
   return (
     <article className="mx-auto max-w-4xl space-y-4 p-4 sm:p-6">
@@ -177,7 +177,7 @@ export default async function PaginaProduto({ params }: Props) {
           <ul className="divide-y divide-borda">
             {aplicacoes.map((a, i) => {
               const rotulo = `${a.modelo}${a.motorizacao ? ` · ${a.motorizacao}` : ""}${a.ano_inicial && !a.ano_final ? ` · ${a.ano_inicial} (fim não informado)` : faixaAnos(a) ? ` · ${faixaAnos(a)}` : ""}`;
-              const href = a.pagina_slug ? `/loja/${loja.slug}/aplicacao/${a.pagina_slug}` : null;
+              const href = a.pagina_slug && a.pagina_indexavel === true ? `/loja/${loja.slug}/aplicacao/${a.pagina_slug}` : null;
               return (
                 <li key={i} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3">
                   {href ? (
