@@ -14,7 +14,7 @@ import React from 'react';import {createRoot} from 'react-dom/client';import {As
 if(import.meta.env.VITE_NANO_MCP_FIRST!=='1')throw Error('Flag MCP First ausente');
 async function mock(path,body){const r=await fetch('https://mcp.local.invalid/'+path,{method:'POST',body:JSON.stringify(body)});return r.ok?{data:await r.json(),error:null}:{data:null,error:'simulado'};}
 supabase.rpc=(fn,args)=>mock('rpc/'+fn,args);
-supabase.functions.invoke=(fn,opts)=>mock('edge/'+fn,opts.body);
+// functions é um getter do SDK: exercitar o cliente real contra a rota interceptada.
 supabase.from=table=>{const args={table,filtros:[],colunas:null};const q={select:c=>(args.colunas=c,q),eq:(k,v)=>(args.filtros.push([k,v]),q),like:(k,v)=>(args.filtros.push([k,v]),q),order:()=>q,limit:n=>(args.limite=n,q),then:(ok,err)=>mock('leitura',args).then(ok,err)};return q;};
 createRoot(document.getElementById('root')).render(React.createElement(Assistente,{loja:{id:'${loja}',slug:'mobis',nome:'Loja SIMULADA',perfil_ramo:'autopecas',ambiente:'teste',modo_venda:'whatsapp'}}));
 </script>`);
@@ -33,10 +33,10 @@ try{
    if(u.origin===new URL(url).origin)return route.continue();
    if(u.hostname!=='mcp.local.invalid'){rede.push(u.hostname);return route.abort();}
    const req=route.request(),headers={'access-control-allow-origin':'*','content-type':'application/json'};
-   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{...headers,'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'content-type, authorization, apikey, x-client-info'}});
    const body=req.postDataJSON();let resposta;
    if(u.pathname==='/rpc/mcp_agentes_enriquecimento'){assert.deepEqual(body,{p_loja:loja});return route.fulfill({status:falha?503:200,headers,body:JSON.stringify(falha?{}:agentes)});}
-   if(u.pathname==='/edge/enriquecimento-fila'){assert.deepEqual(body,{loja_id:loja,acao:'enfileirar_mcp',escopo:'selecionados',produto_ids:[produto],confirmar:true,agente_mcp:b.agente,limite:1});envios.push(body);resposta={ok:true,tarefas:[{produto_id:produto,tarefa_id:tarefa}],ignoradas:[]};}
+   if(u.pathname==='/functions/v1/enriquecimento-fila'){assert.deepEqual(body,{loja_id:loja,acao:'enfileirar_mcp',escopo:'selecionados',produto_ids:[produto],confirmar:true,agente_mcp:b.agente,limite:1});envios.push(body);resposta={ok:true,tarefas:[{produto_id:produto,tarefa_id:tarefa}],ignoradas:[]};}
    else if(u.pathname==='/leitura'){
     assert.ok(body.filtros.some(([k,v])=>k==='loja_id'&&v===loja));
     if(body.table==='produtos'){const p={id:produto,sku:'SIM-82892/',nome:'Produto SIMULADO',situacao:'A'};assert.ok(body.filtros.some(([k,v])=>k==='situacao'&&v==='A'));assert.equal(body.limite,2);resposta=duplicado?[p,p]:[p];}
