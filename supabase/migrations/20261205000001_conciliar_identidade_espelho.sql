@@ -7,7 +7,7 @@
 create table if not exists public.auditoria_identidade (
   id uuid primary key default gen_random_uuid(),
   loja_id uuid not null references public.lojas(id) on delete cascade,
-  produto_id uuid not null references public.produtos(id) on delete cascade,
+  produto_id uuid not null,
   sku text not null,
   bling_id_anterior text not null,
   bling_id_novo text not null,
@@ -16,7 +16,8 @@ create table if not exists public.auditoria_identidade (
   motivo text not null check (length(motivo) between 10 and 2000),
   evidencia jsonb,
   aprovador_id uuid,
-  criado_em timestamptz not null default now()
+  criado_em timestamptz not null default now(),
+  foreign key (produto_id, loja_id) references public.produtos(id, loja_id) on delete restrict
 );
 create index on public.auditoria_identidade (loja_id, produto_id);
 create index on public.auditoria_identidade (loja_id, sku);
@@ -128,6 +129,7 @@ begin
 end;
 $$;
 
--- Permissão: só service_role pode chamar (nunca o frontend diretamente)
-revoke execute on function public.conciliar_identidade_espelho from anon, authenticated;
-grant execute on function public.conciliar_identidade_espelho to service_role;
+-- META P0: a RPC candidata ainda aceita SKU ambíguo e não comprova aprovação humana.
+-- Bloquear inclusive service_role e PUBLIC até substituir pelo fluxo autorizado do Porteiro.
+-- Não integrar a função ao gateway nem permitir reativação automática.
+revoke all on function public.conciliar_identidade_espelho(uuid,text,text,text,jsonb,uuid,boolean) from public, anon, authenticated, service_role;
