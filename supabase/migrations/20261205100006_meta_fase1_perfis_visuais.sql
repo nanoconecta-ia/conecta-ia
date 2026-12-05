@@ -80,6 +80,8 @@ returns jsonb language sql stable security invoker set search_path='' as $meta_p
   join public.geracoes g on g.id=v.geracao_id
   join public.modelos mo on mo.id=g.modelo_id
   join public.montadoras m on m.id=mo.montadora_id
+  where exists(select 1 from public.produto_aplicacoes pub
+    where pub.loja_id=p_loja and pub.produto_id=p_produto and pub.status='aprovado' and pub.modelo_id=mo.id)
  ), escopos as (
   select 'marca'::text tipo,id,nome from marcas
   union all select 'montadora',id,nome from montadoras
