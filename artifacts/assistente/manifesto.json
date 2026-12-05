@@ -2,7 +2,7 @@
   "versao": 1,
   "entrada": "supabase/functions/assistente/index.ts",
   "externo": "npm:@supabase/supabase-js@2.117.3",
-  "artefato_sha256": "b3c91e226079c42144d46ae8b2587bdc9ad14f6cd86d3ea7cd471650fced1f1e",
+  "artefato_sha256": "5acbeb13fed9bac9c4dfcfb8606fd91126d22215ee29bceb3ec44392ce08afc2",
   "fontes": [
     {
       "path": "supabase/functions/_shared/intencoes.ts",

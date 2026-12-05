@@ -8,3 +8,7 @@ Próximos incrementos: executor único transacional por loja (a trava atual é p
 ## Incremento 2
 A central do Estúdio existente recebe as 12 raízes do contrato canônico e a biblioteca IconeMA; não cria nova rota, nova fila ou novo contexto de execução. O seletor em modo exclusivo filtra a lista do Porteiro por identidade OAuth, sem nomes fixos ou declaração de modelo como prova. A integração de cada cliente permanece pendente.
 A rota enriquecimento-fila recusa enfileirar integrado e chave legada em MCP_ONLY, mantendo relatório. conector-mcp recusa chaves legadas quando o runtime exclusivo está ativo. O candidato SQL de exclusividade por loja preserva a função original e seus grants; o CI gera o arquivo com a CLI fixada e aplica-o somente ao Postgres efêmero. S25–S27 disputam produtos distintos, lojas distintas e vencimento. O candidato ainda NÃO é uma migração versionada; o nome produzido pela CLI será usado após a validação. Não habilitar a configuração em produção.
+
+### Exclusividade versionada
+
+A migração `supabase/migrations/20261205113513_mcp_executor_unico.sql` reproduz integralmente o candidato gerado pela CLI Supabase 2.81.3 no CI descartável. O SHA c8ecfa9b5aee9f062b8189eeb6c93abccc3279b7 passou 28/28 casos, incluindo S25–S27. Não aplicada em produção. A política permite somente uma reserva MCP vigente por loja, não impede raciocínio independente em clientes remotos e não autoriza reatribuição de tarefas.

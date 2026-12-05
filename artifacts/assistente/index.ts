@@ -192,7 +192,6 @@ class IaErro extends Error {
         this.status = status;
     }
 }
-
 function modoMcpOnly(get) {
     const runtime = globalThis;
     const valor = get ? get("NANO_MCP_ONLY") : runtime.Deno?.env.get("NANO_MCP_ONLY") ?? runtime.process?.env?.NANO_MCP_ONLY;
