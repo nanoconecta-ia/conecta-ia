@@ -40,7 +40,16 @@ try{
    else if(u.pathname==='/leitura'){
     assert.ok(body.filtros.some(([k,v])=>k==='loja_id'&&v===loja));
     if(body.table==='produtos'){const p={id:produto,sku:'SIM-82892/',nome:'Produto SIMULADO',situacao:'A'};assert.ok(body.filtros.some(([k,v])=>k==='situacao'&&v==='A'));assert.equal(body.limite,2);resposta=duplicado?[p,p]:[p];}
-    else if(body.table==='enriquecimento_tarefas'){assert.ok(body.filtros.some(([k,v])=>k==='produto_id'&&v===produto));resposta=envios.length?[{id:tarefa,status:'na_fila',criado_em:'2026-12-05T10:00:00Z',tentativas:0,lease_ate:null}]:[];}
+    else if(body.table==='enriquecimento_tarefas'){assert.ok(body.filtros.some(([k,v])=>k==='produto_id'&&v===produto));resposta=envios.length?[{id:tarefa,status:'reivindicada',criado_em:'2026-12-05T10:00:00Z',tentativas:2,lease_ate:null,mcp_agente_autorizado:b.agente}]:[];}
+    else if(['produto_enriquecimento','produto_codigos','produto_aplicacoes'].includes(body.table)){
+     assert.ok(body.filtros.some(([k,v])=>k==='produto_id'&&v===produto));
+     resposta=body.table==='produto_enriquecimento'?[
+      {id:'p1',mcp_tarefa_id:tarefa,mcp_tentativa:1,mcp_agente:b.agente,status:'a_confirmar'},
+      {id:'p2',mcp_tarefa_id:tarefa,mcp_tentativa:2,mcp_agente:b.agente,status:'a_confirmar'},
+      {id:'p3',mcp_tarefa_id:tarefa,mcp_tentativa:2,mcp_agente:a.agente,status:'a_confirmar'},
+      {id:'p4',mcp_tarefa_id:'outra-tarefa',mcp_tentativa:2,mcp_agente:b.agente,status:'a_confirmar'}
+     ]:[];
+    }
     else if(body.table==='agente_atividades'){assert.ok(body.filtros.some(([k,v])=>k==='produto_id'&&v===produto));resposta=[{id:'atividade-sintetica',tipo:'resumo',ferramenta:'nano.atividade.registrar',resumo:'Resumo SIMULADO; não comprova conclusão.',criado_em:'2026-12-05T10:00:00Z'}];}
     else throw Error('Tabela inesperada '+body.table);
    }else throw Error('Chamada inesperada '+u.pathname);
@@ -67,6 +76,8 @@ try{
   assert.equal(envios.length,1);assert.equal(await enviar.isDisabled(),true);
   assert.ok(await area.getByText(tarefa,{exact:true}).count()>=1);
   assert.equal(await area.getByText('Resumo SIMULADO; não comprova conclusão.',{exact:false}).count(),1);
+  assert.equal(await area.getByText('Tentativa 1 · 1 proposta vinculada(s)',{exact:true}).count(),1);
+  assert.equal(await area.getByText('Tentativa 2 · 1 proposta vinculada(s)',{exact:true}).count(),1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'overflow horizontal');
   assert.deepEqual(erros,[]);assert.deepEqual(rede,[]);
   await page.screenshot({path:root+'evidencias-estudio/nano-mcp-first-'+largura+'-SIMULADO.png',fullPage:true});
