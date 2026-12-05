@@ -1,7 +1,7 @@
 name: Estúdio do agente - revisão visual sintética
 on:
   pull_request:
-    paths: ['painel/**', 'scripts/tests/estudio-visual.mjs', 'scripts/tests/oauth-consentimento-visual.mjs', 'scripts/tests/mcp-reconexao-visual.mjs', 'scripts/tests/mcp-contexto-visual.mjs', 'scripts/tests/ma-catalogo-erp-visual.mjs', 'scripts/tests/loja-filtros-visual.mjs', 'scripts/tests/loja-limite-visual.mjs', 'scripts/tests/balao-genesis-visual.mjs', 'scripts/tests/pwa-instalavel.mjs', '.github/workflows/estudio-agente.yml']
+    paths: ['painel/**', 'scripts/tests/estudio-visual.mjs', 'scripts/tests/oauth-consentimento-visual.mjs', 'scripts/tests/mcp-reconexao-visual.mjs', 'scripts/tests/mcp-contexto-visual.mjs', 'scripts/tests/ma-catalogo-erp-visual.mjs', 'scripts/tests/ma-facetas-visual.mjs', 'scripts/tests/loja-filtros-visual.mjs', 'scripts/tests/loja-limite-visual.mjs', 'scripts/tests/balao-genesis-visual.mjs', 'scripts/tests/pwa-instalavel.mjs', '.github/workflows/estudio-agente.yml']
 permissions:
   contents: read
 concurrency:
@@ -43,6 +43,7 @@ jobs:
         env:
           ESTUDIO_MINIATURAS: '1'
       - run: node scripts/tests/ma-catalogo-erp-visual.mjs
+      - run: node scripts/tests/ma-facetas-visual.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: estudio-desktop-notebook-tablet-mobile-SIMULADO
