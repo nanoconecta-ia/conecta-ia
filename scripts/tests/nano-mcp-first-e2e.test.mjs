@@ -186,3 +186,26 @@ caso('S21','perda do papel de lojista',async()=>{const a=await emitir(L2,U2);con
 caso('S22','identidade muda após reserva',async()=>{const f=await fixture();await reservar(f);mudar(f,'bling_id','987654321');await negar(A,propor,prop(f));assert.equal(contarPropostas(f),0)});
 caso('S23','reconexão não transfere tarefa',async()=>{const f=await fixture();const n=await emitir();assert.equal(await verificarAgenteMcp(async()=>({data:[{agente:n.dono,nome:'Agente SIMULADO'}],error:null}),A.dono),false);const r=await enfileirarPluginMcp(db,L,[f.produto],{agente:n.dono,usuario:U});assert.equal(r.tarefas.length,0);assert.equal(r.ignoradas.length,1);assert.equal(estado(f).mcp_agente_autorizado,A.dono);await negar(n,reserva,alvo(f),/credencial/);semReserva(f)});
 caso('S24','fluxo MCP não usa inferência interna',async()=>{const f=await fixture();const i=rpcs.length;const antes=sql('select coalesce(sum(tokens_mes),0) from public.loja_chaves_ia where loja_id='+val(L));await reservar(f);await ok(A,propor,prop(f));await ok(A,concluir,{tarefa_id:f.tarefa,tentativa:1,resultado:'propostas'});assert.deepEqual(externas,[]);assert.ok(!rpcs.slice(i).some(x=>/ia_registrar_uso|ia_chave_ativa/.test(x)));assert.equal(sql('select coalesce(sum(tokens_mes),0) from public.loja_chaves_ia where loja_id='+val(L)),antes)});
+caso('S25','duas credenciais OAuth e dois produtos da mesma loja: somente uma reserva',async()=>{
+ const f=await fixture(A),g=await fixture(B);
+ const claim=(a,x)=>execAsync('psql',[...psqlArgs,'-c','set role service_role; select public.mcp_reservar_tarefa_individual('+[a.loja,a.dono,x.tarefa,x.produto,x.sku].map(val).join(',')+')'],{env:localEnv});
+ const rr=(await Promise.all([claim(A,f),claim(B,g)])).map(x=>JSON.parse(x.stdout.trim().split('\n').at(-1)));
+ assert.equal(rr.filter(x=>x.ok===true).length,1);assert.equal(rr.filter(x=>typeof x.erro==='string'&&/Loja possui outra reserva/.test(x.erro)).length,1);
+ const winner=rr[0].ok?f:g,loser=rr[0].ok?g:f,w=rr[0].ok?A:B,l=rr[0].ok?B:A;
+ assert.equal(estado(winner).tentativas,1);assert.equal(estado(winner).lease_por,w.dono);semReserva(loser);
+ await negar(l,propor,prop(loser));assert.equal(contarPropostas(loser),0);
+ const closed=await ok(w,concluir,{tarefa_id:winner.tarefa,tentativa:1,resultado:'bloqueado'});assert.equal(closed.status,'falhou');
+ await reservar(loser,l);await negar(w,propor,prop(winner));assert.equal(contarPropostas(winner),0);
+});
+caso('S26','lojas diferentes podem ter executores isolados',async()=>{
+ const b=await emitir(L2,U2),f=await fixture(A),g=await fixture(b);
+ await reservar(f,A);await reservar(g,b);
+ assert.equal(estado(f).lease_por,A.dono);assert.equal(estado(g).lease_por,b.dono);
+ await negar(A,propor,prop(g));assert.equal(contarPropostas(g),0);
+});
+caso('S27','lease vencida e resposta atrasada não recuperam autoridade',async()=>{
+ const f=await fixture(A),g=await fixture(B);await reservar(f,A);
+ sql("update public.enriquecimento_tarefas set lease_ate=now()-interval '1 second' where id="+val(f.tarefa));
+ await reservar(g,B);await negar(A,propor,prop(f));await negar(A,reserva,alvo(f),/Loja possui outra reserva/);
+ assert.equal(estado(f).tentativas,1);assert.equal(contarPropostas(f),0);assert.equal(estado(g).lease_por,B.dono);
+});

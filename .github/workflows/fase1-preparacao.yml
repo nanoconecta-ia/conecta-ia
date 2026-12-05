@@ -18,7 +18,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.19.0'
-      - run: node --experimental-vm-modules scripts/gerar-autocontido.mjs --check
+      - name: Conferir artefato e diagnosticar divergência do gerador
+        run: |
+          if ! node --experimental-vm-modules scripts/gerar-autocontido.mjs --check; then
+            node --experimental-vm-modules scripts/gerar-autocontido.mjs
+            git diff -- artifacts/assistente/index.ts artifacts/assistente/manifesto.json
+            exit 1
+          fi
       - run: node --experimental-vm-modules scripts/tests/assistente-artefato.test.mjs
       - run: node scripts/tests/m5-seguranca.test.mjs
       - name: Regressão das funções (sem rede)

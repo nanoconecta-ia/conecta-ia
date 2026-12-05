@@ -12,6 +12,7 @@ import { BlingLeituraReal } from "../_shared/conector/porta_bling.ts";
 import { armazemSupabase } from "../_shared/bling_armazem.ts";
 import { chaveiroPlataforma } from "../_shared/plataforma.ts";
 import { metadataRecursoMcp } from "../_shared/pair/oauth.ts";
+import { modoMcpOnly } from "../_shared/ia/tipos.ts";
 import { urlsMcp } from "../_shared/pair/urls_homologacao.ts";
 
 const TRADUCAO_ESCOPO: Record<string, "leitura" | "propor"> = { "mcp:leitura": "leitura", "mcp:propor": "propor" };
@@ -31,6 +32,7 @@ Deno.serve(async (req) => {
   }
   const portas: PortasGateway = {
     async validarChave(hash) {
+      if (modoMcpOnly()) return null;
       const { data } = await admin.rpc("mcp_chave_validar", { p_hash: hash });
       return (data as any[] | null)?.[0] ?? null;
     },

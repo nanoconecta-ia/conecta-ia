@@ -24,3 +24,5 @@ export function estadoReservaMcp(t:{status:string;lease_ate:string|null},agora=D
 export const podeEncerrarReservaMcp=(t:{status:string;lease_ate:string|null},agora=Date.now())=>{
  const estado=estadoReservaMcp(t,agora);return estado==="na_fila"||estado==="reserva_vencida";
 };
+/** Sessões OAuth distintas conservam identidade mesmo se os nomes declarados coincidirem. */
+export const agentesOAuthUniversais=(lista:readonly AgenteMcp[])=>lista.filter(a=>a.agente.startsWith("oauth:"));

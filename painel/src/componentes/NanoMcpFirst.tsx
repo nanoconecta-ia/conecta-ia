@@ -9,6 +9,7 @@ type Vinculo = { id:string; mcp_tarefa_id:string|null; mcp_tentativa:number|null
 const tabelasPropostas = ["produto_enriquecimento","produto_codigos","produto_aplicacoes"] as const;
 type Atividade = { id:string; criado_em:string; tipo:string; ferramenta:string|null; resumo:string|null };
 export function NanoMcpFirst({lojaId}:{lojaId:string}) {
+  const exclusivo=import.meta.env.VITE_NANO_MCP_ONLY === "1";
   const [sku,setSku]=useState("");
   const [alvo,setAlvo]=useState<AlvoNanoMcp|null>(null);
   const [agente,setAgente]=useState("");
@@ -59,12 +60,12 @@ export function NanoMcpFirst({lojaId}:{lojaId:string}) {
     try{await lerHistorico(alvo);}catch{setErro("Tarefa confirmada, mas histórico indisponível. Consulte a fila; não reenvie.");}
   }
   return <section className="cartao" style={{minWidth:0,overflowWrap:"anywhere"}} aria-label="Nano.IA MCP First">
-    <h2>Nano.IA · Agente MCP</h2>
+    <h2>{exclusivo?"Central de execução MCP_ONLY":"Nano.IA · Agente MCP"}</h2>
     <p>OAuth sem QR Code. Pesquisa cadastral individual por agente autorizado. Não inicia conversa remota, não usa o motor de IA interno e não aprova nem publica.</p>
     <label>SKU exato do Bling <input value={sku} maxLength={80} disabled={ocupado} onChange={e=>{setSku(e.target.value);limparAlvo();setErro("");setAviso("");}}/></label>
     <button type="button" disabled={ocupado||!sku.trim()} onClick={()=>void executar(buscar)}>Conferir produto</button>
     {alvo&&<><p><strong>{alvo.sku} · {alvo.nome??"Sem nome informado"}</strong><br/><small>ID: {alvo.id} · ativo no espelho; o Porteiro valida elegibilidade no envio.</small></p>
-    <SeletorAgenteMcp lojaId={lojaId} valor={agente} aoMudar={mudarAgente} desabilitado={ocupado}/>
+    <SeletorAgenteMcp lojaId={lojaId} valor={agente} aoMudar={mudarAgente} desabilitado={ocupado} somenteOAuth={exclusivo}/>
     <p className="suave">Este modo aceita somente sessão OAuth. A lista de autorizações não comprova que o agente está consumindo a fila.</p>
     <label className="marcar-linha"><input type="checkbox" checked={confirmar} disabled={ocupado||!agente.startsWith("oauth:")||!!tarefa} onChange={e=>setConfirmar(e.target.checked)}/> Autorizo a pesquisa deste produto pelo agente selecionado.</label>
     <button type="button" disabled={ocupado||!confirmar||!agente.startsWith("oauth:")||!!tarefa} onClick={()=>void executar(solicitar)}>Registrar solicitação MCP</button>
@@ -81,6 +82,6 @@ export function NanoMcpFirst({lojaId}:{lojaId:string}) {
       <h3>Atividades externas do produto</h3><p className="suave">Resumos informados pelo agente não comprovam conclusão e não estão necessariamente vinculados à tarefa acima.</p>
       {historico.atividades.length===0?<p>Nenhuma atividade registrada.</p>:<ul>{historico.atividades.map(a=><li key={a.id}>{new Date(a.criado_em).toLocaleString("pt-BR")} · {a.tipo} · {a.ferramenta??"atividade"}{a.resumo?" — "+a.resumo:""}</li>)}</ul>}
     </section>}
-    <p><a href="#/fila">Acompanhar fila e propostas</a> · <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Abrir ChatGPT</a></p>
+    <p><a href="#/fila">Acompanhar fila e propostas</a>{!exclusivo&&<> · <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Abrir ChatGPT</a></>}</p>
   </section>;
 }
