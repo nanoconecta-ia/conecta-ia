@@ -8,6 +8,7 @@ import { chaveiroPlataforma, segredoEstado } from "../_shared/plataforma.ts";
 import { configuracaoPair } from "../_shared/pair/implantacao.ts";
 import { tratarOAuth, desafioOAuth } from "../_shared/pair/oauth.ts";
 import { tratarDispositivo } from "../_shared/exec_local/rotas_dispositivo.ts";
+import { urlsMcp } from "../_shared/pair/urls_homologacao.ts";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, mcp-protocol-version, mcp-session-id", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Expose-Headers": "WWW-Authenticate", "Cache-Control": "no-store" };
 
@@ -26,10 +27,10 @@ Deno.serve(async (req) => {
       return new Response(rd.corpo === undefined ? null : JSON.stringify(rd.corpo), { status: rd.status, headers: { ...CORS, "Content-Type": "application/json" } });
     }
     const get = (k: string) => Deno.env.get(k);
-    const baseURL = Deno.env.get("SUPABASE_URL")!.replace(/\/$/, "") + "/functions/v1/conecta-gateway";
     const config = configuracaoPair(get);
+    const { baseURL, urlRecurso, appURL } = urlsMcp(get, config.appUrl);
     const oauth = await tratarOAuth(req, {
-      baseURL, recursoMcp: Deno.env.get("SUPABASE_URL")!.replace(/\/$/, "") + "/functions/v1/conector-mcp", appURL: config.appUrl ?? "", segredo: () => segredoEstado(admin, get),
+      baseURL, recursoMcp: urlRecurso, appURL, segredo: () => segredoEstado(admin, get),
       rpc: (fn, p) => admin.rpc(fn, p),
       limite: async (chave, max, janela) => (await admin.rpc("limite_chamada", {p_chave:chave,p_max:max,p_janela_s:janela})).data === true,
     });
