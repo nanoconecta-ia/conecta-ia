@@ -1,8 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {tratarOAuth,redirectValido,type OAuthPortas} from './oauth.ts';
+import {tratarOAuth,redirectValido,metadataRecursoMcp,type OAuthPortas} from './oauth.ts';
 import {sha256Hex} from './cripto.ts';
 import {b64u} from '../estado.ts';
+import {urlsMcp} from './urls_homologacao.ts';
 const base='https://conecta-sintetico.test/functions/v1/conecta-gateway',redirect='https://cliente.example/cb';
 const verifier='v'.repeat(43),challenge=b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
 function ambiente(){
@@ -121,4 +122,24 @@ test('MCP: client_id DCR legado sem campo renovacaoDeclarada oferece renovação
  const gwReq=new URLSearchParams({client_id:clientIdLegado,redirect_uri:redirect,response_type:'code',state:'state-sintetico',code_challenge:challenge,code_challenge_method:'S256',resource:base,scope:'produtos:ler'});
  assert.equal((await a.chamar('/oauth/authorize?'+gwReq))!.status,302);
  assert.equal(a.pedido.p_offline,false);assert.deepEqual(a.pedido.p_escopos,['produtos:ler']);
+});
+
+test('homologação: discovery canônico, proxy interno, consentimento isolado e recurso exato',async()=>{
+ const vars:Record<string,string>={SUPABASE_URL:'http://kong:8000',PAIR_AMBIENTE:'sintetico',MCP_HOMOLOGACAO_URL:'https://mcp.example/functions/v1/conector-mcp',MCP_HOMOLOGACAO_EMISSOR:'https://auth.example/functions/v1/conecta-gateway/oauth',MCP_HOMOLOGACAO_PAINEL:'https://painel.example/conecta.html'};
+ const urls=urlsMcp(k=>vars[k]);
+ const a=ambiente();Object.assign(a.p,{baseURL:urls.baseURL,recursoMcp:urls.urlRecurso,appURL:urls.appURL});
+ const discovery=metadataRecursoMcp(urls.urlRecurso,urls.baseURL);
+ assert.equal(discovery.resource,vars.MCP_HOMOLOGACAO_URL);assert.deepEqual(discovery.authorization_servers,[vars.MCP_HOMOLOGACAO_EMISSOR]);
+ const meta=await tratarOAuth(new Request('http://edge-runtime/conecta-gateway/oauth/.well-known/oauth-authorization-server',{headers:{host:'outro.example','x-forwarded-host':'outro.example'}}),a.p);
+ const m=await meta!.json();assert.equal(m.issuer,vars.MCP_HOMOLOGACAO_EMISSOR);assert.equal(m.token_endpoint,m.issuer+'/token');assert.equal(m.registration_endpoint,m.issuer+'/register');
+ const client_id=await a.registrar();
+ const q=new URLSearchParams({client_id,redirect_uri:redirect,response_type:'code',state:'state-sintetico',code_challenge:challenge,code_challenge_method:'S256',scope:'mcp:leitura mcp:propor',resource:urls.urlRecurso});
+ const auth=await a.chamar('/oauth/authorize?'+q);
+ assert.equal(auth!.status,302);const loc=new URL(auth!.headers.get('location')!);assert.equal(loc.origin+loc.pathname,vars.MCP_HOMOLOGACAO_PAINEL);assert.ok(loc.hash.startsWith('#/autorizar-agente?c='));
+ assert.equal(a.pedido.p_recurso,'conector-mcp');assert.deepEqual(a.pedido.p_escopos,['mcp:leitura','mcp:propor']);
+ const n=a.calls.length;
+ for(const alvo of ['http://kong:8000/functions/v1/conector-mcp',urls.urlRecurso+'/',urls.urlRecurso+'?x=1','https://outro.example/functions/v1/conector-mcp']){
+  q.set('resource',alvo);const r=await a.chamar('/oauth/authorize?'+q);assert.equal(r!.status,400);assert.equal((await r!.json()).error,'invalid_target');
+ }
+ assert.equal(a.calls.length,n);
 });
