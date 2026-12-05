@@ -176,7 +176,7 @@ caso('S18','restrição comercial em catálogo, Bling, propostas e descoberta; a
  }
  await negar(A,'conecta__proposta__criar',{titulo:'SIM',itens:[{operacao:'bling.produtos.alterar_preco',depois:{preco_venda:250},fontes:[{documento:'SIM'}]}]},/restricao_comercial_mcp/);
  await negar(A,'conecta__enriquecimento__propor',{sku:f.sku,campo:'espec:fornecedor',valor:'SIM',fonte:'documento'},/restricao_comercial_mcp/);
- assert.equal(sql('select preco from public.produtos where id='+val(f.produto)),'123.45');
+ assert.equal(Number(sql('select preco from public.produtos where id='+val(f.produto))),123.45);
  assert.equal(bling.recebidos.length,0);
  semReserva(f);
 });
