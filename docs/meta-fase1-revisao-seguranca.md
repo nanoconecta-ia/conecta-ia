@@ -19,3 +19,12 @@ Base Claude: f8995168f892bbc7cb68f2b9dec649c184947e80. Branch isolada, PR depend
 
 ## Validação
 Executar supabase/tests/rodar_tudo.sh em Postgres descartável. O teste novo é supabase/tests/meta_fase1_seguranca.sql. Testes de FK com dados de duas lojas, transições da publicação, rollback real e API pública continuam obrigatórios. Não declarar homologação com base apenas em compilação ou estrutura. Nenhuma alteração ERP, banco hospedado, merge ou deploy autorizados nesta etapa.
+
+
+## Continuidade Fase 2 — 2026-12-05
+- HEAD anterior ab9dd9b: seis workflows concluídos com sucesso; logs dos jobs banco (145830608585) e conector (145830608797) confirmam execução de meta_fase1_seguranca.sql (10 verificações), 60 e 56 suítes SQL respectivamente. Não somar suítes repetidas como testes independentes. Suite TS do conector: 1353 testes, 1350 passaram, 3 não passaram por skip/todo a confirmar, zero falhas.
+- A RPC candidata conciliar_identidade_espelho da #579 não comprova identidade/consentimento, usa SKU não exclusivo e pode despausar. Revogado EXECUTE de PUBLIC, anon, authenticated e service_role até reconstrução sob portão humano. A FK de auditoria foi composta por loja e produto, com delete restrict. Mocks anteriores não comprovam a operação autorizada. Não expor esta RPC ao MCP.
+- Adicionado meta_diagnostico_espelho(loja UUID, produto UUID), invoker, leitura apenas pelo backend. Usa produtos, produto_automacao, produto_pecas_ref e pecas_ref; não escolhe mestre, não cria identidade, não retorna preço/saldo e nunca concede escrita. Verifica histórico por SKU exato normalizado apenas por trim/case; não é auditoria do ERP remoto/GTIN/NF nem substitui os portões existentes.
+- A identidade técnica canônica para este diagnóstico continua pecas_ref e o vínculo direto aprovado produto_pecas_ref. Não preencher produto_industrial/produto_loja_industrial até reconciliar a duplicidade de modelagem. O diagnóstico não é exposto em API nem front-end.
+- Teste meta_fase2_espelho.sql usa duas lojas e registros sintéticos, bloqueio de excluído/pausado, privilégios e preservação de preço/saldo. Validar no HEAD final, não no CI anterior.
+- A próxima integração deverá confrontar a #577 (sync protegido) e #555 (concessão) antes de alterar o sincronizador, e preservar as decisões existentes. Nenhum merge/deploy.
