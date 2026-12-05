@@ -102,6 +102,26 @@ test("META integração: confronto físico, pausa depois da leitura, tentativa e
   assert.equal(fim.tentativas,1);
   assert.equal(fim.status,"reivindicada");
   assert.equal(fim.lease_ate,reserva.prazo_em);
+  // PR 577: o mesmo SKU pode pertencer a um histórico excluído sem
+  // transferir a identidade física. O leitor legado por SKU exato deve
+  // recusar a ambiguidade, nunca escolher a primeira linha.
+  assert.equal(db.sql("select (to_regclass('public.produtos_loja_sku_ativo_uk') is not null)::text"),"true");
+  const historico=randomUUID();
+  db.sql(`insert into public.produtos(id,loja_id,bling_id,sku,nome,situacao,publicado)
+    values (${lit(historico)},${lit(l)},'META-ERP-HIST',${lit(sku)},'Histórico sintético','E',false)`);
+  const duplicado=await db.from("produtos").select("id").eq("loja_id",l).eq("sku",sku).maybeSingle();
+  assert.equal(duplicado.data,null);
+  assert.equal(duplicado.error?.code,"PGRST116");
+  const chamadasAntes=chamadas;
+  const ambigua=await propor({...consulta,modelo:"Bongo K2500",marca_veiculo:"Kia"});
+  assert.ok(ambigua.erro,"leitor por SKU não pode selecionar histórico ou ativo arbitrariamente");
+  assert.equal(chamadas,chamadasAntes);
+  assert.equal(contar(),1);
+  assert.equal(Number(db.sql(`select count(*) from public.produto_aplicacoes where produto_id=${lit(historico)}`)),0);
+  assert.deepEqual(original(),antes);
+  // Bloqueio conservador não é resolução dirigida completa. O caminho
+  // por UUID da reserva precisa ser implementado e homologado separadamente.
+
  }finally{
   db.sql(`delete from public.lojas where id in (${lit(l)},${lit(outra)})`);
  }
