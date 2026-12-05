@@ -4,7 +4,9 @@ import { SeletorAgenteMcp } from "./SeletorAgenteMcp.tsx";
 import { verificarAgenteMcp } from "../lib/reconexaoMcp.ts";
 import { alvoUnicoNanoMcp, pedidoNanoMcp, tarefaConfirmadaNanoMcp, type AlvoNanoMcp } from "../lib/nanoMcpFirst.ts";
 
-type Tarefa = { id:string; status:string; criado_em:string; tentativas:number; lease_ate:string|null };
+type Tarefa = { id:string; status:string; criado_em:string; tentativas:number; lease_ate:string|null; mcp_agente_autorizado:string|null };
+type Vinculo = { id:string; mcp_tarefa_id:string|null; mcp_tentativa:number|null; mcp_agente:string|null; status:string };
+const tabelasPropostas = ["produto_enriquecimento","produto_codigos","produto_aplicacoes"] as const;
 type Atividade = { id:string; criado_em:string; tipo:string; ferramenta:string|null; resumo:string|null };
 export function NanoMcpFirst({lojaId}:{lojaId:string}) {
   const [sku,setSku]=useState("");
@@ -15,7 +17,7 @@ export function NanoMcpFirst({lojaId}:{lojaId:string}) {
   const [erro,setErro]=useState("");
   const [aviso,setAviso]=useState("");
   const [tarefa,setTarefa]=useState("");
-  const [historico,setHistorico]=useState<{tarefas:Tarefa[];atividades:Atividade[]}|null>(null);
+  const [historico,setHistorico]=useState<{tarefas:Tarefa[];atividades:Atividade[];vinculos:Vinculo[];parcial:boolean}|null>(null);
   const lock=useRef(false);
   const mudarAgente=useCallback((v:string)=>{setAgente(v);setConfirmar(false);},[]);
   async function executar(fn:()=>Promise<void>) {
@@ -34,12 +36,13 @@ export function NanoMcpFirst({lojaId}:{lojaId:string}) {
     setAlvo(alvoUnicoNanoMcp(r.data,codigo));
   }
   async function lerHistorico(p:AlvoNanoMcp){
-    const [t,a]=await Promise.all([
-      supabase.from("enriquecimento_tarefas").select("id,status,criado_em,tentativas,lease_ate").eq("loja_id",lojaId).eq("produto_id",p.id).like("tipo","mcp:cadastro%").order("criado_em",{ascending:false}).limit(20),
-      supabase.from("agente_atividades").select("id,criado_em,tipo,ferramenta,resumo").eq("loja_id",lojaId).eq("produto_id",p.id).eq("origem","gateway_mcp").order("criado_em",{ascending:false}).limit(20)
+    const [t,a,...propostas]=await Promise.all([
+      supabase.from("enriquecimento_tarefas").select("id,status,criado_em,tentativas,lease_ate,mcp_agente_autorizado").eq("loja_id",lojaId).eq("produto_id",p.id).like("tipo","mcp:cadastro%").order("criado_em",{ascending:false}).order("id").limit(21),
+      supabase.from("agente_atividades").select("id,criado_em,tipo,ferramenta,resumo").eq("loja_id",lojaId).eq("produto_id",p.id).eq("origem","gateway_mcp").order("criado_em",{ascending:false}).order("id").limit(21),
+      ...tabelasPropostas.map(tab=>supabase.from(tab).select("id,mcp_tarefa_id,mcp_tentativa,mcp_agente,status").eq("loja_id",lojaId).eq("produto_id",p.id).order("id").limit(101))
     ]);
-    if(t.error||a.error||!Array.isArray(t.data)||!Array.isArray(a.data)){setHistorico(null);throw new Error("Histórico não verificável. Nenhuma conclusão foi presumida.");}
-    setHistorico({tarefas:t.data as Tarefa[],atividades:a.data as Atividade[]});
+    if(t.error||a.error||!Array.isArray(t.data)||!Array.isArray(a.data)||propostas.some(r=>r.error||!Array.isArray(r.data))){setHistorico(null);throw new Error("Histórico não verificável. Nenhuma conclusão foi presumida.");}
+    setHistorico({tarefas:t.data.slice(0,20) as Tarefa[],atividades:a.data.slice(0,20) as Atividade[],vinculos:propostas.flatMap(r=>(r.data??[]).slice(0,100) as Vinculo[]),parcial:t.data.length>20||a.data.length>20||propostas.some(r=>(r.data?.length??0)>100)});
   }
   async function solicitar(){
     if(!alvo||tarefa)return;
@@ -70,7 +73,11 @@ export function NanoMcpFirst({lojaId}:{lojaId:string}) {
     </>}
     {erro&&<p role="alert">{erro}</p>}{aviso&&<p role="status">{aviso}</p>}
     {historico&&<section aria-label="Histórico MCP do produto"><h3>Tarefas persistidas</h3>
-      {historico.tarefas.length===0?<p>Nenhuma tarefa encontrada.</p>:<ul>{historico.tarefas.map(t=><li key={t.id}><code>{t.id}</code> · {t.status} · tentativa {t.tentativas} · {new Date(t.criado_em).toLocaleString("pt-BR")}</li>)}</ul>}
+      {historico.parcial&&<p role="status">Histórico parcial: até 20 tarefas, 20 atividades e 100 propostas de cada tipo. Não é auditoria integral.</p>}
+      <p className="suave">Propostas vinculadas pela tarefa, tentativa e agente persistidos. A contagem não comprova aprovação nem conclusão; tentativas sem proposta visível não são inferidas como falhas.</p>
+      {historico.tarefas.length===0?<p>Nenhuma tarefa encontrada.</p>:<ul>{historico.tarefas.map(t=><li key={t.id}><code>{t.id}</code> · {t.status} · tentativa {t.tentativas} · {new Date(t.criado_em).toLocaleString("pt-BR")}
+        {Number.isInteger(t.tentativas)&&t.tentativas>0&&t.tentativas<=3&&<ul>{Array.from({length:t.tentativas},(_,i)=>i+1).map(n=><li key={n}>Tentativa {n} · {historico.vinculos.filter(v=>t.mcp_agente_autorizado&&v.mcp_tarefa_id===t.id&&v.mcp_tentativa===n&&v.mcp_agente===t.mcp_agente_autorizado).length} proposta vinculada(s)</li>)}</ul>}
+      </li>)}</ul>}
       <h3>Atividades externas do produto</h3><p className="suave">Resumos informados pelo agente não comprovam conclusão e não estão necessariamente vinculados à tarefa acima.</p>
       {historico.atividades.length===0?<p>Nenhuma atividade registrada.</p>:<ul>{historico.atividades.map(a=><li key={a.id}>{new Date(a.criado_em).toLocaleString("pt-BR")} · {a.tipo} · {a.ferramenta??"atividade"}{a.resumo?" — "+a.resumo:""}</li>)}</ul>}
     </section>}
