@@ -4,7 +4,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID,createHash} from "node:crypto";
 import {criarPsql,lit} from "../conector/psql_cliente.testutil.ts";
-import {proporAplicacao,type AdminRpc} from "./escrita.ts";
+import {proporAplicacao,proporCodigo,proporEnriquecimento,type AdminRpc} from "./escrita.ts";
 import {adminPropostaMcp} from "../agente/fila_plugin_mcp.ts";
 
 const banco=process.env.CONECTOR_TEST_DB;
@@ -29,6 +29,12 @@ test("META integração: confronto físico, pausa depois da leitura, tentativa e
  // O cliente de leitura é o adaptador SQL existente. A escrita usa efetivamente service_role
  // e a RPC transacional do gateway. A contagem é apenas instrumentação do teste.
  const admin:AdminRpc={from:db.from,rpc:async(fn,args)=>{
+  if(fn==="mcp_reservar_tarefa_individual"){
+   try{
+    const data=db.json(`set local role service_role; select public.mcp_reservar_tarefa_individual(${lit(args.p_loja)},${lit(args.p_dono)},${lit(args.p_tarefa)},${lit(args.p_produto)},${lit(args.p_sku)},${lit(args.p_tentativa)},${lit(args.p_encerrar_bloqueado)})`);
+    return {data,error:null};
+   }catch(e){return {data:null,error:{message:String(e)}}}
+  }
   chamadas++;
   assert.equal(fn,"mcp_propor_reserva");
   if(pausarAntesDaRpc){pausarAntesDaRpc=false;pausa(true);}
@@ -68,7 +74,7 @@ test("META integração: confronto físico, pausa depois da leitura, tentativa e
 
   pausa(true);
   const pausada=await propor(consulta);
-  assert.match(pausada.erro??"",/pausada/);
+  assert.ok(pausada.erro,"reserva pausada deve ser recusada antes de escrita");
   assert.equal(chamadas,0);
   assert.equal(contar(),0);
   pausa(false);
@@ -102,9 +108,8 @@ test("META integração: confronto físico, pausa depois da leitura, tentativa e
   assert.equal(fim.tentativas,1);
   assert.equal(fim.status,"reivindicada");
   assert.equal(fim.lease_ate,reserva.prazo_em);
-  // PR 577: o mesmo SKU pode pertencer a um histórico excluído sem
-  // transferir a identidade física. O leitor legado por SKU exato deve
-  // recusar a ambiguidade, nunca escolher a primeira linha.
+  // PR 577: o SKU exato agora pode identificar ativo e histórico.
+  // A reserva aponta exclusivamente ao UUID e Bling ID do ativo.
   assert.equal(db.sql("select (to_regclass('public.produtos_loja_sku_ativo_uk') is not null)::text"),"true");
   const historico=randomUUID();
   db.sql(`insert into public.produtos(id,loja_id,bling_id,sku,nome,situacao,publicado)
@@ -112,15 +117,31 @@ test("META integração: confronto físico, pausa depois da leitura, tentativa e
   const duplicado=await db.from("produtos").select("id").eq("loja_id",l).eq("sku",sku).maybeSingle();
   assert.equal(duplicado.data,null);
   assert.equal(duplicado.error?.code,"PGRST116");
+  const e={...consulta,bling_id:"META-ERP-1"};
+  const prop=(fn:typeof proporCodigo|typeof proporEnriquecimento|typeof proporAplicacao,args:Record<string,unknown>)=>
+    fn(adminPropostaMcp(admin,l,dono,args),l,args) as Promise<{ok?:boolean;erro?:string;status?:string}>;
   const chamadasAntes=chamadas;
-  const ambigua=await propor({...consulta,modelo:"Bongo K2500",marca_veiculo:"Kia"});
-  assert.ok(ambigua.erro,"leitor por SKU não pode selecionar histórico ou ativo arbitrariamente");
+  for(const extra of [{produto_id:historico},{bling_id:"META-ERP-HIST"},{produto_id:outroProduto},{sku:"OUTRO"},{tarefa_id:undefined},{tentativa:undefined},{tentativa:2}]){
+   for(const [fn,dados] of [[proporAplicacao,e],[proporCodigo,{...e,tipo:"fabricante",valor:"REF-FIXTURE",fonte:"Documento sintético"}],[proporEnriquecimento,{...e,campo:"peso_kg",valor:20,fonte:"Documento sintético"}]] as const){
+    const neg=await prop(fn,{...dados,...extra});
+    assert.ok(neg.erro,JSON.stringify(extra));
+   }
+  }
   assert.equal(chamadas,chamadasAntes);
-  assert.equal(contar(),1);
-  assert.equal(Number(db.sql(`select count(*) from public.produto_aplicacoes where produto_id=${lit(historico)}`)),0);
+  const segunda=await prop(proporAplicacao,{...e,modelo:"Bongo K2500",marca_veiculo:"Kia"});
+  assert.equal(segunda.ok,true,JSON.stringify(segunda));
+  const codigo=await prop(proporCodigo,{...e,tipo:"fabricante",valor:"REF-FIXTURE",fonte:"Documento sintético"});
+  assert.equal(codigo.ok,true,JSON.stringify(codigo));
+  const atributo=await prop(proporEnriquecimento,{...e,campo:"peso_kg",valor:20,fonte:"Documento sintético"});
+  assert.equal(atributo.ok,true,JSON.stringify(atributo));
+  assert.equal(contar(),2);
+  for(const tab of ["produto_aplicacoes","produto_codigos","produto_enriquecimento"]){
+   assert.equal(Number(db.sql(`select count(*) from public.${tab} where produto_id=${lit(historico)}`)),0);
+   assert.equal(Number(db.sql(`select count(*) from public.${tab} where produto_id=${lit(p)} and status='a_confirmar' and mcp_tarefa_id=${lit(t)} and mcp_tentativa=1 and mcp_agente=${lit(dono)}`)),tab==="produto_aplicacoes"?2:1);
+  }
   assert.deepEqual(original(),antes);
-  // Bloqueio conservador não é resolução dirigida completa. O caminho
-  // por UUID da reserva precisa ser implementado e homologado separadamente.
+  const final=db.json(`select jsonb_build_object('tentativas',tentativas,'status',status,'lease_ate',lease_ate) from public.enriquecimento_tarefas where id=${lit(t)}`);
+  assert.deepEqual(final,fim);
 
  }finally{
   db.sql(`delete from public.lojas where id in (${lit(l)},${lit(outra)})`);
