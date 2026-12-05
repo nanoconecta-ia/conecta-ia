@@ -106,9 +106,62 @@ alter table public.nos_pnc enable row level security;
 revoke all privileges on table public.pranchas_epc from public, anon, authenticated;
 revoke all privileges on table public.nos_pnc from public, anon, authenticated;
 
+
+-- Diagnóstico privado, não entrega arquivo nem URL de origem.
+grant select on public.pranchas_epc, public.nos_pnc, public.evidencias to service_role;
+create function public.meta_matriz_epc(p_loja uuid,p_produto uuid)
+returns jsonb language sql stable security invoker set search_path = '' as $meta_epc$
+ with matriz as (
+  select public.meta_matriz_aplicacoes(p_loja,p_produto) d
+ ), apps as (
+  select (j->>'aplicacao_id')::uuid id, grupo
+  from matriz cross join lateral (values ('brasil'),('internacional'),('revisao')) g(grupo)
+  cross join lateral jsonb_array_elements(d->g.grupo) j
+ ), linhas as (
+  select p.id prancha_id,n.id no_id,a.grupo,
+   (a.grupo<>'revisao' and p.status='aprovado' and n.status='aprovado'
+      and p.versao_id=ap.versao_id
+      and (p.mercado is null or upper(btrim(p.mercado))=upper(btrim(v.mercado)))
+      and o.status='aprovado' and o.classe='genuina' and o.montadora_id=m.montadora_id
+      and (n.oem_associado is null or n.oem_associado=o.codigo)
+      and e.status='confirmada' and e.verificado_em is not null
+      and e.tipo_relacionamento='prancha_pnc' and e.relacionamento_id=n.id and e.fonte_id=n.fonte_id) is true as vinculo_documentado,
+   p.imagem_licenciada as licenca_registrada,
+   p.titulo,p.catalogo_codigo,p.prancha_codigo,p.revisao,p.versao_id,v.mercado,
+   p.largura_px,p.altura_px,n.codigo_pnc,n.coord_x,n.coord_y,n.poligono,
+   o.codigo oem,ap.id aplicacao_id
+  from apps a join public.pecas_aplicacoes_tecnicas ap on ap.id=a.id
+  join public.nos_pnc n on n.aplicacao_id=ap.id
+  join public.pranchas_epc p on p.id=n.prancha_id
+  left join public.versoes v on v.id=ap.versao_id
+  left join public.geracoes g on g.id=v.geracao_id
+  left join public.modelos m on m.id=g.modelo_id
+  left join public.pecas_ref o on o.id=n.oem_peca_id
+  left join public.evidencias e on e.id=n.evidencia_id
+ )
+ select jsonb_build_object('encontrado',(select (d->>'encontrado')::boolean from matriz),
+  'nos',coalesce((select jsonb_agg(jsonb_build_object(
+    'prancha_id',prancha_id,'no_id',no_id,'aplicacao_id',aplicacao_id,'grupo',grupo,
+    'titulo',titulo,'catalogo_codigo',catalogo_codigo,'prancha_codigo',prancha_codigo,
+    'revisao',revisao,'versao_id',versao_id,'mercado',mercado,'pnc',codigo_pnc,
+    'oem',case when vinculo_documentado then oem end,
+    'vinculo_documentado',vinculo_documentado,'licenca_registrada',licenca_registrada,
+    'largura_px',case when vinculo_documentado and licenca_registrada then largura_px end,
+    'altura_px',case when vinculo_documentado and licenca_registrada then altura_px end,
+    'x',case when vinculo_documentado and licenca_registrada then coord_x end,
+    'y',case when vinculo_documentado and licenca_registrada then coord_y end,
+    'poligono',case when vinculo_documentado and licenca_registrada then poligono end
+  ) order by case grupo when 'brasil' then 0 when 'internacional' then 1 else 2 end,prancha_id,no_id) from linhas),'[]'::jsonb),
+  'escrita_liberada',false,'publicacao_liberada',false,'midia_liberada',false,
+  'escopo','metadados_privados_sem_url_ou_arquivo')
+$meta_epc$;
+revoke all on function public.meta_matriz_epc(uuid,uuid) from public, anon, authenticated;
+grant execute on function public.meta_matriz_epc(uuid,uuid) to service_role;
+
 -- =============================================================================
 -- DOWN
 -- =============================================================================
+-- drop function if exists public.meta_matriz_epc(uuid,uuid);
 -- drop policy if exists nos_pnc_publicos on public.nos_pnc;
 -- drop policy if exists nos_pnc_ver on public.nos_pnc;
 -- drop table if exists public.nos_pnc;
