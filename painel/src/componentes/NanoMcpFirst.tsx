@@ -55,7 +55,7 @@ export function NanoMcpFirst({lojaId}:{lojaId:string}) {
     // Consulta posterior separada: falha de histórico não invalida o envio já confirmado.
     try{await lerHistorico(alvo);}catch{setErro("Tarefa confirmada, mas histórico indisponível. Consulte a fila; não reenvie.");}
   }
-  return <section className="cartao" aria-label="Nano.IA MCP First">
+  return <section className="cartao" style={{minWidth:0,overflowWrap:"anywhere"}} aria-label="Nano.IA MCP First">
     <h2>Nano.IA · Agente MCP</h2>
     <p>OAuth sem QR Code. Pesquisa cadastral individual por agente autorizado. Não inicia conversa remota, não usa o motor de IA interno e não aprova nem publica.</p>
     <label>SKU exato do Bling <input value={sku} maxLength={80} disabled={ocupado} onChange={e=>{setSku(e.target.value);limparAlvo();setErro("");setAviso("");}}/></label>
@@ -63,7 +63,7 @@ export function NanoMcpFirst({lojaId}:{lojaId:string}) {
     {alvo&&<><p><strong>{alvo.sku} · {alvo.nome??"Sem nome informado"}</strong><br/><small>ID: {alvo.id} · ativo no espelho; o Porteiro valida elegibilidade no envio.</small></p>
     <SeletorAgenteMcp lojaId={lojaId} valor={agente} aoMudar={mudarAgente} desabilitado={ocupado}/>
     <p className="suave">Este modo aceita somente sessão OAuth. A lista de autorizações não comprova que o agente está consumindo a fila.</p>
-    <label><input type="checkbox" checked={confirmar} disabled={ocupado||!agente.startsWith("oauth:")||!!tarefa} onChange={e=>setConfirmar(e.target.checked)}/> Autorizo a pesquisa deste produto pelo agente selecionado.</label>
+    <label className="marcar-linha"><input type="checkbox" checked={confirmar} disabled={ocupado||!agente.startsWith("oauth:")||!!tarefa} onChange={e=>setConfirmar(e.target.checked)}/> Autorizo a pesquisa deste produto pelo agente selecionado.</label>
     <button type="button" disabled={ocupado||!confirmar||!agente.startsWith("oauth:")||!!tarefa} onClick={()=>void executar(solicitar)}>Registrar solicitação MCP</button>
     <button type="button" className="sec" disabled={ocupado} onClick={()=>void executar(()=>lerHistorico(alvo))}>Consultar histórico do produto</button>
     {tarefa&&<p>Solicitação confirmada: <code>{tarefa}</code></p>}
