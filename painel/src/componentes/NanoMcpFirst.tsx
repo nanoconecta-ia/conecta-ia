@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useCallback } from "react";
 import { supabase } from "../supabase.ts";
 import { SeletorAgenteMcp } from "./SeletorAgenteMcp.tsx";
 import { verificarAgenteMcp } from "../lib/reconexaoMcp.ts";
@@ -17,6 +17,7 @@ export function NanoMcpFirst({lojaId}:{lojaId:string}) {
   const [tarefa,setTarefa]=useState("");
   const [historico,setHistorico]=useState<{tarefas:Tarefa[];atividades:Atividade[]}|null>(null);
   const lock=useRef(false);
+  const mudarAgente=useCallback((v:string)=>{setAgente(v);setConfirmar(false);},[]);
   async function executar(fn:()=>Promise<void>) {
     if(lock.current)return;
     lock.current=true;setOcupado(true);setErro("");setAviso("");
@@ -60,7 +61,7 @@ export function NanoMcpFirst({lojaId}:{lojaId:string}) {
     <label>SKU exato do Bling <input value={sku} maxLength={80} disabled={ocupado} onChange={e=>{setSku(e.target.value);limparAlvo();setErro("");setAviso("");}}/></label>
     <button type="button" disabled={ocupado||!sku.trim()} onClick={()=>void executar(buscar)}>Conferir produto</button>
     {alvo&&<><p><strong>{alvo.sku} · {alvo.nome??"Sem nome informado"}</strong><br/><small>ID: {alvo.id} · ativo no espelho; o Porteiro valida elegibilidade no envio.</small></p>
-    <SeletorAgenteMcp lojaId={lojaId} valor={agente} aoMudar={setAgente} desabilitado={ocupado}/>
+    <SeletorAgenteMcp lojaId={lojaId} valor={agente} aoMudar={mudarAgente} desabilitado={ocupado}/>
     <p className="suave">Este modo aceita somente sessão OAuth. A lista de autorizações não comprova que o agente está consumindo a fila.</p>
     <label><input type="checkbox" checked={confirmar} disabled={ocupado||!agente.startsWith("oauth:")||!!tarefa} onChange={e=>setConfirmar(e.target.checked)}/> Autorizo a pesquisa deste produto pelo agente selecionado.</label>
     <button type="button" disabled={ocupado||!confirmar||!agente.startsWith("oauth:")||!!tarefa} onClick={()=>void executar(solicitar)}>Registrar solicitação MCP</button>
