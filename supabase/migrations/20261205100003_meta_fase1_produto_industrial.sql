@@ -62,7 +62,7 @@ revoke all privileges on table public.produto_loja_industrial from public, anon,
 -- Fase 2: diagnóstico privado do espelho, sem selecionar mestre nem modificar ERP.
 -- Reutiliza o vínculo direto e_esta_peca do grafo existente; equivalências são pistas.
 create function public.meta_diagnostico_espelho(p_loja uuid, p_produto uuid)
-returns jsonb language plpgsql stable security invoker set search_path = '' as $
+returns jsonb language plpgsql stable security invoker set search_path = '' as $meta_espelho$
 declare
   v public.produtos%rowtype;
   v_ativos bigint;
@@ -99,7 +99,7 @@ begin
     'vinculos_diretos_aprovados',v_pecas,'automacao_pausada',v_pausado,
     'bloqueios',to_jsonb(v_bloqueios),'escrita_liberada',false,
     'escopo','somente_espelho_local_sem_confirmacao_bling_nf_ou_porteiro');
-end $;
+end $meta_espelho$;
 revoke all on function public.meta_diagnostico_espelho(uuid,uuid) from public, anon, authenticated;
 grant execute on function public.meta_diagnostico_espelho(uuid,uuid) to service_role;
 
