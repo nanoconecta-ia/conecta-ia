@@ -30,14 +30,14 @@ export function precoPublicoAutorizado(loja: { modo_venda: string }): boolean {
  * Página informativa sem aplicação confirmada é incerta → noindex (não disputa busca).
  * Passa a indexável quando há oferta autorizada ou pelo menos uma aplicação aprovada.
  */
-export function deveIndexar(args: { precoAutorizado: boolean; aplicacoesAprovadas: number }): boolean {
-  return args.precoAutorizado || args.aplicacoesAprovadas > 0;
+export function deveIndexar(args: { precoAutorizado: boolean; aplicacoesAprovadas: number; autorizacaoSeoVerificada?: boolean }): boolean {
+  return args.autorizacaoSeoVerificada === true && (args.precoAutorizado || args.aplicacoesAprovadas > 0);
 }
 
 /** Faixa de anos legível a partir de ano_inicial/ano_final (sem inventar o que falta). */
 export function faixaAnos(a: Pick<ProdutoAplicacao, "ano_inicial" | "ano_final">): string | null {
   if (a.ano_inicial && a.ano_final) return a.ano_inicial === a.ano_final ? `${a.ano_inicial}` : `${a.ano_inicial}–${a.ano_final}`;
-  if (a.ano_inicial) return `${a.ano_inicial}+`;
+  if (a.ano_inicial) return `${a.ano_inicial} (fim não informado)`;
   if (a.ano_final) return `até ${a.ano_final}`;
   return null;
 }
@@ -47,20 +47,35 @@ export function faixaAnos(a: Pick<ProdutoAplicacao, "ano_inicial" | "ano_final">
  * Sem Offer quando o preço não é autorizado (nunca anuncia preço/estoque que a página não mostra).
  * Sem campos vazios (não inventa GTIN, imagem nem descrição).
  */
+/** Validação matemática GS1; não comprova titularidade nem substitui fonte aprovada. */
+export function gtinValido(g:unknown):g is string {
+ if(typeof g!=="string" || !/^\d+$/.test(g) || ![8,12,13,14].includes(g.length) || /^0+$/.test(g))return false;
+ let soma=0;
+ for(let i=g.length-2,peso=3;i>=0;i--,peso=peso===3?1:3)soma+=Number(g[i])*peso;
+ return (10-soma%10)%10===Number(g[g.length-1]);
+}
+function codigoUnico(codigos:readonly ProdutoCodigo[],tipo:ProdutoCodigo["tipo"]):string|null {
+ const valores=[...new Set(codigos.filter(c=>c.tipo===tipo&&c.valor.trim()&&c.coletado_em&&Number.isFinite(Date.parse(c.coletado_em))).map(c=>c.valor.trim()))];
+ return valores.length===1?valores[0]:null;
+}
 export function montarJsonLdProduto(args: {
   produto: Produto;
   url: string;
   imagemUrl?: string | null;
   precoAutorizado: boolean;
+  codigos?:readonly ProdutoCodigo[];
 }): Record<string, unknown> {
   const { produto, url, imagemUrl, precoAutorizado } = args;
   const ld: Record<string, unknown> = { "@context": "https://schema.org", "@type": "Product", name: produto.nome ?? undefined };
   if (produto.sku) ld.sku = produto.sku;
-  if (produto.gtin) ld.gtin = produto.gtin;
+  const gtin=codigoUnico(args.codigos??[],"ean");
+  if(gtinValido(gtin)&&gtin===produto.gtin)ld[`gtin${gtin.length}`]=gtin;
+  const mpn=codigoUnico(args.codigos??[],"fabricante");
+  if(mpn)ld.mpn=mpn;
   if (produto.marca) ld.brand = { "@type": "Brand", name: produto.marca };
   if (imagemUrl) ld.image = imagemUrl;
   if (produto.descricao) ld.description = produto.descricao;
-  if (precoAutorizado && produto.preco && produto.preco > 0) {
+  if (precoAutorizado && produto.preco && Number.isFinite(produto.preco) && produto.preco > 0 && produto.estoque!==null && Number.isFinite(produto.estoque)) {
     ld.offers = {
       "@type": "Offer",
       price: produto.preco,
@@ -93,17 +108,17 @@ export function descricaoAplicacao(pa: PaginaAplicacao): string | undefined {
 }
 
 /** Página de aplicação indexa só quando marcada indexável (o banco já exige status aprovado para isso). */
-export function deveIndexarAplicacao(pa: PaginaAplicacao): boolean {
-  return pa.aplicacao.pagina_indexavel === true;
+export function deveIndexarAplicacao(pa: PaginaAplicacao, autorizacaoSeoVerificada=false): boolean {
+  return autorizacaoSeoVerificada===true && pa.aplicacao.pagina_indexavel === true;
 }
 
-/** JSON-LD da aplicação: peça para um veículo, com OEM aprovados como mpn. Nunca com preço (catálogo informativo). */
+/** JSON-LD da aplicação: peça para um veículo, com MPN industrial aprovado (nunca OEM de outra identidade). Nunca com preço (catálogo informativo). */
 export function montarJsonLdAplicacao(args: { pa: PaginaAplicacao; url: string; imagemUrl?: string | null }): Record<string, unknown> {
   const { pa, url, imagemUrl } = args;
-  const oem = pa.codigos.filter((c: ProdutoCodigo) => c.tipo === "oem").map((c) => c.valor);
+  const mpn = codigoUnico(pa.codigos,"fabricante");
   const ld: Record<string, unknown> = { "@context": "https://schema.org", "@type": "Product", name: tituloAplicacao(pa), url };
   if (pa.produto.sku) ld.sku = pa.produto.sku;
-  if (oem.length) ld.mpn = oem;
+  if (mpn) ld.mpn = mpn;
   if (pa.produto.marca) ld.brand = { "@type": "Brand", name: pa.produto.marca };
   if (imagemUrl) ld.image = imagemUrl;
   const desc = descricaoAplicacao(pa);
