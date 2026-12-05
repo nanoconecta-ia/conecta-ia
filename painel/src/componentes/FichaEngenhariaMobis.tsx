@@ -1,16 +1,32 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
+import { perfisPublicos, coresDaFicha } from "../lib/maDisplayPerfil.ts";
 import { engenhariaPublica, periodoDocumentado, type EntradaEngenharia } from "../lib/maDisplayPublico.ts";
 import "./ma-display-engenharia.css";
 
 const abas = ["Ficha técnica","Aplicações","Referências OEM","Intercâmbio","EPC e documentação"] as const;
 const rotulos:Record<string,string>={fabricante:"Código do fabricante",ean:"EAN",sku:"SKU",oem:"OEM",similar:"Similar",substituto:"Substituto",antigo:"Código antigo"};
 /** R05: mesmo componente para ficha completa e retrátil. Nunca recebe RPC privada. */
-export function FichaEngenhariaMobis(props:EntradaEngenharia) {
+export function FichaEngenhariaMobis(props:EntradaEngenharia & {perfis?:unknown}) {
  const [aba,setAba]=useState(0);
  const d=engenhariaPublica(props);
+ const [contexto,setContexto]=useState<string|null>(null);
+ const perfis=props.previa===true?[]:perfisPublicos(props.perfis);
+ const fabricante=perfis.find(p=>p.tipo==="marca");
+ const montadoras=perfis.filter(p=>p.tipo==="montadora");
+ const ativo=montadoras.some(p=>p.nome===contexto)?contexto:null;
+ const cores=coresDaFicha(perfis,ativo);
+ const tokens={"--ma-context-accent":cores.accent,"--ma-context-deep":cores.deep,"--ma-context-soft":cores.soft} as CSSProperties;
  const refs=(rs:typeof d.oem)=>rs.length?<dl className="ma-eng-grade">{rs.map(r=><div key={r.tipo+":"+r.valor}><dt>{rotulos[r.tipo]}</dt><dd>{r.valor}</dd></div>)}</dl>:<p>Referências em validação.</p>;
- return <section className="ma-eng" aria-label="Engenharia de aplicações">
+ return <section className="ma-eng" style={tokens} aria-label="Engenharia de aplicações">
   <header><small>MA DISPLAY · NANO EPC BRASIL</small><h3>Engenharia de aplicações</h3><p>Catálogo informativo · confirme o veículo antes da montagem.</p></header>
+  {perfis.length>0&&<div className="ma-eng-contexto">
+    <p>Perfil visual: <strong>{ativo??fabricante?.nome??"Mobis"}</strong> · somente aparência</p>
+    <div role="group" aria-label="Identidade visual contextual">
+      <button type="button" aria-pressed={ativo===null} onClick={()=>setContexto(null)}>{fabricante?.nome??"Mobis"}</button>
+      {montadoras.map(p=><button key={p.nome} type="button" aria-pressed={ativo===p.nome} onClick={()=>setContexto(p.nome)}>{p.nome}</button>)}
+    </div>
+    <small>A escolha de cores não altera o fabricante da peça, o código ou as aplicações.</small>
+  </div>}
   <div className="ma-eng-abas" role="group" aria-label="Seções técnicas">{abas.map((a,i)=><button key={a} type="button" aria-pressed={aba===i} onClick={()=>setAba(i)}>{a}</button>)}</div>
   <div className="ma-eng-painel" aria-label={abas[aba]}>
    <h4>{abas[aba]}</h4>
