@@ -23,10 +23,15 @@ try{
   requests.push({path:u.pathname,method:req.method(),loja:u.searchParams.get('loja_id')});
   assert.equal(req.method(),'GET','Estúdio não deve gravar nem chamar IA');
   let body;
+  const headers={'access-control-allow-origin':'*','access-control-expose-headers':'content-range'};
   if(u.pathname==='/rest/v1/produtos'){
    assert.equal(u.searchParams.get('loja_id'),'eq.'+L);
    if(falharProxima){falharProxima=false;return route.fulfill({status:500,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:'erro sintético'})})}
-   body=u.searchParams.get('sku')==='eq.80692'?{id:'produto-sintetico',nome:'Produto de teste — DADOS SIMULADOS',sku:'80692',marca:'Marca de teste',gtin:null,descricao:'Descrição de demonstração. Não são dados reais do Bling.',preco:79.9,estoque:12,sincronizado_em:'2026-10-18T14:00:00Z',publicado:false}:null;
+   if(!u.searchParams.has('sku')){
+    assert.equal(u.searchParams.get('order'),'id.asc');
+    assert.match(req.headers().prefer??'',/count=exact/);
+    headers['content-range']='*/0'; body=[];
+   }else body=u.searchParams.get('sku')==='eq.80692'?{id:'produto-sintetico',nome:'Produto de teste — DADOS SIMULADOS',sku:'80692',marca:'Marca de teste',gtin:null,descricao:'Descrição de demonstração. Não são dados reais do Bling.',preco:79.9,estoque:12,sincronizado_em:'2026-10-18T14:00:00Z',publicado:false}:null;
   }else if(u.pathname==='/rest/v1/produto_imagens'){
    assert.equal(u.searchParams.get('loja_id'),'eq.'+L);assert.equal(u.searchParams.get('aprovada'),'eq.true');assert.equal(u.searchParams.get('produto_id'),'eq.produto-sintetico');body=[];
   }else if(u.pathname==='/rest/v1/taxonomia_nos')body=[{id:'no1',pai_id:null,nome:'Classificação DEMO',slug:'demo',ordem:1}];
@@ -34,7 +39,8 @@ try{
   else if(u.pathname==='/rest/v1/bling_categorias'){assert.equal(u.searchParams.get('loja_id'),'eq.'+L);body=[];}
   else if(['/rest/v1/montadoras','/rest/v1/modelos','/rest/v1/motores','/rest/v1/produto_aplicacoes'].includes(u.pathname)){body=[];}
   else throw Error('Endpoint inesperado '+u.pathname);
-  return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(body)});
+  if(u.pathname==='/rest/v1/produto_aplicacoes')headers['content-range']='*/0';
+  return route.fulfill({status:200,contentType:'application/json',headers,body:JSON.stringify(body)});
  });
  await mkdir(root+'evidencias-estudio',{recursive:true});
  for(const width of [1440,1024,768,390]){

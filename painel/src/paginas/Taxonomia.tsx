@@ -11,6 +11,8 @@ import { SincroniaBling } from "../componentes/SincroniaBling.tsx";
 import { conferir, type CategoriaBling, type Ligacao } from "../lib/taxonomiaBling.ts";
 import { eixoDaRaiz, indicePecas, pct, sinaisVeiculo, sugerirPeca, type NoPeca, type Sugestao, type TermoVeiculo } from "../lib/lentesTaxonomia.ts";
 import { AuditoriaVeicular } from "../componentes/AuditoriaVeicular.tsx";
+import { marcaPublicaMobis } from "../../../supabase/functions/_shared/loja/marca_mobis.ts";
+import { lerPaginasTaxonomia } from "../lib/paginacaoTaxonomia.ts";
 import "./taxonomia.css";
 
 type Produto = { id: string; sku: string | null; nome: string | null; marca: string | null; situacao: string | null; publicado: boolean; taxonomia_no_id: string | null };
@@ -79,6 +81,8 @@ function Indicador({ rotulo, valor, tom, nota }: { rotulo: string; valor: number
 /** Taxonomia por LENTES (issue #297): o mesmo catálogo visto por peça, por veículo, por marca e pela fila sem classificação. Somente leitura. */
 export function Taxonomia({ loja }: { loja: Loja }) {
   const [dados, setDados] = useState<Dados | null>(null);
+  const [erroLeitura, setErroLeitura] = useState(false);
+  const [recarregar, setRecarregar] = useState(0);
   const [lente, setLente] = useState<Lente>("pecas");
   const [sel, setSel] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
@@ -88,10 +92,15 @@ export function Taxonomia({ loja }: { loja: Loja }) {
 
   useEffect(() => {
     let vivo = true;
+    const cancelar = new AbortController();
+    setDados(null); setErroLeitura(false);
     void (async () => {
+      // StrictMode desmonta e remonta o efeito no mesmo ciclo: não iniciar a leitura descartada.
+      await Promise.resolve();
+      if (!vivo) return;
       const [n, p, b, cb, mo, md, mt, ap] = await Promise.all([
         supabase.from("taxonomia_nos").select("id, pai_id, nome, slug, ordem").eq("perfil_ramo", loja.perfil_ramo).order("ordem").order("nome"),
-        supabase.from("produtos").select("id, sku, nome, marca, situacao, publicado, taxonomia_no_id").eq("loja_id", loja.id).limit(10000),
+        lerPaginasTaxonomia<Produto>((inicio, fim) => supabase.from("produtos").select("id, sku, nome, marca, situacao, publicado, taxonomia_no_id", { count: "exact" }).eq("loja_id", loja.id).order("id").range(inicio, fim).abortSignal(cancelar.signal)),
         supabase.from("bling_categoria_taxonomia").select("bling_categoria_id, taxonomia_no_id").eq("loja_id", loja.id),
         supabase.from("bling_categorias").select("bling_id, nome, pai_bling_id").eq("loja_id", loja.id).limit(2000),
         supabase.from("montadoras").select("id, nome").order("nome"),
@@ -100,14 +109,15 @@ export function Taxonomia({ loja }: { loja: Loja }) {
         supabase.from("produto_aplicacoes").select("id", { count: "exact" }).eq("loja_id", loja.id).limit(1),
       ]);
       if (!vivo) return;
+      if ([n,b,cb,mo,md,mt,ap].some(r => r.error)) throw new Error("Não foi possível conferir a taxonomia.");
       setDados({
-        nos: (n.data ?? []) as No[], produtos: (p.data ?? []) as Produto[],
+        nos: (n.data ?? []) as No[], produtos: p,
         ligacoes: (b.data ?? []) as Ligacao[], categoriasBling: (cb.data ?? []) as CategoriaBling[],
         montadoras: (mo.data ?? []) as Montadora[], modelos: (md.data ?? []) as Modelo[], motores: (mt.data ?? []) as Motor[], aplicacoes: ap.count ?? 0,
       });
-    })();
-    return () => { vivo = false; };
-  }, [loja.id, loja.perfil_ramo]);
+    })().catch(() => { if (vivo) setErroLeitura(true); });
+    return () => { vivo = false; cancelar.abort(); };
+  }, [loja.id, loja.perfil_ramo, recarregar]);
 
   const v = useMemo(() => {
     if (!dados) return null;
@@ -137,7 +147,7 @@ export function Taxonomia({ loja }: { loja: Loja }) {
       return { ...m, modelos, citados: modelos.reduce((s, x) => s + x.citados, 0) };
     }).sort((a, b) => b.citados - a.citados || a.nome.localeCompare(b.nome, "pt-BR"));
     const motores = dados.motores.map((m) => ({ ...m, citados: porTermo.get(m.id) ?? 0 })).sort((a, b) => b.citados - a.citados || a.codigo.localeCompare(b.codigo));
-    const marcas = [...contar(dados.produtos, (p) => (p.marca ?? "").trim() || "Sem marca informada")].map(([nome, total]) => ({ nome, total })).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, "pt-BR"));
+    const marcas = [...contar(dados.produtos, (p) => ((loja.slug === "mobis" ? marcaPublicaMobis(p.marca) : p.marca) ?? "").trim() || "Sem marca informada")].map(([nome, total]) => ({ nome, total })).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, "pt-BR"));
     const total = dados.produtos.length, classificados = total - fila.length;
     return {
       raizes, raizesPeca, fila, veiculos, motores, marcas, total, classificados,
@@ -145,7 +155,7 @@ export function Taxonomia({ loja }: { loja: Loja }) {
       publicados: dados.produtos.filter((p) => p.publicado).length, semMarca: dados.produtos.filter((p) => !(p.marca ?? "").trim()).length,
       maxPeca: Math.max(1, ...raizesPeca.map((r) => r.produtos)), maxMarca: Math.max(1, ...marcas.map((m) => m.total)),
     };
-  }, [dados]);
+  }, [dados, loja.slug]);
 
   const conferencia = useMemo(() => (dados ? conferir(dados.nos, dados.categoriasBling, dados.ligacoes) : null), [dados]);
   const trilha = useMemo(() => caminhoAte(v?.raizesPeca ?? [], sel), [v, sel]);
@@ -165,7 +175,7 @@ export function Taxonomia({ loja }: { loja: Loja }) {
         <code className="janela-endereco">conecta.ia/taxonomia/{loja.perfil_ramo}/{lente}{lente === "pecas" ? trilha.map((t) => `/${t.slug}`).join("") : ""}</code>
       </div>
       <div className="janela-corpo">
-        {!dados || !v ? <p className="suave">Carregando…</p> : (
+        {erroLeitura ? <div role="alert"><p>Não foi possível conferir o espelho completo. Nenhum total parcial foi apresentado.</p><button className="sec" onClick={() => setRecarregar(x => x + 1)}>Tentar novamente</button></div> : !dados || !v ? <p className="suave">Carregando…</p> : (
           <>
             <header className="tx-hero">
               <Anel valor={pct(v.classificados, v.total)} />
@@ -259,7 +269,7 @@ export function Taxonomia({ loja }: { loja: Loja }) {
 
             {lente === "marcas" && (
               <section className="tx-painel" role="tabpanel" aria-label="Marcas">
-                <p className="tx-aviso">Marca do cadastro no Bling (campo estruturado). {v.semMarca} produto(s) sem marca informada.</p>
+                <p className="tx-aviso">Marca comercial agrupada pelas equivalências autorizadas da Mobis; o valor original do Bling é preservado. {v.semMarca} produto(s) sem marca informada. Inclui registros históricos do espelho.</p>
                 <ul className="tx-ranking">
                   {v.marcas.map((m) => (
                     <li key={m.nome} className={m.nome === "Sem marca informada" ? "tx-atencao" : ""}>
