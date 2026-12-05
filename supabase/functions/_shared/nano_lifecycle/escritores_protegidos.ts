@@ -78,9 +78,18 @@ export function aplicarWebhookProtegido(admin:RpcServidor,loja:string,execucao:s
  * RPC CAS experimental deve validar fence e comparar snapshot NA MESMA transação. */
 export function cadastroEspelhoProtegido(admin:RpcServidor,loja:string,execucao:string,bling:PortaBling|undefined,db:ClienteDados,item:ItemExecucao,estado:string){
  if(estado!=="confirmada"||item.operacao!=="bling.produtos.alterar"||!item.produto_id||!item.alvo||!bling||bling.simulado)return Promise.resolve({estado:"reconciliar"} as const);
- return comReservaEspelho(admin,loja,execucao,r=>sincronizarEspelhoCadastro(bling,db,loja,item,estado,async(antes,patch)=>{
+ return comReservaEspelho(admin,loja,execucao,async r=>{
+ let incerto=false;
+ const resultado=await sincronizarEspelhoCadastro(bling,db,loja,item,estado,async(antes,patch)=>{
   if(antes.loja_id!==loja||antes.id!==item.produto_id||String(antes.bling_id)!==item.alvo||antes.situacao!=="A")throw Error("CAS fora do escopo");
   const esperado=Object.fromEntries(["sincronizado_em",...Object.keys(patch)].map(k=>[k,antes[k]??null]));
-  return await rpc(admin,"nano_lifecycle_cadastro_cas",{...fence(r),p_produto:item.produto_id,p_bling_id:item.alvo,p_sku:antes.sku,p_antes:esperado,p_patch:patch})===true;
- }));
+  try{
+   const confirmado=await rpc(admin,"nano_lifecycle_cadastro_cas",{...fence(r),p_produto:item.produto_id,p_bling_id:item.alvo,p_sku:antes.sku,p_antes:esperado,p_patch:patch});
+   if(typeof confirmado!=="boolean")throw Error("resposta CAS ambígua");
+   return confirmado;
+  }catch(e){incerto=true;throw e}
+ });
+ if(incerto||resultado.espelho_gravado&&!resultado.sincronizado)throw Error("CAS requer reconciliação");
+ return resultado;
+ });
 }

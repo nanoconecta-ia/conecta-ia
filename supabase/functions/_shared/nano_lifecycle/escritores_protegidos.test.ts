@@ -63,3 +63,15 @@ test("cadastro confirmado usa CAS por RPC e nunca update direto quando snapshot 
  assert.equal(r.estado,"executado");if(r.estado==="executado"){assert.equal(r.resultado.sincronizado,false);assert.equal(r.resultado.espelho_gravado,false)}
  const cas=f.chamadas.find(x=>x.nome==="nano_lifecycle_cadastro_cas");assert.ok(cas);assert.deepEqual(cas.args.p_patch,{marca:"Teste"});assert.deepEqual(cas.args.p_antes,{sincronizado_em:row.sincronizado_em,marca:null});
 });
+
+test("CAS com resposta incerta não encerra reserva nem confirma gravação",async()=>{
+ const f=fixture();const original=f.admin.rpc;f.admin.rpc=async(nome,args)=>{
+  if(nome==="nano_lifecycle_cadastro_cas"){f.chamadas.push({nome,args});return {data:null,error:"transporte"}}
+  return original(nome,args);
+ };
+ const row={id:"p",loja_id:L,bling_id:"123",sku:"SKU",situacao:"A",sincronizado_em:"2026-12-01T00:00:00Z",marca:null};
+ const db={from(){const q={select(){return q},eq(){return q},async maybeSingle(){return {data:row,error:null}},update(){throw Error("escrita direta proibida")}};return q}};
+ const item={produto_id:"p",alvo:"123",operacao:"bling.produtos.alterar",campos:["marca"],depois:{marca:"Teste"}};
+ const r=await cadastroEspelhoProtegido(f.admin,L,A,{simulado:false,ler:async()=>({status:200,corpo:{data:{id:123,codigo:"SKU",situacao:"A",marca:"Teste"}}})} as any,db,item as any,"confirmada");
+ assert.deepEqual(r,{estado:"reconciliar"});assert.ok(!f.chamadas.some(x=>x.nome==="nano_lifecycle_encerrar_reserva"));
+});
