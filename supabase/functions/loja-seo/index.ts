@@ -6,6 +6,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { normalizarHost, SLUG_RE } from "../_shared/loja/publica.ts";
 import { responderSeo } from "../_shared/seo/rotas.ts";
+import { dominioSeoAutorizado } from "../_shared/loja/meta_publicacao_informativa.ts";
 import { skuDoCaminho } from "../_shared/seo/url.ts";
 import { slugAplicacaoValido, projetarAplicacaoLegada, type AplicacaoSeo } from "../_shared/seo/aplicacao.ts";
 import type { ImagemPublica, LojaSeo, PoliticasPublicas, ProdutoSeo } from "../_shared/seo/dados.ts";
@@ -51,7 +52,7 @@ Deno.serve(async (req) => {
     const { data: pol } = await sb.from("loja_politicas").select("razao_social, cnpj, endereco, telefone, email_contato, garantia_legal_dias, arrependimento_dias, garantia_texto, troca_devolucao_texto, entrega_texto, privacidade_texto, termos_texto").eq("loja_id", l.id).eq("status", "aprovada").maybeSingle();
     // META: a privacidade REST ainda não foi homologada. Mobis permanece em prévia SEO.
     // Acesso por slug também é prévia, mesmo quando existe domínio cadastrado.
-    const dominioSeo = l.slug==="mobis" || !host ? null : doms?.[0]?.dominio ?? null;
+    const dominioSeo = dominioSeoAutorizado(l.slug,!!host,doms?.[0]?.dominio ?? null);
     const loja: LojaSeo = { nome: l.nome, slug: l.slug, ativa: true, dominio: dominioSeo, whatsapp: l.whatsapp ?? null, politicas: (pol as PoliticasPublicas | null) ?? null };
 
     if(!loja.dominio && (caminho==="/feed/merchant.xml" || /^\/sitemap(?:-\d+)?\.xml$/.test(caminho))){
