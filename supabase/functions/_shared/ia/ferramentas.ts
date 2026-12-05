@@ -2,7 +2,8 @@
 // nem publicado. Plugins entram por `chamar_plugin`, que respeita ativo, capacidade e risco LOW (ver plugin.ts).
 import type { Ferramenta } from "./claude.ts";
 import { chamarPlugin, type PluginRegistro } from "./plugin.ts";
-import { BASES, CAMPOS_ENRIQUECIMENTO, REGIMES, TIPOS_ANO, TIPOS_FONTE, proporAplicacao, proporCodigo, proporEnriquecimento, proporImagem, TIPOS_CODIGO, type AdminRpc } from "./escrita.ts";
+import { adminPropostaMcp, donoMcp } from "../agente/fila_plugin_mcp.ts";
+import { BASES, CAMPOS_ENRIQUECIMENTO, REGIMES, TIPOS_ANO, TIPOS_FONTE, proporAplicacao, proporCodigo, proporEnriquecimento, TIPOS_CODIGO, type AdminRpc } from "./escrita.ts";
 import { escolherProvedorBusca } from "./provedor_busca.ts";
 import type { ConfigSearxng } from "./searxng.ts";
 import type { ConfigFirecrawl } from "./firecrawl.ts";
@@ -144,10 +145,12 @@ export async function executarFerramenta(nome: string, entrada: unknown, c: Cont
       const r = await chamarPlugin(p, await c.credencial(p.id), txt(e.capacidade), e.entrada ?? {}, c.fetch);
       return r.ok ? { dados_do_plugin_a_conferir: r.dados } : { erro: r.erro };
     }
-    case "propor_enriquecimento": return proporEnriquecimento(c.admin, c.lojaId, e);
-    case "propor_codigo": return proporCodigo(c.admin, c.lojaId, e);
-    case "propor_aplicacao": return proporAplicacao(c.admin, c.lojaId, e);
-    case "propor_imagem": return proporImagem(c.admin, c.lojaId, e);
+    // O chat legado não possui credencial/reserva MCP própria. Nunca converte
+    // um SKU dito na conversa em autorização de proposta.
+    case "propor_enriquecimento": return proporEnriquecimento(adminPropostaMcp(c.admin,c.lojaId,donoMcp(c.conector??{}),e,true),c.lojaId,e);
+    case "propor_codigo": return proporCodigo(adminPropostaMcp(c.admin,c.lojaId,donoMcp(c.conector??{}),e,true),c.lojaId,e);
+    case "propor_aplicacao": return proporAplicacao(adminPropostaMcp(c.admin,c.lojaId,donoMcp(c.conector??{}),e,true),c.lojaId,e);
+    case "propor_imagem": return {erro:"Proposta de imagem exige fluxo autorizado com identidade da reserva; indisponível no chat legado."};
     case "buscar_dados_tecnicos_web": {
       const provedor = escolherProvedorBusca(c);
       if (!provedor) return SEM_PROVEDOR();
