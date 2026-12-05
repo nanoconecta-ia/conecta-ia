@@ -101,11 +101,18 @@ concluir(){ psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select 
 propor(){ psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select public.mcp_propor_reserva('$A','$1','$T',$2,'codigo_propor',jsonb_build_object('p_loja','$A','p_produto','$P','p_tipo','oem','p_valor','TESTE549-OEM','p_fonte','catálogo sintético','p_confianca',0.8))"; }
 erro_json(){ [[ "$1" == *'"erro"'* ]] || { echo "FALHOU: esperava recusa: $1"; exit 1; }; }
 ok_json(){ [[ "$1" == *'"ok": true'* ]] || { echo "FALHOU: esperava sucesso: $1"; exit 1; }; }
+# META: nenhuma proposta MCP avulsa, mesmo com SKU/UUID existentes.
+avulsa=$(psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select public.mcp_propor_reserva('$A','$D1',null,null,'codigo_propor',jsonb_build_object('p_loja','$A','p_produto','$P','p_tipo','oem','p_valor','META-AVULSA','p_fonte','fixture','p_confianca',0.4))")
+erro_json "$avulsa"
+afirma 'META: avulsa MCP não persistiu' "$(sql "select count(*) from public.produto_codigos where produto_id='$P' and valor='META-AVULSA'")" 0
 ok_json "$(claim "$A" "$D1" "$T" "$P" 'TESTE-549/')"
 sql "select public.enriquecimento_propor('$A','$P','peso_kg','1'::jsonb,'documento avulso',0.8)" >/dev/null
 erro_json "$(concluir "$D1" 1 propostas)"
 erro_json "$(propor "$D2" 1)"
 erro_json "$(propor "$D1" 2)"
+snapshot_errado=$(psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select public.mcp_propor_reserva('$A','$D1','$T',1,'codigo_propor',jsonb_build_object('p_loja','$A','p_produto','$P','p_bling_id','DIVERGENTE','p_sku','TESTE-549/','p_tipo','oem','p_valor','META-SNAPSHOT-ERRADO','p_fonte','fixture','p_confianca',0.4))")
+erro_json "$snapshot_errado"
+afirma 'META: snapshot divergente não persistiu' "$(sql "select count(*) from public.produto_codigos where produto_id='$P' and valor='META-SNAPSHOT-ERRADO'")" 0
 sql "update public.produtos set sku='TESTE-549-MUDOU' where id='$P'" >/dev/null
 erro_json "$(propor "$D1" 1)"
 sql "update public.produtos set sku='TESTE-549/' where id='$P'" >/dev/null
