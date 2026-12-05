@@ -2,14 +2,14 @@
 .ma-eng{min-width:0;max-width:100%;margin:14px 0;border:1px solid #48525b;border-radius:12px;background:#1f2327;color:#f5f7f9;overflow:hidden}
 .ma-eng>header{padding:16px;background:#30373e;border-left:4px solid #e2181a}
 .ma-eng>header small{font-size:.72rem;letter-spacing:.08em;font-weight:750;color:#dbe2e8}
-.ma-eng>header h3{margin:5px 0;font-size:1.12rem;color:#fff}
+.ma-eng>header .ma-eng-titulo{margin:5px 0;font-size:1.12rem;color:#fff}
 .ma-eng p{font-size:.88rem;line-height:1.5;color:#d7dce1;margin:8px 0;overflow-wrap:anywhere}
 .ma-eng-abas{display:flex;flex-wrap:wrap;gap:5px;padding:10px;border-bottom:1px solid #48525b}
 .ma-eng-abas button{min-height:44px;padding:8px 12px;border:1px solid #79838d;background:#282e34;color:#fff;border-radius:6px;cursor:pointer;font:inherit;font-size:.84rem}
 .ma-eng-abas button[aria-pressed=true]{background:#fff;color:#1f2327;border-color:#fff;font-weight:700}
 .ma-eng-abas button:focus-visible{outline:3px solid #ff8687;outline-offset:2px}
 .ma-eng-painel{padding:14px;min-width:0}
-.ma-eng-painel h4{margin:0 0 12px;color:#fff;font-size:1rem}
+.ma-eng-painel .ma-eng-subtitulo{margin:0 0 12px;color:#fff;font-size:1rem}
 .ma-eng-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:8px;margin:8px 0}
 .ma-eng-grade div,.ma-eng-aplicacoes li{padding:10px;border:1px solid #59636d;border-radius:7px;background:#292f35;min-width:0;overflow-wrap:anywhere}
 .ma-eng-grade dt,.ma-eng-aplicacoes small{font-size:.78rem;color:#dbe2e8}
