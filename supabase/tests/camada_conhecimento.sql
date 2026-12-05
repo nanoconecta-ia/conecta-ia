@@ -183,6 +183,9 @@ declare l uuid:='c9000000-0000-0000-0000-0000000000c1'; outra uuid:='c9000000-00
  mod uuid:='b2000000-0000-0000-0000-0000000000a1';
  tokens jsonb:='{"accent":"#164d80","deep":"#112e4e","soft":"#eaf1f8","extra":"privado"}'; d jsonb; r text;
 begin
+ -- A fixture anterior não preenchia a situação comercial; o portão exige A.
+ update public.produtos set situacao='A' where id=p and loja_id=l;
+ update public.lojas set ativa=true where id=l;
  insert into public.usuarios_loja(loja_id,user_id,papel) values(l,u,'lojista');
  insert into public.perfis_visuais(loja_id,escopo_tipo,escopo_id,nome,tokens_cor,contraste_validado,aprovado,aprovado_por,aprovado_em,logotipo_url)
  values(l,'marca',fab,'Candidato sintético',tokens,true,true,u,now(),'https://example.invalid/privado'),
