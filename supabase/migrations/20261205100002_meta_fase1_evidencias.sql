@@ -39,10 +39,10 @@ comment on table public.evidencias
 
 -- RLS: evidências técnicas são globais (leitura por qualquer autenticado)
 alter table public.evidencias enable row level security;
-create policy evidencias_ver on public.evidencias
-  for select to authenticated using (true);
-create policy evidencias_publicas on public.evidencias
-  for select to anon using (status = 'confirmada');
+
+-- Gate META: acesso exclusivamente pelo backend autorizado. Não conceder acesso
+-- direto a tabelas de pesquisa, rascunhos, evidências ou auditoria.
+revoke all privileges on table public.evidencias from public, anon, authenticated;
 
 -- =============================================================================
 -- DOWN
