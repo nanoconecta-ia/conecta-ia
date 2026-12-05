@@ -1,7 +1,7 @@
 // Adaptadores de provedor: convertem o formato canônico (blocos no estilo Messages API) de/para cada API.
 // Canônico: mensagem {role, content: string | Bloco[]}; tool_use {id,nome,input}; tool_result {tool_use_id,content}.
 // Nunca registram chave nem corpo de erro. Erros viram IaErro com mensagem genérica.
-import { IaErro, type Bloco, type Ferramenta, type Mensagem } from "./tipos.ts";
+import { IaErro, exigirInferenciaPermitida, type Bloco, type Ferramenta, type Mensagem } from "./tipos.ts";
 import { urlPublicaSegura } from "./plugin.ts";
 
 export type ProvedorId = "claude" | "gemini" | "compativel_openai";
@@ -22,6 +22,7 @@ function erroHttp(status: number, corpo = ""): IaErro {
   return new IaErro(502, "O provedor de IA devolveu um erro.");
 }
 async function enviar(f: typeof fetch, url: string, headers: Record<string, string>, corpo: unknown): Promise<unknown> {
+  exigirInferenciaPermitida();
   let r: Response;
   try {
     r = await f(url, { method: "POST", redirect: "manual", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(TEMPO_MS) });

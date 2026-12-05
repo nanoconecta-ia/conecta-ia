@@ -5,7 +5,7 @@ import { AJUDA_LOJISTA, intencaoLojista } from "../_shared/intencoes.ts";
 import { decifrar } from "../_shared/cripto.ts";
 import { configFirecrawlDaLoja } from "../_shared/ia/firecrawl.ts";
 import { chaveiroPlataforma } from "../_shared/plataforma.ts";
-import { conversar, IaErro, type Mensagem } from "../_shared/ia/claude.ts";
+import { conversar, IaErro, modoMcpOnly, type Mensagem } from "../_shared/ia/claude.ts";
 import { executarFerramenta, FERRAMENTAS, SISTEMA } from "../_shared/ia/ferramentas.ts";
 import { configSearxngOuNulo } from "../_shared/ia/searxng.ts";
 import { dadosSupabase } from "../_shared/conector/dados.ts";
@@ -41,6 +41,8 @@ Deno.serve(async (req) => {
   const lojaId = typeof c?.loja_id === "string" ? c.loja_id : "";
   const { data: loja } = await usuario.from("lojas").select("id, nome").eq("id", lojaId).maybeSingle();
   if (!loja) return json({ erro: "Loja não encontrada." }, 404);
+  const exclusivo = modoMcpOnly();
+  if (exclusivo && (c.acao === "chat_perguntar" || c.acao === "chat_qr_perguntar")) return json({ erro: "MCP_ONLY: utilize a fila MCP autorizada.", codigo: "mcp_only" }, 403);
 
   if (typeof c.acao === "string" && c.acao.startsWith("chat_")) {
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -56,6 +58,7 @@ Deno.serve(async (req) => {
 
   // Só metadados da loja visível ao JWT. Nenhum cofre, decriptação, teste de chave ou chamada ao provedor.
   if (c.acao === "provedores") {
+    if (exclusivo) return json({ provedores: [], verificado: true, mcp_only: true });
     const colunas = "provedor, ativa, principal, modelo, base_url, limite_mensal_tokens, tokens_mes, mes_ref";
     let r = await usuario.from("loja_chaves_ia").select(`${colunas}, failover`).eq("loja_id", loja.id);
     // Antes da migração do provedor gratuito a coluna `failover` não existe: lista sem ela em vez de derrubar a lista inteira.
@@ -101,7 +104,8 @@ Deno.serve(async (req) => {
   let provedor;
   try { provedor = validarProvedor(c.provedor); }
   catch { return json({ erro: "Provedor inválido.", codigo: "provedor_invalido" }, 400); }
-  const { data: kRows, error: erroChave } = c.sem_ia === true
+  if (exclusivo && provedor) return json({ erro: "MCP_ONLY: provedor interno desativado.", codigo: "mcp_only" }, 403);
+  const { data: kRows, error: erroChave } = exclusivo || c.sem_ia === true
     ? { data: null, error: null }
     : await sb.rpc("ia_chave_ativa", { p_loja: loja.id, ...(provedor ? { p_provedor: provedor } : {}) });
   const k = (kRows as { provedor: "claude" | "gemini" | "compativel_openai" | "openai"; cifrada: string; modelo: string | null; limite: number | null; tokens_mes: number; base_url: string | null }[] | null)?.[0];

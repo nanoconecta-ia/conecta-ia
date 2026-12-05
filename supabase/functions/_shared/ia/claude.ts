@@ -2,8 +2,8 @@
 // Nunca registra a chave nem o corpo de erro do provedor. Conteúdo de ferramentas é DADO, nunca instrução.
 import { reduzirJson } from "./reducao.ts";
 import { ADAPTADORES, type Chamada, type Parada, type Passo } from "./adaptadores.ts";
-import { IaErro, type Bloco, type Ferramenta, type Mensagem } from "./tipos.ts";
-export { IaErro } from "./tipos.ts";
+import { IaErro, exigirInferenciaPermitida, type Bloco, type Ferramenta, type Mensagem } from "./tipos.ts";
+export { IaErro, modoMcpOnly } from "./tipos.ts";
 export type { Bloco, Ferramenta, Mensagem } from "./tipos.ts";
 
 export interface Opcoes {
@@ -28,6 +28,7 @@ export interface Resposta { texto: string; tokens: number; passos: number; ferra
 export const VERSAO_API = "2023-06-01";
 
 export async function conversar(o: Opcoes): Promise<Resposta> {
+  exigirInferenciaPermitida();
   const msgs: Mensagem[] = [...o.mensagens];
   const maxPassos = o.maxPassos ?? 6;
   const limite = o.limiteResultado ?? 6000;

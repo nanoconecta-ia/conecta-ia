@@ -2,7 +2,7 @@ import { categoriaDoStatus, linhaLog, novoRequestId, type LatenciaProvedor } fro
 // Fluxo persistente isolado do modo legado. Dependências injetadas para testes sem credenciais.
 import { chaveiroPlataforma } from "../plataforma.ts";
 import { decifrar } from "../cripto.ts";
-import { conversar, IaErro, type Mensagem } from "../ia/claude.ts";
+import { conversar, IaErro, modoMcpOnly, type Mensagem } from "../ia/claude.ts";
 import type { AdaptadorStream } from "../ia/adaptadores_stream.ts";
 import { modeloDaChave, validarProvedor, type ProvedorChat } from "./provedores.ts";
 import { FERRAMENTAS_CATALOGO, REGRA_CATALOGO } from "./catalogo_leitura.ts";
@@ -38,6 +38,8 @@ const resultado = (corpo: unknown, status = 200) => ({ corpo, status });
 const uuid = (x: unknown) => typeof x === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x);
 export async function atenderChat(c: Record<string, any>, ctx: ChatContexto) {
  const { usuario, admin, loja, userId } = ctx;
+ const exclusivo = modoMcpOnly(ctx.get);
+ if (exclusivo && (c.acao === "chat_perguntar" || c.acao === "chat_qr_perguntar")) return resultado({ erro: "MCP_ONLY: utilize a fila MCP autorizada.", codigo: "mcp_only" }, 403);
  const { data: flags, error: flagsError } = await usuario.from("recursos_efetivos").select("codigo, ativo").eq("loja_id", loja.id);
  if (flagsError || !Array.isArray(flags)) return resultado({ erro: "Não foi possível verificar os recursos do chat." }, 503);
  if (c.antes != null && (typeof c.antes !== "string" || !/^\d{4}-\d{2}-\d{2}T[0-9:.+-]+Z?$/.test(c.antes) || !Number.isFinite(Date.parse(c.antes)) || !uuid(c.antes_id))) return resultado({ erro: "Cursor inválido." }, 400);
@@ -53,10 +55,11 @@ export async function atenderChat(c: Record<string, any>, ctx: ChatContexto) {
     && typeof aux.modelo === "string" && aux.modelo.length > 0 && aux.modelo.length <= 120
     && urlAuxiliarPermitida(aux.base_url) && cotaAuxiliarPermitida(aux);
   return error ? resultado({ erro: "Preparação do histórico ainda não instalada." }, 503) : resultado({
-    streaming: true, persistente: ativo("chat_persistente"), bling: ativo("chat_consulta_bling"),
+    streaming: !exclusivo, persistente: ativo("chat_persistente"), bling: ativo("chat_consulta_bling"),
     leitura_administrativa: ativo("chat_leitura_administrativa"), retencao_dias: config.chat_retencao_dias,
-    fallback_free_disponivel: configFallbackFree(ctx.get, loja.id) !== null,
-    fallback_auxiliar_disponivel: auxiliarConfigurado,
+    fallback_free_disponivel: !exclusivo && configFallbackFree(ctx.get, loja.id) !== null,
+    fallback_auxiliar_disponivel: !exclusivo && auxiliarConfigurado,
+    mcp_only: exclusivo,
     versao: "chat_operacional_v1",
   });
  }

@@ -722,6 +722,7 @@ function AssistenteMcpPiloto(props: AssistenteProps) {
   </div>;
 }
 export function Assistente(props: AssistenteProps) {
+  if (import.meta.env.VITE_NANO_MCP_ONLY === "1") return <NanoMcpFirst key={props.loja.id} lojaId={props.loja.id}/>;
   return import.meta.env.VITE_NANO_MCP_FIRST === "1"
     ? <AssistenteMcpPiloto key={props.loja.id} {...props}/>
     : <AssistenteLegado {...props}/>;

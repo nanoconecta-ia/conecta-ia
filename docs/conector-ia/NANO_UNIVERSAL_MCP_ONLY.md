@@ -1,0 +1,7 @@
+# Nano Universal MCP Only — incremento 1 (PR #578)
+
+Apenas branch de homologação, sem deploy, migração, infraestrutura ou contratação. Ativação opt-in por NANO_MCP_ONLY=1 no runtime de todas as Edge Functions relevantes e VITE_NANO_MCP_ONLY=1 no build LAB. Ausência ou 0 mantém legado; configuração de servidor inválida falha fechada. Variável de frontend não é autoridade de segurança.
+
+O runtime bloqueia chat interno/QR, configuração/teste de provedores, chat alternativo e adaptadores LLM normais e SSE. Preserva perguntas determinísticas do assistente, rotas estruturadas sem LLM, OAuth, fila, Porteiro, S18 e aprovação humana. Remoção de configurações legadas continua possível por rota administrativa; nenhuma chave é apagada automaticamente. O build exclusivo não oferece seletor legado nem formulário de chaves. Não é firewall de rede nem prova de inexistência de cobrança em outras aplicações. Testes somente sintéticos.
+
+Próximos incrementos: executor único transacional por loja (a trava atual é por credencial); registro universal baseado em sessões OAuth reais, sem confiar em nome/modelo declarado; Estúdio responsivo com 12 raízes e estado canônico; testes de colisão/isolamento, troca explícita e homologação de cada cliente. Antigravity/CIMD, Qwen, Kimi, clientes locais NVIDIA/Llama não são homologados por este incremento. Nenhuma troca automática. Manter migrações históricas intactas; nova migração somente via CLI em ambiente descartável. A flag desligada preserva a regressão; reversão não pode reativar inferência em produção sem autorização.

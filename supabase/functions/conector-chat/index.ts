@@ -6,12 +6,14 @@ import { dadosSupabase } from "../_shared/conector/dados.ts";
 import { ADAPTADORES_STREAM } from "../_shared/ia/adaptadores_stream.ts";
 import { configFirecrawlDaLoja } from "../_shared/ia/firecrawl.ts";
 import { autenticar, blingLeitura, CORS, decifrarComChaveiro, json } from "../_shared/conector/edge.ts";
+import { modoMcpOnly } from "../_shared/ia/tipos.ts";
 import type { PluginRegistro } from "../_shared/ia/plugin.ts";
 
 Deno.serve(async (req) => {
   const c = await req.clone().json().catch(() => ({}));
   const s = await autenticar(req, c?.loja_id);
   if (s instanceof Response) return s;
+  if (modoMcpOnly()) return json({ erro: "MCP_ONLY: utilize a fila MCP autorizada.", codigo: "mcp_only" }, 403);
   let decifrar;
   try { decifrar = await decifrarComChaveiro(s); } catch { return json({ erro: "Conexão de IA ainda não configurada no servidor." }, 503); }
   const bling = await blingLeitura(s);

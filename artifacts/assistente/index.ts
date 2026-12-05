@@ -193,7 +193,16 @@ class IaErro extends Error {
     }
 }
 
-return { temAnexo: temAnexo, IaErro: IaErro };
+function modoMcpOnly(get) {
+    const runtime = globalThis;
+    const valor = get ? get("NANO_MCP_ONLY") : runtime.Deno?.env.get("NANO_MCP_ONLY") ?? runtime.process?.env?.NANO_MCP_ONLY;
+    return valor !== undefined && valor !== "0";
+}
+function exigirInferenciaPermitida() {
+    if (modoMcpOnly()) throw new IaErro(403, "MCP_ONLY: inferência interna desativada. Utilize agente MCP autorizado.");
+}
+
+return { temAnexo: temAnexo, IaErro: IaErro, modoMcpOnly: modoMcpOnly, exigirInferenciaPermitida: exigirInferenciaPermitida };
 })();
 
 // ---------- supabase/functions/_shared/ia/busca.ts ----------
@@ -786,7 +795,7 @@ return { urlPublicaSegura: urlPublicaSegura, permissaoAtivacaoPlugin: permissaoA
 
 // ---------- supabase/functions/_shared/ia/adaptadores.ts ----------
 const __m11 = (() => {
-const { IaErro: IaErro } = __m6;
+const { IaErro: IaErro, exigirInferenciaPermitida: exigirInferenciaPermitida } = __m6;
 const { urlPublicaSegura: urlPublicaSegura } = __m12;
 const paradaGemini = (f)=>f === "MAX_TOKENS" ? "limite_tamanho" : f && /SAFETY|RECITATION|BLOCKLIST|PROHIBITED|SPII|OTHER/i.test(f) ? "bloqueado" : undefined;
 const paradaClaude = (f)=>f === "max_tokens" ? "limite_tamanho" : f === "refusal" ? "bloqueado" : undefined;
@@ -799,6 +808,7 @@ function erroHttp(status, corpo = "") {
     return new IaErro(502, "O provedor de IA devolveu um erro.");
 }
 async function enviar(f, url, headers, corpo) {
+    exigirInferenciaPermitida();
     let r;
     try {
         r = await f(url, {
@@ -1098,10 +1108,11 @@ return { paradaGemini: paradaGemini, paradaClaude: paradaClaude, paradaOpenAI: p
 const __m9 = (() => {
 const { reduzirJson: reduzirJson } = __m10;
 const { ADAPTADORES: ADAPTADORES } = __m11;
-const { IaErro: IaErro } = __m6;
+const { IaErro: IaErro, exigirInferenciaPermitida: exigirInferenciaPermitida } = __m6;
 
 const VERSAO_API = "2023-06-01";
 async function conversar(o) {
+    exigirInferenciaPermitida();
     const msgs = [
         ...o.mensagens
     ];
@@ -1195,7 +1206,7 @@ async function conversar(o) {
     };
 }
 
-return { IaErro: __m6.IaErro, VERSAO_API: VERSAO_API, conversar: conversar };
+return { IaErro: __m6.IaErro, modoMcpOnly: __m6.modoMcpOnly, VERSAO_API: VERSAO_API, conversar: conversar };
 })();
 
 // ---------- supabase/functions/_shared/busca_segura/imagem_original.ts ----------
@@ -10542,7 +10553,7 @@ const __m61 = (() => {
 const { categoriaDoStatus: categoriaDoStatus, linhaLog: linhaLog, novoRequestId: novoRequestId } = __m52;
 const { chaveiroPlataforma: chaveiroPlataforma } = __m8;
 const { decifrar: decifrar } = __m2;
-const { conversar: conversar, IaErro: IaErro } = __m9;
+const { conversar: conversar, IaErro: IaErro, modoMcpOnly: modoMcpOnly } = __m9;
 const { modeloDaChave: modeloDaChave, validarProvedor: validarProvedor } = __m58;
 const { FERRAMENTAS_CATALOGO: FERRAMENTAS_CATALOGO, REGRA_CATALOGO: REGRA_CATALOGO } = __m62;
 const { avisoTroca: avisoTroca, FERRAMENTAS_FREE: FERRAMENTAS_FREE, PROVEDOR_FREE: PROVEDOR_FREE, podeTrocarParaFree: podeTrocarParaFree, SISTEMA_FREE: SISTEMA_FREE, URL_FREE: URL_FREE } = __m63;
@@ -10585,6 +10596,11 @@ const resultado = (corpo, status = 200)=>({
 const uuid = (x)=>typeof x === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x);
 async function atenderChat(c, ctx) {
     const { usuario, admin, loja, userId } = ctx;
+    const exclusivo = modoMcpOnly(ctx.get);
+    if (exclusivo && (c.acao === "chat_perguntar" || c.acao === "chat_qr_perguntar")) return resultado({
+        erro: "MCP_ONLY: utilize a fila MCP autorizada.",
+        codigo: "mcp_only"
+    }, 403);
     const { data: flags, error: flagsError } = await usuario.from("recursos_efetivos").select("codigo, ativo").eq("loja_id", loja.id);
     if (flagsError || !Array.isArray(flags)) return resultado({
         erro: "Não foi possível verificar os recursos do chat."
@@ -10600,13 +10616,14 @@ async function atenderChat(c, ctx) {
         return error ? resultado({
             erro: "Preparação do histórico ainda não instalada."
         }, 503) : resultado({
-            streaming: true,
+            streaming: !exclusivo,
             persistente: ativo("chat_persistente"),
             bling: ativo("chat_consulta_bling"),
             leitura_administrativa: ativo("chat_leitura_administrativa"),
             retencao_dias: config.chat_retencao_dias,
-            fallback_free_disponivel: configFallbackFree(ctx.get, loja.id) !== null,
-            fallback_auxiliar_disponivel: auxiliarConfigurado,
+            fallback_free_disponivel: !exclusivo && configFallbackFree(ctx.get, loja.id) !== null,
+            fallback_auxiliar_disponivel: !exclusivo && auxiliarConfigurado,
+            mcp_only: exclusivo,
             versao: "chat_operacional_v1"
         });
     }
@@ -11483,7 +11500,7 @@ return { FERRAMENTAS_PROPOSTA_BLING: FERRAMENTAS_PROPOSTA_BLING, FERRAMENTAS_PES
 
 // ---------- supabase/functions/_shared/ia/adaptadores_stream.ts ----------
 const __m72 = (() => {
-const { IaErro: IaErro, temAnexo: temAnexo } = __m6;
+const { IaErro: IaErro, temAnexo: temAnexo, exigirInferenciaPermitida: exigirInferenciaPermitida } = __m6;
 const { urlPublicaSegura: urlPublicaSegura } = __m12;
 const { paradaClaude: paradaClaude, paradaGemini: paradaGemini, paradaOpenAI: paradaOpenAI } = __m11;
 const TEMPO_MS = 60_000;
@@ -11592,6 +11609,7 @@ async function* lerEventosSse(corpo, sinal, inatividadeMs = TEMPO_MS) {
     }
 }
 async function abrirEventos(c, url, headers, corpo, sinal) {
+    exigirInferenciaPermitida();
     if (sinal?.aborted) throw new IaErro(499, "cancelado");
     const f = c.fetch ?? fetch;
     const ms = c.inatividadeMs ?? TEMPO_MS;
@@ -12078,7 +12096,7 @@ const { AJUDA_LOJISTA: AJUDA_LOJISTA, intencaoLojista: intencaoLojista } = __m1;
 const { decifrar: decifrar } = __m2;
 const { configFirecrawlDaLoja: configFirecrawlDaLoja } = __m4;
 const { chaveiroPlataforma: chaveiroPlataforma } = __m8;
-const { conversar: conversar, IaErro: IaErro } = __m9;
+const { conversar: conversar, IaErro: IaErro, modoMcpOnly: modoMcpOnly } = __m9;
 const { executarFerramenta: executarFerramenta, FERRAMENTAS: FERRAMENTAS, SISTEMA: SISTEMA } = __m13;
 const { configSearxngOuNulo: configSearxngOuNulo } = __m7;
 const { dadosSupabase: dadosSupabase } = __m50;
@@ -12131,6 +12149,11 @@ Deno.serve(async (req)=>{
     if (!loja) return json({
         erro: "Loja não encontrada."
     }, 404);
+    const exclusivo = modoMcpOnly();
+    if (exclusivo && (c.acao === "chat_perguntar" || c.acao === "chat_qr_perguntar")) return json({
+        erro: "MCP_ONLY: utilize a fila MCP autorizada.",
+        codigo: "mcp_only"
+    }, 403);
     if (typeof c.acao === "string" && c.acao.startsWith("chat_")) {
         const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), {
             auth: {
@@ -12164,6 +12187,11 @@ Deno.serve(async (req)=>{
         }
     }
     if (c.acao === "provedores") {
+        if (exclusivo) return json({
+            provedores: [],
+            verificado: true,
+            mcp_only: true
+        });
         const colunas = "provedor, ativa, principal, modelo, base_url, limite_mensal_tokens, tokens_mes, mes_ref";
         let r = await usuario.from("loja_chaves_ia").select(`${colunas}, failover`).eq("loja_id", loja.id);
         if (r.error) r = await usuario.from("loja_chaves_ia").select(colunas).eq("loja_id", loja.id);
@@ -12270,7 +12298,11 @@ Deno.serve(async (req)=>{
             codigo: "provedor_invalido"
         }, 400);
     }
-    const { data: kRows, error: erroChave } = c.sem_ia === true ? {
+    if (exclusivo && provedor) return json({
+        erro: "MCP_ONLY: provedor interno desativado.",
+        codigo: "mcp_only"
+    }, 403);
+    const { data: kRows, error: erroChave } = exclusivo || c.sem_ia === true ? {
         data: null,
         error: null
     } : await sb.rpc("ia_chave_ativa", {

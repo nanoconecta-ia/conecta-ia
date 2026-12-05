@@ -6,7 +6,7 @@
 // ATENÇÃO — verificação: tudo aqui foi testado SOMENTE com corpos SSE falsos (fixtures escritas a partir do formato documentado
 // de cada API) e fetch simulado. NÃO foi testado contra o serviço real de nenhum provedor (não há chave). Antes de ligar em
 // produção, rodar uma chamada real por provedor e comparar o Passo com o do adaptador não-streaming.
-import { IaErro, temAnexo, type Bloco, type Mensagem } from "./tipos.ts";
+import { IaErro, temAnexo, exigirInferenciaPermitida, type Bloco, type Mensagem } from "./tipos.ts";
 import { urlPublicaSegura } from "./plugin.ts";
 import { paradaClaude, paradaGemini, paradaOpenAI, type Chamada, type Parada, type Passo, type ProvedorId } from "./adaptadores.ts";
 
@@ -94,6 +94,7 @@ async function* lerEventosSse(corpo: ReadableStream<Uint8Array>, sinal: AbortSig
 
 // ------------------------------------------------------------------------------------------------ requisição
 async function abrirEventos(c: ChamadaStream, url: string, headers: Record<string, string>, corpo: unknown, sinal?: AbortSignal): Promise<{ eventos: AsyncGenerator<EventoSse>; encerrar: () => void }> {
+  exigirInferenciaPermitida();
   if (sinal?.aborted) throw new IaErro(499, "cancelado");
   const f = c.fetch ?? fetch;
   const ms = c.inatividadeMs ?? TEMPO_MS;
