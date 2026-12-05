@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import {test} from "node:test";
+import {contraste,perfisPublicos,coresDaFicha,PERFIL_MOBIS} from "./maDisplayPerfil.ts";
+const mahle={tipo:"marca",nome:"MAHLE",accent:"#164d80",deep:"#112e4e",soft:"#eaf1f8"};
+const hyundai={tipo:"montadora",nome:"Hyundai",accent:"#002c5f",deep:"#071c38",soft:"#e9eff8"};
+const kia={tipo:"montadora",nome:"Kia",accent:"#344951",deep:"#111d24",soft:"#e9eef0"};
+test("R05 valida contraste das paletas de referência",()=>{assert.equal(perfisPublicos([mahle,hyundai,kia,{tipo:"montadora",nome:"Mitsubishi",accent:"#b82032",deep:"#741421",soft:"#faeaec"}]).length,4);assert.ok(contraste("#ffffff",PERFIL_MOBIS.accent)>=4.5)});
+test("não aceita CSS, URL, tipos desconhecidos nem baixo contraste",()=>{assert.deepEqual(perfisPublicos([{...mahle,accent:"url(evil)"},{...mahle,deep:"#ffffff"},{...mahle,soft:"#000000"},{...mahle,tipo:"loja"}]),[])});
+test("seleção contextual não modifica identidade e tem fallback seguro",()=>{const p=perfisPublicos([mahle,hyundai,kia]);assert.equal(coresDaFicha(p,null).accent,mahle.accent);assert.equal(coresDaFicha(p,"Hyundai").accent,hyundai.accent);assert.equal(coresDaFicha(p,"Não homologada").accent,mahle.accent);assert.deepEqual(coresDaFicha([],null),PERFIL_MOBIS);assert.equal(p[0].nome,"MAHLE")});
+test("projeção remove metadados privados e duplicatas",()=>{assert.deepEqual(perfisPublicos([{...mahle,aprovado_por:"privado",logotipo_url:"privado"},mahle]),[mahle])});
