@@ -26,10 +26,10 @@ export function ProdutoPublico({ slug, sku }: { slug: string; sku: string }) {
     let vivo = true;
     setFicha(null);setPaginasVeiculos([]);setPoliticasMobis(null);setWhatsappMobis(null);
     fetch(`${SUPABASE_URL}/functions/v1/loja-publica`, {
-      method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_CHAVE_PUBLICAVEL }, body: JSON.stringify({ slug, sku, q: sku }),
+      method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_CHAVE_PUBLICAVEL }, body: JSON.stringify({ slug, sku, q: sku, referencia_exata: true }),
     }).then((r) => r.json()).then((j) => {
+      if (!vivo || j?.loja?.slug!==slug) return;
       const produto = (j?.produtos ?? []).find((p: Produto) => p.sku === sku);
-      if (!vivo) return;
       if (slug === MOBIS.slug) {
         setPoliticasMobis(j?.politicas ?? null);
         setWhatsappMobis(j?.loja?.whatsapp ?? null);
@@ -39,9 +39,9 @@ export function ProdutoPublico({ slug, sku }: { slug: string; sku: string }) {
       if (produto && (j?.ficha || (slug === MOBIS.slug && (produto as Produto & { consulta_previa?: boolean }).consulta_previa === true))) {
         const consulta = (produto as Produto & { em_estoque?:boolean|null;consulta_previa?:boolean }).em_estoque;
         const previa = (produto as Produto & { consulta_previa?:boolean }).consulta_previa;
-        setFicha({ produto: { ...produto, preco: consulta === true && !previa ? produto.preco : null },
-          veiculos: j?.ficha?.veiculos ?? [], especificacoes: !previa && Array.isArray(j?.ficha?.especificacoes) ? j.ficha.especificacoes : [], fotos: slug === MOBIS.slug ? [produto.imagem,...(Array.isArray(j?.ficha?.fotos)?j.ficha.fotos:[])].filter((v):v is string=>typeof v==="string") : undefined });
-        setPaginasVeiculos(((j.paginas_aplicacao?.[sku] ?? []) as PaginaVeiculo[])
+        setFicha({ produto: { ...produto, preco: slug!==MOBIS.slug && consulta === true && !previa ? produto.preco : null },
+          veiculos: !previa && Array.isArray(j?.ficha?.veiculos) ? j.ficha.veiculos : [], especificacoes: !previa && Array.isArray(j?.ficha?.especificacoes) ? j.ficha.especificacoes : [], fotos: slug === MOBIS.slug ? [produto.imagem,...(Array.isArray(j?.ficha?.fotos)?j.ficha.fotos:[])].filter((v):v is string=>typeof v==="string") : undefined });
+        setPaginasVeiculos(((previa ? [] : j.paginas_aplicacao?.[sku] ?? []) as PaginaVeiculo[])
           .filter(a => a.status === "aprovado" && a.indexavel === true));
       }
     }).catch(() => undefined); // sem ficha, a página mostra só o cabeçalho e o contato
