@@ -9,6 +9,7 @@ import { podeConsultarAplicacao, projetarAplicacaoLegada } from "../_shared/seo/
 import { cabecalhoIpConfigurado, guardarPublico, portaViaRpc, segredoDoLimite } from "../_shared/limite/publico.ts";
 import { aplicacaoCombinaMobis, textoSimples, montarBanners, montarVitrine, normalizarHost, veiculosDaFicha, opcoesVeiculo, produtosDoTipo, produtosDoVeiculo, SLUG_RE, TIPOS_VEICULO, tiposDoVeiculo, type Aplicacao } from "../_shared/loja/publica.ts";
 
+import { facetasMarcaMobis, marcaPublicaMobis, marcasBrutasDaSelecao } from "../_shared/loja/marca_mobis.ts";
 import { montarCascata } from "../_shared/loja/cascata.ts";
 import { especificacoesPublicas, type EspecificacaoPublica } from "../_shared/loja/publica.ts";
 
@@ -95,7 +96,7 @@ Deno.serve(async (req) => {
         // adaptador ainda não recebe essa prova, logo não pode declarar indexável.
         // Não alterar status, SKU, visibilidade da ficha ou aprovação existente.
         status: app.status, indexavel: false,
-        sku_pai: p.sku, marca: p.marca, categoria: no?.nome ?? null,
+        sku_pai: p.sku, marca: loja.slug === "mobis" ? marcaPublicaMobis(p.marca ?? null) : p.marca, categoria: no?.nome ?? null,
         codigo_oem: textoSimples(app.codigo_oem, 160), restricao: textoSimples(app.restricao, 500), contraindicacao: textoSimples(app.contraindicacao, 500),
         fotos: (imgs ?? []).map((i: { url: string }) => i.url),
         preco: null, estoque: null, whatsapp,
@@ -142,9 +143,11 @@ Deno.serve(async (req) => {
 
   // Faceta baseada em marca comercial do cadastro público, não equivalência OEM.
   const {data: marcasBrutas} = loja.slug === "mobis" ? await sb.rpc("marcas_publicas_da_loja",{p_loja:loja.id}) : {data:[]};
-  const marcas_publicas: string[] = Array.isArray(marcasBrutas)?marcasBrutas.filter((m:unknown):m is string=>typeof m==="string"&&m.length>0&&m.length<=120):[];
+  const marcasValidas: string[] = Array.isArray(marcasBrutas)?marcasBrutas.filter((m:unknown):m is string=>typeof m==="string"&&m.length>0&&m.length<=120):[];
+  const marcas_publicas = loja.slug === "mobis" ? facetasMarcaMobis(marcasValidas) : marcasValidas;
   const marcaSolicitada = loja.slug === "mobis" && c?.marca !== undefined && c.marca !== "";
-  if(marcaSolicitada && (typeof c.marca!=="string" || !marcas_publicas.includes(c.marca)))
+  const marcasFiltro = marcaSolicitada ? marcasBrutasDaSelecao(marcasValidas,c.marca) : [];
+  if(marcaSolicitada && !marcasFiltro.length)
     return json({erro:"Marca não disponível no catálogo público."},400);
 
   let consulta = sb.from("produtos").select("nome, sku, preco, estoque, marca, descricao_curta, sincronizado_em, publicado, exibicao_teste, taxonomia_no_id", { count: "exact" })
@@ -152,7 +155,7 @@ Deno.serve(async (req) => {
   consulta = modoPreviaCatalogo
     ? consulta.eq("exibicao_teste", true).eq("situacao", "A")
     : consulta.eq("publicado", true).eq("situacao", "A");
-  if(marcaSolicitada) consulta=consulta.eq("marca",c.marca);
+  if(marcaSolicitada) consulta=consulta.in("marca",marcasFiltro);
   consulta = consulta.order("nome").order("id").range((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA - 1);
   // Espelho de códigos: apenas vínculos realmente aprovados podem levar a um
   // produto; candidato ou pendente não serve como atalho de correspondência.
@@ -263,6 +266,7 @@ Deno.serve(async (req) => {
     [l.sku, categoriaPorNo.get(l.taxonomia_no_id ?? "") ?? null]));
   const produtos = montarVitrine((linhas ?? []).map((l: Record<string, unknown>) => ({
     ...l,
+    marca: loja.slug==="mobis" && typeof l.marca==="string" ? marcaPublicaMobis(l.marca) : l.marca,
     preco: suprimirPreco ? null : l.preco,
     estoque: suprimirPreco ? null : l.estoque,
     imagem: imagens.get(String(l.sku)) ?? null,
