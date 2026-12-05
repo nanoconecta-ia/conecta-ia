@@ -212,16 +212,6 @@ export const HANDLERS: Record<string, Handler> = {
     if(!dono)return {erro:"Reserva exige credencial de plugin MCP autenticada."};
     return reivindicarPluginMcpIndividual(c.admin,c.lojaId,dono,{tarefa_id:e.tarefa_id,produto_id:e.produto_id,sku:e.sku});
   },
-  "conecta.enriquecimento.contexto_tecnico": async (e, c) => {
-    const dono = donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null});
-    if(!dono)return {ok:false,erro:"Contexto exige credencial MCP autenticada."};
-    const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if(typeof e.tarefa_id!=="string"||!uuid.test(e.tarefa_id)||typeof e.produto_id!=="string"||!uuid.test(e.produto_id)||typeof e.sku!=="string"||!e.sku.trim()||e.sku.length>80||!Number.isInteger(e.tentativa)||e.tentativa<1||e.tentativa>3)
-      return {ok:false,erro:"Identificadores ou tentativa inválidos."};
-    const r=await c.admin.rpc("meta_contexto_reserva",{p_loja:c.lojaId,p_dono:dono,p_tarefa:e.tarefa_id,p_produto:e.produto_id,p_sku:e.sku,p_tentativa:e.tentativa});
-    if(r.error||!r.data||typeof r.data!=="object")return {ok:false,erro:"Contexto técnico não confirmado."};
-    return r.data;
-  },
   "conecta.enriquecimento.concluir": async (e, c) => {
     const dono = donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null});
     if(!dono)return {erro:"Conclusão exige credencial de plugin MCP autenticada."};
