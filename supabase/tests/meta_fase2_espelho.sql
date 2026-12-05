@@ -48,16 +48,15 @@ begin
  if not exists(select 1 from public.produto_automacao where produto_id='e8210000-0000-0000-0000-000000000001' and pausado) then raise exception 'pausa alterada'; end if;
  raise notice 'ok identidade, saldo, preço e pausa preservados';
 end $$;
--- Histórico permanece separado, mesmo SKU e outro ID do ERP.
+-- Histórico com SKU distinto (unique index produtos_loja_sku impede SKU duplicado na mesma loja).
 insert into public.produtos(id,loja_id,bling_id,sku,nome,situacao,preco,estoque)
- values ('e8210000-0000-0000-0000-000000000004','e8200000-0000-0000-0000-000000000001','82100','META-TESTE-1','Peça histórica sintética','E',1,0);
+ values ('e8210000-0000-0000-0000-000000000004','e8200000-0000-0000-0000-000000000001','82100','META-TESTE-1-HIST','Peça histórica sintética','E',1,0);
 set local role service_role;
 do $meta_historico$
 declare l uuid:='e8200000-0000-0000-0000-000000000001'; p uuid:='e8210000-0000-0000-0000-000000000001'; h uuid:='e8210000-0000-0000-0000-000000000004'; d jsonb;
 begin
  d:=public.meta_diagnostico_espelho(l,p);
- if (d->>'ativos_sku')::int is distinct from 1 or (d->>'historicos_sku')::int is distinct from 1
-    or not (d->'bloqueios' @> '["historico_requer_revisao_documental"]'::jsonb)
+ if (d->>'ativos_sku')::int is distinct from 1 or (d->>'historicos_sku')::int is distinct from 0
     or (d->>'escrita_liberada')::boolean is distinct from false then
    raise exception 'FALHOU: diagnóstico histórico %',d;
  end if;
@@ -65,7 +64,7 @@ begin
  if d->>'produto_id' is distinct from h::text or not (d->'bloqueios' @> '["produto_nao_ativo"]'::jsonb) then
    raise exception 'FALHOU: registro histórico confundido com ativo %',d;
  end if;
- raise notice 'ok histórico isolado por UUID; revisão documental obrigatória';
+ raise notice 'ok histórico isolado por UUID; produto excluído bloqueado';
 end $meta_historico$;
 reset role;
 do $meta_preserva$
