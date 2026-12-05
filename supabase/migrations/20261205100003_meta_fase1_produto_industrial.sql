@@ -103,9 +103,60 @@ end $meta_espelho$;
 revoke all on function public.meta_diagnostico_espelho(uuid,uuid) from public, anon, authenticated;
 grant execute on function public.meta_diagnostico_espelho(uuid,uuid) to service_role;
 
+
+-- Fase 3: matriz privada de aplicações documentadas, por produto físico.
+-- BR exige versão BR e mercado da aplicação BR ou não explicitado; conflito fica à revisão.
+-- Motor isolado não é prova de versão, e nenhum intercâmbio propaga aplicações.
+create function public.meta_matriz_aplicacoes(p_loja uuid, p_produto uuid)
+returns jsonb language sql stable security invoker set search_path = '' as $meta_matriz$
+  with alvo as (
+    select id, taxonomia_no_id from public.produtos
+    where loja_id=p_loja and id=p_produto
+  ), diretas as (
+    select distinct pp.peca_id
+    from alvo p join public.produto_pecas_ref pp on pp.produto_id=p.id and pp.loja_id=p_loja
+    join public.pecas_ref pr on pr.id=pp.peca_id
+    where pp.relacao='e_esta_peca' and pp.status='aprovado' and pr.status='aprovado'
+  ), linhas as (
+    select a.id, a.peca_id, a.versao_id, a.motor_id,
+      case when a.status<>'aprovado' or a.versao_id is null then 'revisao'
+           when a.motor_id is not null and (mt.status is distinct from 'aprovado' or not exists (
+             select 1 from public.versao_motor vm where vm.versao_id=a.versao_id and vm.motor_id=a.motor_id and vm.status='aprovado'
+               and (a.periodo_inicio is null or vm.periodo_inicio is null or a.periodo_inicio>=vm.periodo_inicio)
+               and (a.periodo_fim is null or vm.periodo_fim is null or a.periodo_fim<=vm.periodo_fim)
+           )) then 'revisao'
+           when a.mercado is not null and upper(btrim(a.mercado))<>upper(btrim(v.mercado)) then 'revisao'
+           when upper(btrim(v.mercado))='BR' then 'brasil'
+           else 'internacional' end as grupo,
+      jsonb_build_object('aplicacao_id',a.id,'peca_id',a.peca_id,'versao_id',a.versao_id,
+        'montadora',m.nome,'modelo',mo.nome,'geracao',g.ordem,'versao',v.nome_comercial,
+        'mercado_versao',v.mercado,'mercado_aplicacao',a.mercado,
+        'motor',mt.codigo,'motor_variante',mt.variante,'cilindrada_cc',mt.cilindrada_cc,
+        'combustivel',mt.combustivel,'injecao',mt.sistema_injecao,'emissoes',mt.sistema_emissoes,
+        'ano_inicio_catalogo',a.periodo_inicio,'ano_fim_catalogo',a.periodo_fim,
+        'status',a.status,'fonte_id',a.fonte_id,'confianca',a.confianca) as item
+    from diretas d join public.pecas_aplicacoes_tecnicas a on a.peca_id=d.peca_id
+    left join public.versoes v on v.id=a.versao_id
+    left join public.geracoes g on g.id=v.geracao_id
+    left join public.modelos mo on mo.id=g.modelo_id
+    left join public.montadoras m on m.id=mo.montadora_id
+    left join public.motores mt on mt.id=a.motor_id
+  )
+  select jsonb_build_object('encontrado',exists(select 1 from alvo),
+    'categoria_id',(select taxonomia_no_id from alvo),
+    'brasil',coalesce((select jsonb_agg(item order by id) from linhas where grupo='brasil'),'[]'::jsonb),
+    'internacional',coalesce((select jsonb_agg(item order by id) from linhas where grupo='internacional'),'[]'::jsonb),
+    'revisao',coalesce((select jsonb_agg(item order by id) from linhas where grupo='revisao'),'[]'::jsonb),
+    'escrita_liberada',false,'publicacao_liberada',false,
+    'escopo','diagnostico_privado_sem_propagacao_de_equivalencias')
+$meta_matriz$;
+revoke all on function public.meta_matriz_aplicacoes(uuid,uuid) from public, anon, authenticated;
+grant execute on function public.meta_matriz_aplicacoes(uuid,uuid) to service_role;
+
 -- =============================================================================
 -- DOWN
 -- =============================================================================
+-- drop function if exists public.meta_matriz_aplicacoes(uuid,uuid);
 -- drop function if exists public.meta_diagnostico_espelho(uuid,uuid);
 -- drop policy if exists produto_loja_ind_ver on public.produto_loja_industrial;
 -- drop table if exists public.produto_loja_industrial;
