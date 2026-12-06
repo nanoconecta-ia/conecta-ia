@@ -114,7 +114,7 @@ begin
  if p_tentativa is null then
   insert into private.mcp_concessao_consumos(loja_id,agente,dia,produto_id,concessao_id) values(p_loja,p_dono,(now() at time zone 'America/Sao_Paulo')::date,p_produto,concessao) on conflict do nothing;
  end if;
- return jsonb_build_object('ok',true,'vazio',false,'tarefa_id',t.id,'tipo',t.tipo,'tentativa',t.tentativas,'prazo_em',prazo,
+ return jsonb_build_object('ok',true,'contrato_aplicacao','meta-c2-recibo-v1','vazio',false,'tarefa_id',t.id,'tipo',t.tipo,'tentativa',t.tentativas,'prazo_em',prazo,
  'produto',jsonb_build_object('id',p.id,'bling_id',p.bling_id,'sku',p.sku,'nome',p.nome,'situacao',p.situacao,'taxonomia_no_id',p.taxonomia_no_id,'sincronizado_em',p.sincronizado_em),
  'orientacao','Conferir identidade no Bling; somente propostas com fontes. Nunca alterar ERP, preço, estoque ou publicar.');
 end $$;
