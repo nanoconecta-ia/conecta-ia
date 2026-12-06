@@ -25,8 +25,12 @@ jobs:
       PGDATABASE: conecta_teste
     steps:
       - uses: actions/checkout@v4
-      - name: Aplicar schema de base descartavel
-        run: bash supabase/tests/rodar_local.sh tests/meta_fonte_finalidade_br_candidata.sql
+      - name: Aplicar schema anterior a P2 no banco descartavel
+        run: |
+          set -euo pipefail
+          echo 'b63bdcca26bb4a41e029b30a49a3c706749e4587f8b138dd4b447b95f282c1f2  supabase/migrations/20261206122818_meta_p2_concessoes_efetivas.sql' | sha256sum --check
+          mv 'supabase/migrations/20261206122818_meta_p2_concessoes_efetivas.sql' "$RUNNER_TEMP/meta-p2-up.sql"
+          bash supabase/tests/rodar_local.sh tests/meta_fonte_finalidade_br_candidata.sql
       - name: Identificar banco descartavel do runner
         run: |
           set -euo pipefail
@@ -50,13 +54,9 @@ jobs:
           test -s /tmp/meta-rpc-base.sql
           psql -XqAt -v ON_ERROR_STOP=1 -c "select oid,proowner,proacl,md5(pg_get_functiondef(oid)) from pg_proc where oid in ('public.mcp_reservar_tarefa_individual(uuid,text,uuid,uuid,text,integer,boolean)'::regprocedure,'public.mcp_propor_reserva(uuid,text,uuid,integer,text,jsonb)'::regprocedure) order by oid" > /tmp/meta-rpc-base.estado
           psql -XqAt -v ON_ERROR_STOP=1 -c "select md5(coalesce((select jsonb_agg(to_jsonb(p) order by p.id)::text from public.produtos p),'[]')||coalesce((select jsonb_agg(to_jsonb(t) order by t.id)::text from public.enriquecimento_tarefas t),'[]'))" > /tmp/meta-dados-base.estado
-      - name: Instalar somente candidatos no banco descartavel
+      - name: Instalar migration P2 no banco descartavel
         run: |
-          psql -Xq -1 -v ON_ERROR_STOP=1 \
-            -f docs/conector-ia/porteiro-concessoes/INFRA_META_555_581.sql \
-            -f docs/conector-ia/porteiro-concessoes/ESCOPO_META_581.sql \
-            -f docs/conector-ia/porteiro-concessoes/RESERVA_META_555_581.sql \
-            -f docs/conector-ia/porteiro-concessoes/APLICACAO_EVIDENCIA_META_581.sql
+          psql -Xq -1 -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/meta-p2-up.sql"
       - name: Controle negativo de identificacao do banco
         run: |
           set -euo pipefail
@@ -78,18 +78,13 @@ jobs:
           cmp /tmp/meta-dados-base.estado /tmp/meta-dados-down.estado
           test "$(psql -XqAt -v ON_ERROR_STOP=1 -c "select (to_regclass('private.mcp_concessoes') is null and to_regclass('private.mcp_concessao_alvos') is null and to_regclass('private.mcp_concessao_consumos') is null)::text")" = true
           echo 'ok META DOWN: RPCs, OIDs, owners, ACL e dados canônicos preservados'
-          psql -Xq -1 -v ON_ERROR_STOP=1 \
-            -f docs/conector-ia/porteiro-concessoes/INFRA_META_555_581.sql \
-            -f docs/conector-ia/porteiro-concessoes/ESCOPO_META_581.sql \
-            -f docs/conector-ia/porteiro-concessoes/RESERVA_META_555_581.sql \
-            -f docs/conector-ia/porteiro-concessoes/APLICACAO_EVIDENCIA_META_581.sql
-          echo 'ok META UP: candidatos reinstalados sem histórico'
+          psql -Xq -1 -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/meta-p2-up.sql"
+          echo 'ok META UP: migration P2 reinstalada sem histórico'
       - name: Executar privacidade SQL e contrato integrado sem recriar funcoes
         run: |
           set -euo pipefail
           psql -Xq -v ON_ERROR_STOP=1 -f scripts/tests/meta-privacidade-gate.sql
-          sed '/^\\ir ..\/..\/docs\/conector-ia\/porteiro-concessoes\//d' supabase/tests/meta_concessao_integrada_candidata.sql > /tmp/meta-concessao-integrada.sql
-          psql -Xq -v ON_ERROR_STOP=1 -f /tmp/meta-concessao-integrada.sql
+          psql -Xq -v ON_ERROR_STOP=1 -f supabase/tests/meta_concessao_integrada_candidata.sql
       - name: Executar GTIN integridade multiloja e historico
         run: psql -Xq -v ON_ERROR_STOP=1 -f supabase/tests/meta_concessao_integridade_complementar.sql
       - name: Executar validade de credenciais MCP OAuth
@@ -136,79 +131,29 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.19.0'
-      - name: Gerar migration independente pelo CLI fixado
+      - name: Verificar bytes da migration versionada
         run: |
           set -euo pipefail
-          test "$GITHUB_ACTIONS" = true
-          test "$PGHOST" = localhost
-          test "$PGDATABASE" = conecta_teste
-          # Criar o arquivo em workspace temporário sem vínculo com projeto hospedado.
-          mkdir -p "$RUNNER_TEMP/meta-p2-migration"
-          cd "$RUNNER_TEMP/meta-p2-migration"
-          npx --yes supabase@2.122.1 --version
-          npx --yes supabase@2.122.1 init
-          test ! -e supabase/.temp/project-ref
-          npx --yes supabase@2.122.1 migration new --help
-          npx --yes supabase@2.122.1 migration new meta_p2_concessoes_efetivas
-          mapfile -t arquivos < <(find supabase/migrations -maxdepth 1 -type f -name '*_meta_p2_concessoes_efetivas.sql')
-          test "${#arquivos[@]}" = 1
-          arquivo="${arquivos[0]}"
-          destino="$GITHUB_WORKSPACE/$arquivo"
-          test ! -e "$destino"
-          {
-            echo '-- Implementação independente do GPT, candidata a reconciliação com #581.'
-            echo '-- Gerada a partir dos quatro SQL aprovados no CI isolado; sem deploy.'
-            for nome in INFRA_META_555_581 ESCOPO_META_581 RESERVA_META_555_581 APLICACAO_EVIDENCIA_META_581; do
-              printf '\n-- Origem: %s.sql\n' "$nome"
-              cat "$GITHUB_WORKSPACE/docs/conector-ia/porteiro-concessoes/$nome.sql"
-              printf '\n'
-            done
-          } > "$arquivo"
-          cp "$arquivo" "$destino"
-          printf '%s\n' "$destino" > "$RUNNER_TEMP/meta-p2-migration-path"
-          sha256sum "$destino"
-      - name: Converter teste integrado para exigir objetos instalados
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("supabase/tests/meta_concessao_integrada_candidata.sql")
-          s = p.read_text(encoding="utf-8")
-          linhas = s.splitlines(keepends=True)
-          includes = [x for x in linhas if x.startswith(r"\ir ../../docs/conector-ia/porteiro-concessoes/")]
-          assert len(includes) == 4, "esperadas quatro minutas"
-          guarda = """do $$begin
-           if to_regclass('private.mcp_concessoes') is null
-           or to_regclass('private.mcp_concessao_alvos') is null
-           or to_regclass('private.mcp_concessao_consumos') is null
-           or to_regprocedure('public.mcp_concessao_confirmar(uuid,uuid,text,jsonb,text[],integer,integer)') is null
-           or to_regprocedure('private.meta_aplicacao_evidencia(uuid,uuid,uuid,integer,text,jsonb)') is null
-           then raise exception 'Migration de concessões não instalada'; end if;
-          end $$;
-          """
-          s = s.replace(includes[0], guarda)
-          for x in includes[1:]:
-              s = s.replace(x, "")
-          assert r"\ir " not in s
-          p.write_text(s, encoding="utf-8")
-          PY
-      - name: Provar migration gerada com todas as suites SQL existentes
+          echo 'b63bdcca26bb4a41e029b30a49a3c706749e4587f8b138dd4b447b95f282c1f2  supabase/migrations/20261206122818_meta_p2_concessoes_efetivas.sql' | sha256sum --check
+          if grep -q '^\\ir ' supabase/tests/meta_concessao_integrada_candidata.sql; then
+            echo 'FALHOU: teste integrado ainda cria minutas'; exit 1
+          fi
+      - name: Provar migration versionada com todas as suites SQL existentes
         run: bash supabase/tests/rodar_local.sh
       - name: Portao privacidade e concorrencia com migration instalada
         run: |
           set -euo pipefail
           psql -Xq -v ON_ERROR_STOP=1 -f scripts/tests/meta-privacidade-gate.sql
           bash supabase/tests/meta_concessao_concorrencia_efetiva.sh
-      - name: Exportar migration e teste convertido para reconciliacao
+      - name: Exportar migration versionada e teste para reconciliacao
         if: always()
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/meta-p2-entrega"
-          if test -f "$RUNNER_TEMP/meta-p2-migration-path"; then
-            cp "$(cat "$RUNNER_TEMP/meta-p2-migration-path")" "$RUNNER_TEMP/meta-p2-entrega/"
-            cp supabase/tests/meta_concessao_integrada_candidata.sql "$RUNNER_TEMP/meta-p2-entrega/"
-            cd "$RUNNER_TEMP/meta-p2-entrega"
-            sha256sum *.sql > SHA256SUMS
-          fi
+          cp 'supabase/migrations/20261206122818_meta_p2_concessoes_efetivas.sql' "$RUNNER_TEMP/meta-p2-entrega/"
+          cp supabase/tests/meta_concessao_integrada_candidata.sql "$RUNNER_TEMP/meta-p2-entrega/"
+          cd "$RUNNER_TEMP/meta-p2-entrega"
+          sha256sum *.sql > SHA256SUMS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
