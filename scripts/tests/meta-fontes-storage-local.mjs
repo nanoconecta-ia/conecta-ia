@@ -65,7 +65,7 @@ console.log("ok META fontes Storage: 3 objetos sintéticos, 2 lojas, buckets pri
 // O processo psql privilegiado é fixture do laboratório, NÃO adaptador de produção.
 const db=new URL(cfg.DB_URL);
 assert.ok(["postgresql:","postgres:"].includes(db.protocol)&&["127.0.0.1","localhost"].includes(db.hostname)&&db.port==="54322"&&db.pathname==="/postgres"&&!db.search&&!db.hash);
-const {execFile}=await import("node:child_process");
+const {execFile,spawn}=await import("node:child_process");
 const {promisify}=await import("node:util");
 const exec=promisify(execFile);
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -88,7 +88,7 @@ await sql("insert into private.meta_fonte_visual_ativo(loja_id,id,original_sha25
 let leitura=0;
 const receipt=()=>sql("select count(*) from public.auditoria where loja_id="+quote(A)+" and acao='fonte_visual.download_original_autorizado' and depois->>'ativo_id'="+quote(ativo));
 const revogar="insert into private.meta_fonte_visual_revogacao(loja_id,ativo_id,revogado_por,motivo) values("+[A,ativo,uid,"Revogacao CI"].map(quote).join(",")+")";
-function portas(cliente,{antesDecisao=async()=>{},app="meta_fontes_decisao_ci"}={}){
+function portas(cliente,{antesDecisao=async()=>{},app="meta_fontes_decisao_ci",executarDecisao=sql}={}){
  let lido=null;
  return {
   sessao:async()=>{const r=await cliente.auth.getUser();return r.error||!r.data?.user?null:{userId:r.data.user.id};},
@@ -112,7 +112,7 @@ function portas(cliente,{antesDecisao=async()=>{},app="meta_fontes_decisao_ci"}=
    if(!lido||lido.hash!==e.sha256||lido.path!==e.lojaId+"/"+e.ativoId+"/"+e.sha256+".bin")return false;
    await antesDecisao();
    // psql -c encerra a transação antes de resolver: não entregar bytes sem commit.
-   return await sql("set role service_role; select private.meta_fonte_download_registrar("+[e.userId,e.lojaId,e.ativoId,e.sha256].map(quote).join(",")+","+lido.n+")",app)==="t";
+   return await executarDecisao("set role service_role; select private.meta_fonte_download_registrar("+[e.userId,e.lojaId,e.ativoId,e.sha256].map(quote).join(",")+","+lido.n+")",app)==="t";
   }
  };
 }
@@ -155,4 +155,94 @@ assert.ok(observou,"decisão não observada aguardando trava");
 assert.equal(r.status,503);assert.equal((await r.arrayBuffer()).byteLength,0);assert.equal(await receipt(),"1");
 const antes=leitura;await recusa(owner,ativo,404);assert.equal(leitura,antes);
 console.log("ok META download integrado: GoTrue, Storage limitado, licença SQL, recibo persistente, falha de auditoria real e revogação concorrente com espera observada. LICENÇAS SINTÉTICAS; SEM ROTA OU DEPLOY.");
+
+// Concorrência inversa: a decisão adquire a trava primeiro, mas a resposta
+// não pode sair enquanto a transação de auditoria estiver aberta.
+// Uma nova identidade evita apagar ou reativar o ativo revogado anteriormente.
+const inverso=randomUUID(),hashI=sha(origA),pathI=A+"/"+inverso+"/"+hashI+".bin";
+ok(await admin.storage.from(original).upload(pathI,origA,{contentType:"application/octet-stream",upsert:false}),"fixture inversa");
+await sql("insert into private.meta_fonte_visual_ativo(loja_id,id,original_sha256,bytes_original,licenca_download_original,referencia_licenca,registrado_por) values("+[A,inverso,hashI].map(quote).join(",")+","+origA.length+",true,"+quote("LICENCA SINTETICA INVERSA")+","+quote(uid)+")");
+const receiptI=()=>sql("select count(*) from public.auditoria where loja_id="+quote(A)+" and acao='fonte_visual.download_original_autorizado' and depois->>'ativo_id'="+quote(inverso));
+const revogarI="insert into private.meta_fonte_visual_revogacao(loja_id,ativo_id,revogado_por,motivo) values("+[A,inverso,uid,"Revogacao inversa CI"].map(quote).join(",")+")";
+const appDI="meta_fontes_di_"+sufixo,appRI="meta_fontes_ri_"+sufixo;
+// psql interativo: barreira explícita após a decisão SQL, sem depender de
+// pg_sleep para liberar a transação. Não imprimir credenciais ou stderr.
+function decisaoControlada(query,app){
+ const p=spawn("psql",["-X","-qAt","-v","ON_ERROR_STOP=1",cfg.DB_URL],{env:{...process.env,PGAPPNAME:app},stdio:["pipe","pipe","pipe"]});
+ const pronto=Promise.withResolvers(),fim=Promise.withResolvers();
+ pronto.promise.catch(()=>{});fim.promise.catch(()=>{});
+ let saida="",escolha=null;
+ const marcador="META_DECISAO_PENDENTE";
+ const timeout=setTimeout(()=>{p.kill("SIGKILL");pronto.reject(Error("timeout decisão CI"));fim.reject(Error("timeout decisão CI"));},15000);
+ p.stderr.resume();
+ p.stdout.on("data",chunk=>{
+  saida+=chunk.toString();
+  if(saida.split(/\r?\n/).includes(marcador))pronto.resolve();
+ });
+ p.on("error",()=>{clearTimeout(timeout);pronto.reject(Error("psql CI indisponível"));fim.reject(Error("psql CI indisponível"));});
+ p.stdin.on("error",()=>{pronto.reject(Error("stdin psql CI"));fim.reject(Error("stdin psql CI"));p.kill();});
+ p.on("close",code=>{
+  clearTimeout(timeout);
+  pronto.reject(Error("psql encerrou antes da barreira"));
+  const linhas=saida.trim().split(/\r?\n/);
+  if(code===0&&escolha!==null&&linhas.length===2&&linhas[0]==="t"&&linhas[1]===marcador)fim.resolve(escolha?"t":"f");
+  else fim.reject(Error("transação CI sem confirmação esperada"));
+ });
+ p.stdin.write("begin;\n"+query+";\n\\echo "+marcador+"\n");
+ return {pronto:pronto.promise,fim:fim.promise,finalizar(commit){assert.equal(escolha,null);escolha=commit;p.stdin.end((commit?"commit;":"rollback;")+"\n\\q\n");},encerrar(){if(escolha===null)p.kill();}};
+}
+async function iniciarControlada(){
+ const controle=Promise.withResolvers();
+ let respondeu=false;
+ const resposta=downloadOriginalFonte(A,inverso,portas(owner,{
+  app:appDI,
+  executarDecisao:(query,app)=>{
+   const t=decisaoControlada(query,app);
+   controle.resolve(t);
+   return t.fim;
+  }
+ })).then(r=>{respondeu=true;return r;});
+ // Falhar explicitamente se a resposta vier sem chegar à decisão SQL.
+ let timer;
+ try{
+  const t=await Promise.race([controle.promise,resposta.then(()=>{throw Error("download não atingiu decisão SQL");}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("timeout barreira CI")),12000);})]);
+  return {t,resposta,respondeu:()=>respondeu};
+ }finally{clearTimeout(timer);}
+}
+// Contraprova: a decisão pode ter inserido um recibo dentro da transação,
+// mas rollback não confirma a auditoria, e nenhum byte pode ser devolvido.
+const rollbackI=await iniciarControlada();
+try{
+ await rollbackI.t.pronto;
+ assert.equal(rollbackI.respondeu(),false);
+ assert.equal(await receiptI(),"0","recibo não confirmado vazou");
+ rollbackI.t.finalizar(false);
+ const falhou=await rollbackI.resposta;
+ assert.equal(falhou.status,503);assert.equal((await falhou.arrayBuffer()).byteLength,0);assert.equal(await receiptI(),"0");
+}finally{rollbackI.t.encerrar();}
+// Agora a autorização obtém o lock primeiro; a revogação deve realmente
+// esperar por ESSA conexão, e não apenas por qualquer outro lock.
+const corridaI=await iniciarControlada();
+let revI;
+try{
+ await corridaI.t.pronto;
+ assert.equal(corridaI.respondeu(),false);
+ assert.equal(await receiptI(),"0");
+ revI=sql(revogarI,appRI);revI.catch(()=>{});
+ assert.ok(await observar("application_name="+quote(appRI)+" and exists(select 1 from pg_stat_activity d where d.application_name="+quote(appDI)+" and d.pid=any(pg_blocking_pids(pg_stat_activity.pid)))",1500),"revogação não aguardou a decisão");
+ assert.equal(corridaI.respondeu(),false,"resposta saiu antes do commit");
+ corridaI.t.finalizar(true);
+ const autorizadoI=await corridaI.resposta;
+ assert.equal(autorizadoI.status,200);
+ assert.equal(sha(Buffer.from(await autorizadoI.arrayBuffer())),hashI);
+ assert.equal(autorizadoI.headers.get("cache-control"),"no-store, private");
+ await revI;
+ assert.equal(await receiptI(),"1");
+ const antesI=leitura;await recusa(owner,inverso,404);assert.equal(leitura,antesI);
+}finally{
+ corridaI.t.encerrar();
+ if(revI)await revI.catch(()=>{});
+}
+console.log("ok META concorrência inversa: rollback sem recibo/bytes; autorização primeiro, revogação aguardou a mesma conexão; resposta após commit e nova tentativa recusada. SEM GARANTIA DE RECUPERAR BYTES JÁ ENTREGUES.");
+
 // O stack inteiro é descartado pelo workflow; nenhum DDL chega à produção.
