@@ -94,6 +94,7 @@ begin
    and (not(p_args ? 'p_bling_id') or p_args->>'p_bling_id'=p.bling_id::text)
    and (not(p_args ? 'p_sku') or p_args->>'p_sku'=p.sku)
  ) then return jsonb_build_object('erro','Identidade física reservada divergente ou incompleta.'); end if;
+ begin -- subtransação: nenhuma linha pode sobreviver sem atribuição
  perform set_config('conecta.mcp_proposta',jsonb_build_object('loja',p_loja,'produto',produto,'tarefa',p_tarefa,'tentativa',p_tentativa,'agente',p_dono)::text,true);
  perform set_config('conecta.mcp_gravacoes','0',true);
  case p_operacao
@@ -151,9 +152,13 @@ begin
  n:=current_setting('conecta.mcp_gravacoes')::int;
  perform set_config('conecta.mcp_proposta','',true);
  perform set_config('conecta.mcp_gravacoes','0',true);
- if n=0 then raise exception 'Nenhuma proposta atribuída; transação revertida.' using errcode='22023'; end if;
+ if n=0 then raise exception 'Nenhuma proposta atribuída' using errcode='PZ001'; end if;
  return jsonb_build_object('ok',true,'gravadas',n,'midia_id',midia);
-end $$;
+ exception when sqlstate 'PZ001' then
+  perform set_config('conecta.mcp_proposta','',true); perform set_config('conecta.mcp_gravacoes','0',true);
+  return jsonb_build_object('erro','Nenhuma proposta nova atribuída; operação revertida.');
+ end;
+end $;
 
 -- Conclusão conta apenas rascunhos atuais da mesma tentativa, nunca aprovação.
 create or replace function public.mcp_concluir_reserva(p_loja uuid,p_dono text,p_tarefa uuid,p_tentativa int,p_resultado text)
