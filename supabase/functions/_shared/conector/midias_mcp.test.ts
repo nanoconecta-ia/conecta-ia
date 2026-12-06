@@ -10,7 +10,7 @@ const APLICACAO = "33333333-3333-4333-8333-333333333333";
 const ARQUIVO = { download_url: "https://uploads.openaiusercontent.com/anexo-temporario?sig=segredo", file_id: "file_1234567890", mime_type: "image/png", file_name: "motor-hr.png" };
 const BYTES = new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0,73,72,68,82,0,0,3,32,0,0,2,88]);
 
-function ambiente(opts: { produto?: boolean; aplicacao?: boolean; falhaBanco?: boolean; resultadoIncerto?: boolean; revogarDepois?: boolean } = {}) {
+function ambiente(opts: { produto?: boolean; aplicacao?: boolean; falhaBanco?: boolean; resultadoIncerto?: boolean; revogarDepois?: boolean; bucketPublico?: boolean } = {}) {
   const anexos: { path: string; body: Uint8Array }[] = [], linhas: Record<string, unknown>[] = [], removidos: string[] = [];
   const chain = (dados: unknown, tabela: string): any => ({
     select: (_s: string) => chain(dados, tabela),
@@ -40,7 +40,7 @@ function ambiente(opts: { produto?: boolean; aplicacao?: boolean; falhaBanco?: b
       if (tabela === "produto_aplicacoes") return chain(opts.aplicacao === false ? null : { id: APLICACAO, pagina_slug: "ci003696-hr" }, tabela);
       return chain(null, tabela);
     },
-    storage: { from(_bucket: string) { return {
+    storage: { getBucket:async(id:string)=>({data:{id,public:opts.bucketPublico===true},error:null}), from(_bucket: string) { return {
       upload: async (path: string, body: Uint8Array) => { anexos.push({ path, body }); return { error: null }; },
       remove: async (paths: string[]) => { removidos.push(...paths); return { error: null }; },
     }; } },
@@ -120,4 +120,10 @@ test("META: revogação após download impede upload; falha incerta não apaga a
  const i:any=await anexarMidiaMcp(incerto.contexto,pedido,"foto_produto",{},incerto.verificar as any);
  assert.ok(i.erro);assert.equal(i.reconciliacao_pendente,true);assert.equal(incerto.anexos.length,1);assert.equal(incerto.removidos.length,0);
  assert.doesNotMatch(JSON.stringify(i),/segredo|file_1234567890|mcp-midias/);
+});
+
+test("META: bucket público impede armazenamento e download",async()=>{
+ const a=ambiente({bucketPublico:true});
+ const r:any=await anexarMidiaMcp(a.contexto,{sku:"CI003696",file:ARQUIVO},"foto_produto",{},async()=>{throw Error("download indevido")});
+ assert.match(r.erro,/Privacidade/);assert.equal(a.anexos.length,0);assert.equal(a.linhas.length,0);
 });
