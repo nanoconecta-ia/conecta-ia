@@ -33,7 +33,14 @@ async function preparar(context,autenticado=true){
   if(u.pathname==='/auth/v1/user')body=sessao.user;
   else if(u.pathname.endsWith('/rpc/mcp_agentes_enriquecimento'))body=[{agente,nome:'ChatGPT SIMULADO'}];
   else if(u.pathname.endsWith('/rpc/pode_administrar_loja'))body=true;
-  else if(u.pathname.endsWith('/functions/v1/enriquecimento-fila')){const pedido=req.postDataJSON();envios.push(pedido);assert.equal(pedido.loja_id,L);assert.equal(pedido.acao,'enfileirar_mcp');assert.equal(pedido.escopo,'selecionados');assert.equal(pedido.agente_mcp,agente);assert.equal(pedido.confirmar,true);assert.deepEqual(pedido.produto_ids,[ATIVO]);assert.equal(pedido.limite,1);body={ok:true,tarefas:[{id:'simulado'}],ignoradas:[]};}
+  else if(u.pathname.endsWith('/functions/v1/enriquecimento-fila')){
+   const pedido=req.postDataJSON();envios.push(pedido);assert.equal(pedido.loja_id,L);
+   const alvo={produto_id:ATIVO,tarefa_id:'88888888-8888-8888-8888-888888888888',sku:'SIM-ATIVO',nome:produtos[0].nome,bling_id:'123',tipo:'mcp:cadastro'};
+   if(pedido.acao==='concessao_previa'){assert.equal(pedido.agente_mcp,agente);assert.deepEqual(pedido.produto_ids,[ATIVO]);assert.equal(pedido.confirmar,undefined);body={ok:true,tarefas:[alvo],ignoradas:[]};}
+   else if(pedido.acao==='concessao_confirmar'){assert.equal(pedido.agente_mcp,agente);assert.deepEqual(pedido.previa,[alvo]);assert.deepEqual(pedido.campos,['codigo:oem']);assert.equal(pedido.confirmar,true);assert.equal(pedido.limite_dia,1);assert.equal(pedido.minutos,15);body={ok:true,concessao_id:'99999999-9999-9999-9999-999999999999',valido_ate:new Date(Date.now()+900000).toISOString()};}
+   else if(pedido.acao==='concessao_listar')body={ok:true,concessoes:[]};
+   else throw Error('Ação inesperada '+pedido.acao);
+  }
   else if(u.pathname.endsWith('/functions/v1/assistente')){
    const a=JSON.parse(req.postData()||'{}').acao;
    assert.ok(['provedores','chat_config','chat_conversas','chat_listar','chat_mensagens'].includes(a),'Nenhuma execução automática: '+a);
@@ -79,15 +86,23 @@ try{
   assert.equal(await page.getByRole('radio',{name:'Selecionados (1)'}).isChecked(),true);
   assert.equal(await page.getByRole('radio',{name:/Todos os ativos/}).count(),0);
   assert.equal(await page.getByLabel('Máximo por confirmação').inputValue(),'1');
-  const enviar=page.getByRole('button',{name:'Enriquecer selecionados via plugin MCP (até 1)'});
-  assert.equal(await enviar.isDisabled(),true);assert.equal(envios.length,largura===390?0:1);
+  const enviar=page.getByRole('button',{name:'Revisar concessão MCP (1 a 20 produtos)'});
+  assert.equal(await enviar.isDisabled(),true);assert.equal(envios.length,largura===390?0:3);
   const agenteSelect=page.getByLabel('Agente MCP autorizado');await agenteSelect.locator('option').filter({hasText:'ChatGPT SIMULADO'}).waitFor({state:'attached'});await agenteSelect.selectOption(agente);
-  assert.equal(await enviar.isEnabled(),true);await enviar.click();await page.getByRole('status').filter({hasText:'1 produto(s) com solicitação persistente'}).waitFor();
+  assert.equal(await enviar.isEnabled(),true);await enviar.click();await page.getByRole('heading',{name:'Revise a concessão — nenhuma tarefa criada'}).waitFor();
+  const confirmar=page.getByRole('button',{name:'Confirmar concessão explicitamente'});
+  assert.equal(await confirmar.isDisabled(),true);
+  assert.equal(envios.filter(x=>x.acao==='concessao_confirmar').length,largura===390?0:1);
+  await page.getByRole('checkbox',{name:'Código OEM',exact:true}).check();await confirmar.scrollIntoViewIfNeeded();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'consentimento sem overflow');
+  await page.screenshot({path:root+'evidencias-estudio/ma-concessao-'+largura+'-SIMULADO.png'});
+  await confirmar.click();await page.getByRole('status').filter({hasText:'Concessão registrada'}).waitFor();
+  await page.getByRole('heading',{name:'Concessões registradas'}).waitFor();
   await page.getByRole('button',{name:'Voltar ao lote'}).click();assert.equal(await page.getByText('Enriquecimento individual · SIM-ATIVO',{exact:true}).count(),0);
   assert.equal(await page.getByRole('radio',{name:'Selecionados (0)'}).isChecked(),true);
   assert.deepEqual(erros,[]);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'sem overflow da página');
   await context.close();console.log('MA catálogo '+rota+' '+largura+'px: ícones, ação fixa, escopo individual e bloqueios OK. SIMULADO');
  }
- assert.equal(envios.length,2);
+ assert.deepEqual(envios.map(x=>x.acao),['concessao_previa','concessao_confirmar','concessao_listar','concessao_previa','concessao_confirmar','concessao_listar']);
 }finally{await browser?.close();servidor?.kill('SIGTERM');}
