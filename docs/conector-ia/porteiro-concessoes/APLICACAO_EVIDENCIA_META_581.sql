@@ -82,3 +82,32 @@ begin
 end $$;
 revoke all on function private.meta_aplicacao_evidencia(uuid,uuid,uuid,int,text,jsonb) from public,anon,authenticated;
 grant execute on function private.meta_aplicacao_evidencia(uuid,uuid,uuid,int,text,jsonb) to service_role;
+
+-- C4: descrições determinísticas derivadas de fatos já aprovados no SKU.
+-- Não autoriza originalidade, equivalência, aplicação ou texto comercial.
+-- Aplicações só poderão fundamentar descrição após persistência estruturada aprovada.
+create function private.meta_descricao_fiel(p_loja uuid,p_produto uuid,p_campo text,p_texto text,p_fonte text)
+returns boolean language sql stable security invoker set search_path='' as $$
+ select coalesce(
+  p_campo in ('descricao_curta','descricao_longa')
+  and length(btrim(p_texto)) between 1 and 4000
+  and p_texto !~* '(original|genu[ií]n|homologad|certificad)'
+  and private.mcp_fonte_valida(p_fonte)
+  and exists(select 1 from public.produtos p where p.loja_id=p_loja and p.id=p_produto and p.situacao='A')
+  and not exists(select 1 from public.produto_bula b where b.loja_id=p_loja and b.produto_id=p_produto and b.status='aprovada' and cardinality(b.contraindicacoes)>0)
+  and not exists(select 1 from public.produto_aplicacoes a where a.loja_id=p_loja and a.produto_id=p_produto and a.status='aprovado' and nullif(btrim(a.contraindicacao),'') is not null)
+  and not exists(select 1 from public.peca_contraindicacoes c join public.pecas_ref r on r.id=c.peca_id
+   where c.status='aprovado' and r.status='aprovado' and (
+    exists(select 1 from public.produto_pecas_ref pp where pp.loja_id=p_loja and pp.produto_id=p_produto and pp.peca_id=r.id and pp.status='aprovado')
+    or exists(select 1 from public.produto_codigos k where k.loja_id=p_loja and k.produto_id=p_produto and k.status='aprovado' and k.tipo in ('oem','fabricante') and upper(btrim(k.valor))=upper(btrim(r.codigo)))))
+  and (
+   exists(select 1 from public.produto_codigos c where c.loja_id=p_loja and c.produto_id=p_produto and c.status='aprovado'
+    and c.tipo in ('oem','fabricante') and c.fonte=p_fonte
+    and p_texto=case c.tipo when 'oem' then 'Código OEM: ' else 'Código fabricante: ' end||c.valor||'.')
+   or exists(select 1 from public.produto_enriquecimento e where e.loja_id=p_loja and e.produto_id=p_produto and e.status='aprovado' and e.fonte=p_fonte
+    and ((e.campo='peso_kg' and (e.valor#>>'{}')~'^[0-9]+(\.[0-9]+)?$' and p_texto='Peso: '||(e.valor#>>'{}')||' kg.')
+      or (e.campo='marca_peca' and p_texto='Marca da peça: '||(e.valor#>>'{}')||'.')))
+  ),false);
+$$;
+revoke all on function private.meta_descricao_fiel(uuid,uuid,text,text,text) from public,anon,authenticated;
+grant execute on function private.meta_descricao_fiel(uuid,uuid,text,text,text) to service_role;
