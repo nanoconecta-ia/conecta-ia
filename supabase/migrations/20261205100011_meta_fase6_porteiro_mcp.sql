@@ -132,7 +132,9 @@ begin
   end if;
   caminho:=p_args->>'p_storage_path';
   if autor is null or caminho is null or caminho !~ ('^mcp-midias/'||p_loja::text||'/[0-9a-f-]{36}[.](png|jpg|webp)$')
-    or nullif(btrim(p_args->>'p_origem'),'') is null then raise exception 'Identidade de mídia inválida' using errcode='22023'; end if;
+    or nullif(btrim(p_args->>'p_origem'),'') is null
+    or (case p_args->>'p_mime' when 'image/png' then right(caminho,4)='.png' when 'image/jpeg' then right(caminho,4)='.jpg' when 'image/webp' then right(caminho,5)='.webp' else false end) is distinct from true
+  then raise exception 'Identidade de mídia inválida' using errcode='22023'; end if;
   if (p_args->>'p_finalidade')='banner' and (p_args->>'p_modo') is distinct from 'institucional' then
    if (p_args->>'p_modo') is distinct from 'por_veiculo' then raise exception 'Modo do banner inválido' using errcode='22023'; end if;
    perform 1 from public.produto_aplicacoes where id=(p_args->>'p_aplicacao_id')::uuid and loja_id=p_loja and produto_id=produto
@@ -149,7 +151,7 @@ begin
  n:=current_setting('conecta.mcp_gravacoes')::int;
  perform set_config('conecta.mcp_proposta','',true);
  perform set_config('conecta.mcp_gravacoes','0',true);
- if p_tarefa is not null and n=0 then return jsonb_build_object('erro','Nenhuma proposta nova persistida.'); end if;
+ if n=0 then raise exception 'Nenhuma proposta atribuída; transação revertida.' using errcode='22023'; end if;
  return jsonb_build_object('ok',true,'gravadas',n,'midia_id',midia);
 end $$;
 
