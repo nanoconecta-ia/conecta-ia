@@ -3,7 +3,7 @@ name: Testes das funções e do banco
 on:
   push:
     branches: [main, gpt/meta-concessao-testes-reconciliacao-20261206]
-    paths: ["supabase/**", ".github/workflows/funcoes-testes.yml"]
+    paths: ["supabase/**", "docs/conector-ia/porteiro-concessoes/**", ".github/workflows/funcoes-testes.yml", ".github/workflows/meta-storage-local.yml", ".github/workflows/fase1-preparacao.yml", ".github/workflows/meta-concessoes-candidatas.yml"]
   pull_request:
     paths: ["supabase/**", ".github/workflows/funcoes-testes.yml"]
 
