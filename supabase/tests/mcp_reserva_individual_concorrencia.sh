@@ -154,6 +154,34 @@ sql "update public.enriquecimento_tarefas set lease_ate=now()-interval '1 minute
 ok_json "$(encerrar "$A" "$T" "$P")"
 afirma 'recuperação preserva vínculo antigo' "$(sql "select status||':'||mcp_agente_autorizado from public.enriquecimento_tarefas where id='$T'")" "falhou:$D1"
 reset
+# META: uma proposta de aplicação já possui reserva, mas concorre com
+# uma pausa ainda não confirmada. Não basta testar a aquisição inicial.
+# O escritor mantém RowExclusiveLock, e a proposta deve aguardar o commit
+# da pausa antes de decidir. Ambas as sessões são PostgreSQL reais.
+ok_json "$(claim "$A" "$D1" "$T" "$P" 'TESTE-549/')"
+prazo_corrida=$(sql "select lease_ate from public.enriquecimento_tarefas where id='$T'")
+PGAPPNAME=meta_pausa_escritora psql -XqAt -v ON_ERROR_STOP=1 -c "begin; insert into public.produto_automacao(loja_id,produto_id,pausado) values ('$A','$P',true); select pg_sleep(4); commit;" > "$tmp/pausa-escritora" & w=$!
+for i in $(seq 1 100); do
+ [[ "$(sql "select count(*) from pg_locks l join pg_stat_activity a on a.pid=l.pid where a.application_name='meta_pausa_escritora' and l.relation='public.produto_automacao'::regclass and l.mode='RowExclusiveLock' and l.granted")" == 1 ]] && break
+ sleep 0.02
+done
+afirma 'META pausa concorrente adquiriu lock' "$(sql "select count(*) from pg_locks l join pg_stat_activity a on a.pid=l.pid where a.application_name='meta_pausa_escritora' and l.relation='public.produto_automacao'::regclass and l.mode='RowExclusiveLock' and l.granted")" 1
+PGAPPNAME=meta_aplicacao_proposta psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select public.mcp_propor_reserva('$A','$D1','$T',1,'aplicacao_propor',jsonb_build_object('p_loja','$A','p_produto','$P','p_bling_id','54901','p_sku','TESTE-549/','p_modelo','META-CONCORRENCIA','p_motorizacao','Motor fixture','p_ano_inicial',2014,'p_ano_final',2016,'p_fonte','Documento sintético','p_confianca',0.4))" > "$tmp/aplicacao-proposta" & ap=$!
+esperou=0
+for i in $(seq 1 100); do
+ if [[ "$(sql "select count(*) from pg_locks l join pg_stat_activity a on a.pid=l.pid where a.application_name='meta_aplicacao_proposta' and l.relation='public.produto_automacao'::regclass and l.mode='ShareLock' and not l.granted")" == 1 ]]; then esperou=1; break; fi
+ sleep 0.02
+done
+wait "$w"; wait "$ap"
+afirma 'META proposta aguardou lock da pausa' "$esperou" 1
+erro_json "$(cat "$tmp/aplicacao-proposta")"
+[[ "$(cat "$tmp/aplicacao-proposta")" == *'pausado ou travado'* ]]
+afirma 'META aplicação concorrente não persistiu' "$(sql "select count(*) from public.produto_aplicacoes where loja_id='$A' and produto_id='$P' and modelo='META-CONCORRENCIA'")" 0
+afirma 'META pausa concorrente preserva tentativa' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 1
+afirma 'META pausa concorrente preserva prazo' "$(sql "select lease_ate from public.enriquecimento_tarefas where id='$T'")" "$prazo_corrida"
+sql "delete from public.produto_automacao where loja_id='$A' and produto_id='$P'" >/dev/null
+reset
+
 # Revogação concorrente: a transação de revogação segura a linha antes da reserva.
 psql -XqAt -v ON_ERROR_STOP=1 -c "begin; update public.loja_mcp_chaves set revogada_em=now() where id='${D1#mcp:}'; select pg_sleep(2); commit;" > "$tmp/w" & w=$!
 for i in $(seq 1 100); do
