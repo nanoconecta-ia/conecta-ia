@@ -15,8 +15,8 @@ insert into public.geracoes(id,modelo_id,ordem,descricao) values
 insert into public.versoes(id,geracao_id,nome_comercial,mercado) values
   ('f8340000-0000-0000-0000-000000000001','f8330000-0000-0000-0000-000000000001','HR 2.5 TCI','BR');
 -- Seed: fonte (needed before approved motores and versao_motor)
-insert into public.fontes(id,tipo,url) values
-  ('f8370000-0000-0000-0000-000000000001','epc','https://example.com/epc');
+insert into public.fontes(id,tipo,titulo,url) values
+  ('f8370000-0000-0000-0000-000000000001','epc','EPC Teste','https://example.com/epc');
 insert into public.familias_motor(id,nome) values
   ('f8345000-0000-0000-0000-000000000001','D4B');
 insert into public.motores(id,familia_id,codigo,cilindrada_cc,combustivel,fonte_id,status) values
