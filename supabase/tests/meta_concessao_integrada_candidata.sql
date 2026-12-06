@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 -- Apenas PostgreSQL descartável. DDL e dados sintéticos revertidos em conjunto.
-do $$begin if current_database()<>'conecta_teste' then raise exception 'Banco descartável obrigatório';end if;end$$;
+do $$begin if current_database() not in ('conecta_teste','ci_tudo') then raise exception 'Banco descartável obrigatório';end if;end$$;
 begin;
 \ir ../../docs/conector-ia/porteiro-concessoes/INFRA_META_555_581.sql
 \ir ../../docs/conector-ia/porteiro-concessoes/ESCOPO_META_581.sql
