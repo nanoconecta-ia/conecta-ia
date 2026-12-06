@@ -35,6 +35,9 @@ const execucao = (id: string, descricao: string, entrada: JsonSchema, risco: Ris
   def({ id, grupo: "bling", descricao, entrada, saida: livre, permissao: "executar", risco, simulacao: true, exigeAprovacao: true, idempotencia: "chave",
     verificacao, recuperacao, estado, escreveExterno: true });
 
+const reservaProposta={sku,produto_id:uuid,bling_id:txt("ID físico devolvido pela reserva",80),tarefa_id:uuid,tentativa:{type:"integer" as const,minimum:1,maximum:3}};
+const camposReserva=["sku","produto_id","bling_id","tarefa_id","tentativa"];
+const somenteMcp={chat:false,mcp:true};
 const PRODUTO_ALVO = obj({ sku, produto_id: uuid });
 const itemProposta = obj({
   produto_id: uuid, sku, operacao: txt("id da ferramenta que será executada após aprovação", 80), alvo: txt("identificador no ERP/site", 100),
@@ -65,25 +68,27 @@ export const FERRAMENTAS_CONECTOR: readonly DefinicaoFerramenta[] = [
     obj({ titulo: txt("título curto", 160), resumo: txt(undefined, 1000), lote: { type: "boolean" }, itens: { ...lista(itemProposta, 200), minItems: 1 } }, ["titulo", "itens"]),
     obj({ proposta_id: uuid, versao: { type: "integer" }, hash: txt(), risco: txt() }), "MEDIUM", { estado: "ativa", simulacao: true }),
   proposta("conecta.enriquecimento.propor", "conecta", "Propõe um valor de enriquecimento para um campo do produto (entra como a_confirmar, com fonte).",
-    obj({ sku, tarefa_id: uuid, tentativa: { type: "integer", minimum: 1, maximum: 3 }, campo: txt(undefined, 40), valor: txt(undefined, 4000), fonte: txt("URL ou documento", 500), confianca: { type: "number", minimum: 0, maximum: 1 } }, ["sku", "campo", "valor", "fonte"]), livre, "LOW", { estado: "ativa" }),
+    obj({ ...reservaProposta, campo: txt(undefined, 40), valor: txt(undefined, 4000), fonte: txt("URL ou documento", 500), confianca: { type: "number", minimum: 0, maximum: 1 } }, [...camposReserva, "campo", "valor", "fonte"]), livre, "LOW", { estado: "ativa", exposicao:somenteMcp }),
   proposta("conecta.codigo.propor", "engenharia", "Propõe um código de referência (OEM/fabricante/cruzado) com fonte.",
-    obj({ sku, tarefa_id: uuid, tentativa: { type: "integer", minimum: 1, maximum: 3 }, tipo: txt(undefined, 30), valor: txt(undefined, 80), fonte: txt(undefined, 500), confianca: { type: "number", minimum: 0, maximum: 1 } }, ["sku", "tipo", "valor", "fonte"]), livre, "LOW", { estado: "ativa" }),
+    obj({ ...reservaProposta, tipo: txt(undefined, 30), valor: txt(undefined, 80), fonte: txt(undefined, 500), confianca: { type: "number", minimum: 0, maximum: 1 } }, [...camposReserva, "tipo", "valor", "fonte"]), livre, "LOW", { estado: "ativa", exposicao:somenteMcp }),
   proposta("conecta.aplicacao.propor", "engenharia", "Propõe a aplicação de UMA versão de veículo (marca, modelo, motor, anos com tipo_ano) com base e fonte (tipo, URL ou documento, data). Só o motor ou só o modelo é recusado; só uma pessoa aprova.",
-    obj({ sku, tarefa_id: uuid, tentativa: { type: "integer", minimum: 1, maximum: 3 }, marca_veiculo: txt(), modelo: txt(), motorizacao: txt(), ano_inicial: { type: "integer" }, ano_final: { type: "integer" }, em_producao: { type: "boolean" },
+    obj({ ...reservaProposta, marca_veiculo: txt(), modelo: txt(), motorizacao: txt(), ano_inicial: { type: "integer" }, ano_final: { type: "integer" }, em_producao: { type: "boolean" },
       tipo_ano: { type: "string", enum: [...TIPOS_ANO] }, regime: { type: "string", enum: [...REGIMES] }, base: { type: "string", enum: [...BASES] },
       fonte_tipo: { type: "string", enum: [...TIPOS_FONTE] }, fonte_url: txt(undefined, 600), fonte_documento: txt(undefined, 400), fonte_data: txt(undefined, 10), codigo_conferido: txt(undefined, 80),
-      confianca: { type: "number", minimum: 0, maximum: 1 } }, ["sku", "marca_veiculo", "modelo", "motorizacao", "tipo_ano", "base", "fonte_tipo", "fonte_data"]), livre, "LOW", { estado: "ativa" }),
+      confianca: { type: "number", minimum: 0, maximum: 1 } }, [...camposReserva, "marca_veiculo", "modelo", "motorizacao", "tipo_ano", "base", "fonte_tipo", "fonte_data"]), livre, "LOW", { estado: "ativa", exposicao:somenteMcp }),
   proposta("nano.atividade.registrar", "conecta", "Registra no histórico do Nano um RESUMO curto (até 600 caracteres, só texto) do que o agente externo está fazendo, marcado como vindo do agente externo. Não é a conversa; não aceita custo, fornecedor, dado fiscal, pessoal nem credencial.",
     obj({ resumo: txt("o que foi verificado ou proposto, em texto simples", 600), sku: txt("SKU do produto, se houver", 80) }, ["resumo"]), livre, "LOW", { estado: "ativa", exposicao: { chat: false, mcp: true } }),
   proposta("conecta.imagem.propor", "conecta", "Propõe a imagem ORIGINAL de um produto, sem editar: o servidor confere o endereço (https, nunca rede interna), baixa o arquivo, confirma que é JPEG/PNG/WebP, mede largura/altura e calcula o SHA-256. Entra pendente de aprovação; direitos de uso e marca d'água continuam a conferir por uma pessoa.",
-    obj({ sku, url: txt(undefined, 1000), origem: txt(), pagina: txt(undefined, 1000) }, ["sku", "url"]), livre, "LOW", { estado: "ativa" }),
+    obj({ ...reservaProposta, url: txt(undefined, 1000), origem: txt(), pagina: txt(undefined, 1000) }, [...camposReserva, "url", "origem", "pagina"]), livre, "LOW", { estado: "ativa", exposicao:somenteMcp }),
   proposta("conecta.midia.anexar_produto", "conecta", "Recebe FOTO REAL de peça enviada como arquivo do ChatGPT (PNG/JPG/WebP até 8 MB), valida bytes e SKU e guarda original PRIVADO em a_confirmar. Não aprova, não publica e não altera Bling.",
-    obj({ sku, file: arquivoChatGpt, origem: txt("Autoria/fonte declarada, sem credenciais", 200), direitos: { type: "string", enum: ["a_confirmar", "autor_proprio", "licenca_informada"] } }, ["sku", "file"]), livre, "LOW",
-    { estado: "ativa", exposicao: { chat: false, mcp: true }, fileParams: ["file"] }),
+    obj({ ...reservaProposta, file: arquivoChatGpt, origem: txt("Autoria/fonte declarada, sem credenciais", 200), direitos: { type: "string", enum: ["a_confirmar", "autor_proprio", "licenca_informada"] } }, [...camposReserva, "file"]), livre, "LOW",
+    { estado: "ativa", exposicao:somenteMcp, fileParams: ["file"] }),
   proposta("conecta.banner.anexar", "conecta", "Recebe ARTE DE BANNER enviada como arquivo (PNG/JPG/WebP até 8 MB), armazena privada e deixa a_confirmar. Banner por veículo exige aplicação e página já aprovadas, sem duplicar SKU nem publicar.",
-    obj({ sku, file: arquivoChatGpt, modo: { type: "string", enum: ["institucional", "por_veiculo"] }, aplicacao_id: uuid,
-      titulo: txt("Título do banner", 120), origem: txt("Autoria/fonte declarada", 200), direitos: { type: "string", enum: ["a_confirmar", "autor_proprio", "licenca_informada"] } }, ["sku", "file", "modo", "titulo"]), livre, "LOW",
-    { estado: "ativa", exposicao: { chat: false, mcp: true }, fileParams: ["file"] }),
+    obj({ ...reservaProposta, file: arquivoChatGpt, modo: { type: "string", enum: ["institucional", "por_veiculo"] }, aplicacao_id: uuid,
+      titulo: txt("Título do banner", 120), origem: txt("Autoria/fonte declarada", 200), direitos: { type: "string", enum: ["a_confirmar", "autor_proprio", "licenca_informada"] } }, [...camposReserva, "file", "modo", "titulo"]), livre, "LOW",
+    { estado: "ativa", exposicao:somenteMcp, fileParams: ["file"] }),
+  proposta("conecta.bula.propor","engenharia","Propõe bula técnica em rascunho para o produto da reserva vigente; medidas numéricas com unidades documentadas, fonte obrigatória. Nunca altera bula aprovada.",
+    obj({...reservaProposta,medidas:livre,contraindicacoes:lista(txt(undefined,200),30),fonte:txt("URL ou documento",400)},[...camposReserva,"medidas","fonte"]),livre,"LOW",{estado:"ativa",exposicao:somenteMcp}),
   leitura("conecta.contexto.produto_ativo", "conecta", "Produto que o lojista está com ABERTO ou SELECIONADO agora no painel do Conecta.IA (contexto de 30 min, escolhido por ele). Devolve só id, SKU, nome e marca, nunca custo, fornecedor ou dado fiscal. Use quando ele disser 'este produto' ou 'os selecionados' sem informar o SKU. Sem contexto válido responde contexto_indisponivel: nunca adivinhe o SKU.",
     obj({}), livre, "Mostra versão e origem do contexto; só da loja da chave. Não altera nada.", { estado: "ativa", exposicao: { chat: true, mcp: true } }),
   leitura("engenharia.pesquisa.investigar", "engenharia", "Investigação técnica de um produto do catálogo: monta consultas progressivas (código, OEM, GTIN, descrição + motor + veículo, catálogos alternativos, imagens) com orçamento, cache e timeout, e devolve um relatório que separa CONFIRMADO, INFERIDO, NÃO ENCONTRADO e NÃO TESTADO, com a galeria (≤ 8) pendente. Sem evidência forte responde APLICAÇÃO NÃO CONFIRMADA. Só leitura; sem provedor de busca devolve 'nao_testada'.",
