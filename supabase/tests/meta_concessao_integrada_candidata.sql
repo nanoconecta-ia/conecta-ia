@@ -5,6 +5,7 @@ begin;
 \ir ../../docs/conector-ia/porteiro-concessoes/INFRA_META_555_581.sql
 \ir ../../docs/conector-ia/porteiro-concessoes/ESCOPO_META_581.sql
 \ir ../../docs/conector-ia/porteiro-concessoes/RESERVA_META_555_581.sql
+\ir ../../docs/conector-ia/porteiro-concessoes/APLICACAO_EVIDENCIA_META_581.sql
 do $teste$
 declare
  l uuid:='fa655000-0000-0000-0000-000000000001'; u uuid:='fa655000-0000-0000-0000-000000000002';
@@ -12,7 +13,7 @@ declare
  k uuid:='fa655000-0000-0000-0000-000000000006'; k2 uuid:='fa655000-0000-0000-0000-000000000007';
  t uuid:='fa655000-0000-0000-0000-000000000008'; tq uuid; tz uuid; g uuid; g2 uuid;
  a text:='mcp:'||k::text; b text:='mcp:'||k2::text;
- r jsonb; prev jsonb; args jsonb; prazo timestamptz;
+ r jsonb; prev jsonb; args jsonb; aplic jsonb; prazo timestamptz;
 begin
  insert into public.lojas(id,nome,slug) values(l,'CI concessão integrada','ci-meta-655');
  insert into public.usuarios_loja(loja_id,user_id,papel) values(l,u,'lojista');
@@ -25,7 +26,7 @@ begin
  raise notice 'ok META concessão: vínculo legado sem concessão recusado';
  prev:=public.mcp_concessao_previa(l,u,a,array[p])->'tarefas';
  if jsonb_array_length(prev)<>1 or exists(select 1 from private.mcp_concessoes where loja_id=l) then raise exception 'Prévia inválida';end if;
- r:=public.mcp_concessao_confirmar(l,u,a,prev,array['codigo:oem','codigo:cruzado'],1,15);
+ r:=public.mcp_concessao_confirmar(l,u,a,prev,array['codigo:oem','codigo:cruzado','aplicacao:individual'],1,15);
  if r->>'ok' is distinct from 'true' then raise exception 'Concessão não confirmada: %',r;end if;
  g:=(r->>'concessao_id')::uuid;
  prev:=public.mcp_concessao_previa(l,u,b,array[q])->'tarefas';
@@ -54,6 +55,37 @@ begin
  if public.mcp_propor_reserva(l,a,t,1,'codigo_propor',args||'{"p_tipo":"similar","p_valor":"CI-META-CRUZADO"}')->>'ok' is distinct from 'true' then raise exception 'C1 cruzado com OEM da tentativa recusado';end if;
  if (select count(*) from public.produto_codigos where loja_id=l and produto_id=p and tipo='similar' and valor='CI-META-CRUZADO' and mcp_tarefa_id=t and mcp_tentativa=1 and mcp_agente=a and status='a_confirmar')<>1 then raise exception 'C1 atribuição incorreta';end if;
  raise notice 'ok META concessão C1: sem OEM recusado; OEM da tentativa permite apenas rascunho cruzado';
+ -- C2/C3: a evidência estruturada é validada sem persistência automática.
+ insert into public.fontes(id,tipo,titulo,documento,mercado) values
+ ('fa655000-0000-0000-0000-000000000021','epc','EPC sintético BR','Manual técnico sintético p. 9','BR'),
+ ('fa655000-0000-0000-0000-000000000022','catalogo_comercial','B2B sintético BR','Catálogo comercial sintético p. 4','BR'),
+ ('fa655000-0000-0000-0000-000000000023','epc','EPC sintético US','Manual US sintético p. 5','US');
+ aplic:=jsonb_build_object('p_loja',l,'p_produto',p,'p_marca','Montadora CI','p_modelo','Modelo CI','p_versao','Versão CI','p_motorizacao','D4CB 16V EURO 5','p_codigo','CI-META-OEM','p_tipo_codigo','oem','p_tipo_ano','comercializacao_brasil','p_base','versao_do_veiculo','p_fonte_id','fa655000-0000-0000-0000-000000000021','p_fonte','Manual técnico sintético p. 9','p_fonte_data','2026-01-01','p_mercado','BR','p_regime','importado','p_ano_inicial',2014,'p_ano_final',2016,'p_confianca',0.9);
+ r:=private.meta_aplicacao_evidencia(l,p,t,1,a,aplic);
+ if r->>'estado' is distinct from 'evidencia_estruturada_a_confirmar' or r->>'confronto_fisico' is distinct from 'indeterminado' or (r->>'confianca_maxima')::numeric is distinct from 0.4 or r->>'persistencia_autorizada' is distinct from 'false' then raise exception 'C2 hipótese inesperada: %',r;end if;
+ if private.meta_aplicacao_evidencia(l,p,t,2,a,aplic)->>'erro' is distinct from 'identidade_ou_tentativa_invalida' then raise exception 'C2 tentativa errada';end if;
+ if private.meta_aplicacao_evidencia(l,p,t,1,b,aplic)->>'erro' is distinct from 'identidade_ou_tentativa_invalida' then raise exception 'C2 agente errado';end if;
+ if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic-'p_versao')->>'erro' is distinct from 'aplicacao_individual_incompleta' then raise exception 'C2 versão ausente aceita';end if;
+ if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic||'{"p_base":"somente_motor"}')->>'erro' is distinct from 'mercado_ou_base_invalida' then raise exception 'C2 somente motor aceito';end if;
+ if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic||'{"p_codigo":"OEM-ALHEIO"}')->>'erro' is distinct from 'sem_codigo_conferido' then raise exception 'C2 código alheio aceito';end if;
+ if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic||'{"p_fonte_id":"fa655000-0000-0000-0000-000000000022","p_fonte":"Catálogo comercial sintético p. 4"}')->>'erro' is distinct from 'fonte_primaria_br_invalida' then raise exception 'C2 comercial como primária';end if;
+ if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic||'{"p_fonte_id":"fa655000-0000-0000-0000-000000000023","p_fonte":"Manual US sintético p. 5"}')->>'erro' is distinct from 'fonte_primaria_br_invalida' then raise exception 'C2 exterior contaminou BR';end if;
+ if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic||'{"p_modelo":"Modelo A / Modelo B"}')->>'erro' is distinct from 'aplicacao_nao_individual' then raise exception 'C2 aplicação agrupada aceita';end if;
+ if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic||'{"p_ano_final":2013}')->>'erro' is distinct from 'anos_data_ou_confianca_invalidos' then raise exception 'C2 período inválido aceito';end if;
+ raise notice 'ok META C2: estrutura individual BR, código, fonte primária, tentativa e período';
+ insert into public.produto_enriquecimento(loja_id,produto_id,campo,valor,fonte,coletado_em,confianca,status) values
+ (l,p,'espec:codigo_motor','"D4CB"'::jsonb,'Manual técnico sintético p. 9',now(),1,'aprovado'),
+ (l,p,'espec:valvulas','16'::jsonb,'Manual técnico sintético p. 9',now(),1,'aprovado'),
+ (l,p,'espec:norma_euro','5'::jsonb,'Manual técnico sintético p. 9',now(),1,'aprovado');
+ r:=private.meta_aplicacao_evidencia(l,p,t,1,a,aplic);
+ if r->>'confronto_fisico' is distinct from 'coerente_nos_atributos' or (r->>'confianca_maxima')::numeric is distinct from 0.7 or r->>'aprovacao_automatica' is distinct from 'false' then raise exception 'C3 coerência inesperada: %',r;end if;
+ if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic||'{"p_motorizacao":"D4CB 8V EURO 3"}')->>'erro' is distinct from 'divergencia_fisica' then raise exception 'C3 8V Euro3 aceito';end if;
+ if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic||'{"p_motorizacao":"D4CB 16V 8V EURO 5"}')->>'erro' is distinct from 'confronto_fisico_incompleto_ou_ambiguo' then raise exception 'C3 ambiguidade aceita';end if;
+ if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic||'{"p_motorizacao":"D4CB 16V"}')->>'erro' is distinct from 'confronto_fisico_incompleto_ou_ambiguo' then raise exception 'C3 Euro ausente aceito';end if;
+ insert into public.produto_bula(produto_id,loja_id,medidas_peca,contraindicacoes,status,aprovada_em) values(p,l,'{"altura":1}',array['Alerta sintético para revisão'],'aprovada',now());
+ if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic)->>'erro' is distinct from 'contraindicacao_revisao' then raise exception 'C3 contraindicação ignorada';end if;
+ if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic)->>'ok'='true' or exists(select 1 from public.produto_aplicacoes where loja_id=l and produto_id=p) then raise exception 'C2 persistência prematura';end if;
+ raise notice 'ok META C3: 16V Euro5, divergência, ausência, ambiguidade, contraindicação e persistência bloqueada';
  r:=public.mcp_concessao_revogar(l,u,g);
  if r->>'ok' is distinct from 'true' then raise exception 'Revogação falhou';end if;
  if public.mcp_propor_reserva(l,a,t,1,'codigo_propor',args||'{"p_valor":"CI-APOS-REVOGACAO"}')->>'ok'='true' then raise exception 'Proposta após revogação';end if;
