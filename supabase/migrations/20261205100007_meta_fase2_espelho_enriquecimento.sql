@@ -102,7 +102,7 @@ comment on function public.sync_pode_sobrescrever
   is 'Verifica se a sync do ERP pode sobrescrever um campo. Campos fiscais/comerciais sempre, campos enriquecidos só se sync é mais recente.';
 
 -- Acesso restrito
-revoke execute on function public.sync_pode_sobrescrever from anon, authenticated;
+revoke all on function public.sync_pode_sobrescrever from public, anon, authenticated;
 grant execute on function public.sync_pode_sobrescrever to service_role;
 
 -- =============================================================================
