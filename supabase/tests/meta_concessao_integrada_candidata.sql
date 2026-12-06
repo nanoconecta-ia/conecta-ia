@@ -2,10 +2,14 @@
 -- Apenas PostgreSQL descartável. DDL e dados sintéticos revertidos em conjunto.
 do $$begin if current_database() not in ('conecta_teste','ci_tudo') then raise exception 'Banco descartável obrigatório';end if;end$$;
 begin;
-\ir ../../docs/conector-ia/porteiro-concessoes/INFRA_META_555_581.sql
-\ir ../../docs/conector-ia/porteiro-concessoes/ESCOPO_META_581.sql
-\ir ../../docs/conector-ia/porteiro-concessoes/RESERVA_META_555_581.sql
-\ir ../../docs/conector-ia/porteiro-concessoes/APLICACAO_EVIDENCIA_META_581.sql
+do $$begin
+ if to_regclass('private.mcp_concessoes') is null
+ or to_regclass('private.mcp_concessao_alvos') is null
+ or to_regclass('private.mcp_concessao_consumos') is null
+ or to_regprocedure('public.mcp_concessao_confirmar(uuid,uuid,text,jsonb,text[],integer,integer)') is null
+ or to_regprocedure('private.meta_aplicacao_evidencia(uuid,uuid,uuid,integer,text,jsonb)') is null
+ then raise exception 'Migration de concessões não instalada'; end if;
+end $$;
 -- Injeção de falha exclusiva da fixture, removida pelo rollback da suíte.
 create function pg_temp.meta_falha_recibo_ci() returns trigger language plpgsql as $falha$
 begin
