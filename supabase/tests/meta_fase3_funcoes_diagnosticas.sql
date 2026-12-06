@@ -8,8 +8,8 @@ insert into public.lojas(id,nome,slug) values
 
 insert into public.montadoras(id,nome) values
   ('f8310000-0000-0000-0000-000000000001','Hyundai');
-insert into public.modelos(id,montadora_id,nome) values
-  ('f8320000-0000-0000-0000-000000000001','f8310000-0000-0000-0000-000000000001','HR');
+insert into public.modelos(id,montadora_id,categoria,nome) values
+  ('f8320000-0000-0000-0000-000000000001','f8310000-0000-0000-0000-000000000001','utilitario','HR');
 insert into public.geracoes(id,modelo_id,ordem,nome) values
   ('f8330000-0000-0000-0000-000000000001','f8320000-0000-0000-0000-000000000001',1,'1ª geração');
 insert into public.versoes(id,geracao_id,nome_comercial,mercado) values
