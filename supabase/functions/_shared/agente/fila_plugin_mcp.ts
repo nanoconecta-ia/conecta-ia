@@ -100,9 +100,10 @@ export function adminPropostaMcp(admin:import("../ia/escrita.ts").AdminRpc,loja:
  const falha=(erro:string)=>({id:null,erro});
  // Fixar parâmetros da chamada, sem ler campos mutáveis do payload na escrita.
  const tarefa=e.tarefa_id,tentativa=e.tentativa,produtoPedido=e.produto_id,blingPedido=e.bling_id;
- let identidade:{id:string;sku:string;bling:string}|null=null;
+ let identidade:{id:string;sku:string;bling:string;contratoAplicacao:boolean}|null=null;
  return {
   from:t=>admin.from(t),
+  contratoAplicacaoEstruturada:()=>identidade?.contratoAplicacao===true,
   async resolverProdutoReservado(l,sku){
    identidade=null;
    if(l!==loja||!dono||typeof tarefa!=="string"||!uuid.test(tarefa)||typeof tentativa!=="number"||!Number.isInteger(tentativa)||tentativa<1||tentativa>3)
@@ -121,12 +122,17 @@ export function adminPropostaMcp(admin:import("../ia/escrita.ts").AdminRpc,loja:
     const p=r.data?.produto;
     if(r.error||r.data?.ok!==true||r.data?.tarefa_id!==tarefa||r.data?.tentativa!==tentativa||p?.id!==t.produto_id||p?.sku!==sku||p?.situacao!=="A"||String(p?.bling_id)!==t.mcp_bling_id_reservado)
      return falha("Reserva, identidade ou autorização indisponível; proposta não enviada.");
-    identidade={id:p.id,sku,bling:t.mcp_bling_id_reservado};
+    identidade={id:p.id,sku,bling:t.mcp_bling_id_reservado,contratoAplicacao:r.data?.contrato_aplicacao==="meta-c2-recibo-v1"};
     return {id:p.id};
    }catch{return falha("Identidade da reserva indisponível; proposta não enviada.");}
   },
   rpc:async(fn,args)=>{
    if(!dono||!identidade||args.p_loja!==loja||args.p_produto!==identidade.id||!["enriquecimento_propor","codigo_propor","aplicacao_propor","imagem_propor","bula_propor","midia_privada_propor"].includes(fn))return {data:null,error:{message:"Proposta fora do fluxo MCP autorizado."}};
+   if(fn==="aplicacao_propor"){
+    const estruturada=["p_fonte_id","p_mercado","p_tipo_codigo","p_versao"].some(k=>Object.hasOwn(args,k));
+    if(estruturada!==identidade.contratoAplicacao)
+     return {data:null,error:{message:"Contrato de aplicação incompatível com a reserva; nenhuma proposta enviada."}};
+   }
    // A gravação revalida a MESMA reserva e o snapshot físico sob locks no banco.
    const r=await admin.rpc("mcp_propor_reserva",{p_loja:loja,p_dono:dono,p_tarefa:tarefa,p_tentativa:tentativa,p_operacao:fn,p_args:{...args,p_bling_id:identidade.bling,p_sku:identidade.sku}});
    return r.error||r.data?.ok!==true?{data:r.error?null:r.data,error:r.error??{message:r.data?.erro??"Proposta não confirmada."}}:r;
