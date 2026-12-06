@@ -1,5 +1,7 @@
 name: Fase 1 - preparação sem deploy
 on:
+  push:
+    branches: [gpt/meta-concessao-testes-reconciliacao-20261206]
   pull_request:
     paths: ['scripts/**', 'artifacts/**', 'supabase/functions/**', 'painel/**', '.github/workflows/fase1-preparacao.yml']
 permissions:
@@ -50,7 +52,7 @@ jobs:
   # META: geração de candidatos em runner descartável, sem escrever no Git,
   # sem secrets, sem deploy. Os checks obrigatórios acima continuam intactos.
   gerar-artefatos-meta:
-    if: github.event.pull_request.number == 581
+    if: github.event.pull_request.number == 581 || (github.event_name == 'push' && github.ref == 'refs/heads/gpt/meta-concessao-testes-reconciliacao-20261206')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -59,7 +61,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24.19.0'
@@ -74,7 +76,7 @@ jobs:
           git rev-parse HEAD > /tmp/meta-head.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: meta-autocontidos-candidatos-${{ github.event.pull_request.head.sha }}
+          name: meta-autocontidos-candidatos-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
             artifacts/assistente/index.ts
             artifacts/assistente/manifesto.json
