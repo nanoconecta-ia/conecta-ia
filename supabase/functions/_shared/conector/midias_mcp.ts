@@ -35,11 +35,11 @@ export async function anexarMidiaMcp(c: Contexto, e: Record<string, unknown>, fi
   op: OpcoesBaixar = {}, verificar: Verificador = baixarImagemOriginal): Promise<unknown> {
   const sku = texto(e.sku, 80), v = validarArquivoMcp(e.file);
   if (!sku || !v.ok) return { erro: !sku ? "Informe o SKU físico." : (v as { erro: string }).erro };
-  if (!c.admin.storage) return { erro: "Armazenamento privado não configurado; nada foi anexado." };
   if(!c.admin.resolverProdutoReservado)return {erro:"Anexo exige tarefa e tentativa autenticadas."};
   const identidade=await c.admin.resolverProdutoReservado(c.lojaId,sku);
   if(!identidade.id)return {erro:identidade.erro??"Identidade da reserva indisponível."};
   const produtoId=identidade.id;
+  if (!c.admin.storage) return { erro: "Armazenamento privado não configurado; nada foi anexado." };
 
   const titulo = texto(e.titulo, 120), origem = texto(e.origem, 200) || "anexo_chatgpt";
   const direitos = e.direitos === "autor_proprio" || e.direitos === "licenca_informada" ? e.direitos : "a_confirmar";
