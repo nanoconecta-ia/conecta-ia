@@ -24,18 +24,26 @@ begin
  ('15','outra','https://www.gov.br/inpi/fixture','inpi','titularidade_marca','propriedade_industrial_a_conferir'),
  ('16','homologacao','https://www.gov.br/anp/fixture','anp','registro_lubrificante','regulatoria_especifica'),
  ('17','outra','https://dados.transportes.gov.br/fixture','frota_senatran','estatistica_frota','estatistica_agregada'),
- ('18','outra','https://portaliq.mdic.gov.br/fixture','recall','campanha_seguranca','alerta_seguranca_a_conferir')
+ ('18','outra','https://portaliq.mdic.gov.br/fixture','recall','campanha_seguranca','alerta_seguranca_a_conferir'),
+ ('19','outra','https://www.fenabrave.org.br/fixture','fenabrave','estatistica_emplacamentos','estatistica_agregada'),
+ ('20','outra','https://fipe.org.br/fixture','fipe','identificador_comercial_veiculo','identidade_veicular_a_conferir'),
+ ('21','base_licenciada','https://www.tecalliance.net/fixture','tecdoc','identificador_veicular_externo','base_tecnica_licenciada_a_atestar'),
+ ('22','base_licenciada','https://www.autocare.org/fixture','aces','identificador_veicular_externo','base_tecnica_licenciada_a_atestar'),
+ ('23','base_licenciada','https://www.autocare.org/fixture','pies','identidade_gtin','dados_produto_licenciados_a_conferir'),
+ ('24','base_licenciada','https://www.jato.com/fixture','jato','ficha_tecnica','identidade_veicular_licenciada_a_conferir'),
+ ('25','base_licenciada','https://molicar.com.br/fixture','molicar','ficha_tecnica','identidade_veicular_licenciada_a_conferir'),
+ ('26','base_licenciada','https://www.kbb.com.br/fixture','kbb','identificador_comercial_veiculo','identidade_veicular_licenciada_a_conferir')
  ) t(n,tipo,url,canal,fato,categoria) loop
   id_f:=('fa659000-0000-0000-0000-0000000000'||x.n)::uuid;
-  insert into public.fontes(id,tipo,titulo,url,mercado) values(id_f,x.tipo,'Fixture META 659',x.url,'BR');
+  insert into public.fontes(id,tipo,titulo,url,mercado,licenciada) values(id_f,x.tipo,'Fixture META 659',x.url,'BR',x.tipo='base_licenciada');
   r:=private.meta_fonte_finalidade_br(id_f,x.canal,x.fato,x.url);
   if r->>'estado' is distinct from 'classificacao_a_confirmar' or r->>'categoria' is distinct from x.categoria
    or r->>'prova_aplicacao' is distinct from 'false' or r->>'homologada' is distinct from 'false'
    or r->>'conteudo_verificado' is distinct from 'false' then raise exception 'Classificação %: %',x.n,r;end if;
-  if x.canal not in ('epc_oem','fabricante') and private.meta_fonte_finalidade_br(id_f,x.canal,'aplicacao_peca',x.url)->>'estado' is distinct from 'finalidade_nao_sustentada' then raise exception 'Fonte % promovida a prova de aplicação',x.n;end if;
+  if x.canal not in ('epc_oem','fabricante','tecdoc','aces') and private.meta_fonte_finalidade_br(id_f,x.canal,'aplicacao_peca',x.url)->>'estado' is distinct from 'finalidade_nao_sustentada' then raise exception 'Fonte % promovida a prova de aplicação',x.n;end if;
   if private.meta_fonte_finalidade_br(id_f,x.canal,x.fato,'localizador não registrado')->>'estado' is distinct from 'fonte_nao_conferida' then raise exception 'Localizador divergente aceito';end if;
  end loop;
- raise notice 'ok META finalidade BR: dezoito canais classificados sem elevar autoridade, conteúdo ou homologação';
+ raise notice 'ok META finalidade BR: 26 canais classificados sem elevar autoridade, conteúdo ou homologação';
  update public.fontes set url='https://registro.inmetro.gov.br.example/consulta/' where id='fa659000-0000-0000-0000-000000000001';
  if private.meta_fonte_finalidade_br('fa659000-0000-0000-0000-000000000001','inmetro','conformidade_produto','https://registro.inmetro.gov.br.example/consulta/')->>'estado' is distinct from 'finalidade_nao_sustentada' then raise exception 'Host imitador aceito';end if;
  update public.fontes set mercado='US' where id='fa659000-0000-0000-0000-000000000008';
@@ -49,5 +57,9 @@ begin
  update public.fontes set tipo='outra',url='https://verifiedbygs1.gs1br.org.example/fixture' where id='fa659000-0000-0000-0000-000000000013';
  if private.meta_fonte_finalidade_br('fa659000-0000-0000-0000-000000000013','gs1','identidade_gtin','https://verifiedbygs1.gs1br.org.example/fixture')->>'estado' is distinct from 'finalidade_nao_sustentada' then raise exception 'Host GS1 imitador aceito';end if;
  raise notice 'ok META GS1: fabricante físico, licença e host indevidos recusados';
+ update public.fontes set licenciada=false where id='fa659000-0000-0000-0000-000000000021';
+ if private.meta_fonte_finalidade_br('fa659000-0000-0000-0000-000000000021','tecdoc','identificador_veicular_externo','https://www.tecalliance.net/fixture')->>'estado' is distinct from 'finalidade_nao_sustentada' then raise exception 'TecDoc sem licença aceito';end if;
+ if private.meta_fonte_finalidade_br('fa659000-0000-0000-0000-000000000019','fenabrave','estatistica_frota','https://www.fenabrave.org.br/fixture')->>'estado' is distinct from 'finalidade_nao_sustentada' then raise exception 'Emplacamento confundido com frota';end if;
+ raise notice 'ok META identificadores externos: licença, finalidade e distinção de emplacamentos/frota';
 end $teste$;
 rollback;
