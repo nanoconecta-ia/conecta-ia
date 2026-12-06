@@ -158,7 +158,7 @@ begin
   perform set_config('conecta.mcp_proposta','',true); perform set_config('conecta.mcp_gravacoes','0',true);
   return jsonb_build_object('erro','Nenhuma proposta nova atribuída; operação revertida.');
  end;
-end $;
+end $$;
 
 -- Conclusão conta apenas rascunhos atuais da mesma tentativa, nunca aprovação.
 create or replace function public.mcp_concluir_reserva(p_loja uuid,p_dono text,p_tarefa uuid,p_tentativa int,p_resultado text)
