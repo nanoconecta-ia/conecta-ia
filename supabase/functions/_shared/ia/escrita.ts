@@ -146,7 +146,7 @@ export async function proporAplicacao(admin: AdminRpc, lojaId: string, e: Record
   };
   // Contrato C2 só é negociado pelo adaptador após confirmar a reserva no banco.
   // Campos adicionais nunca são descartados silenciosamente no contrato legado.
-  const desejaEstruturada=["fonte_id","mercado","tipo_codigo"].some(k=>Object.prototype.hasOwnProperty.call(e,k));
+  const desejaEstruturada=["fonte_id","mercado","tipo_codigo"].some(k=>Object.prototype.hasOwnProperty.call(e,k))||(!!admin.resolverProdutoReservado&&Object.prototype.hasOwnProperty.call(e,"versao"));
   const estruturada=admin.contratoAplicacaoEstruturada?.()===true;
   if(desejaEstruturada&&!estruturada)return {erro:"Contrato C2 indisponível na reserva; aplicação não enviada."};
   if(estruturada){
