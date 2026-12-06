@@ -286,19 +286,26 @@ try{
   ["public.pecas_ref","id="+mq(gm.peca),fonteGlobal2],
   ["public.pecas_aplicacoes_tecnicas","id="+mq(gm.aresta),fonteGlobal2]
  ];
- const individualMeta=admin("begin;\n"+metaFixture+"\n"+
-  "insert into public.fontes(id,tipo,titulo,documento,mercado,nano_documento_sha256) values ("+
-  [fonteSemParecer,"epc","Terceira fonte CI","Documento sem parecer","BR","4".repeat(64)].map(mq).join(",")+");\n"+
-  audMeta(mcall())+
-  relacoesMeta.map(([tab,filtro,original])=>
-   "update "+tab+" set fonte_id="+mq(fonteSemParecer)+" where "+filtro+";\n"+audMeta(mcall())+
-   "update "+tab+" set fonte_id="+mq(original)+" where "+filtro+";\n"+audMeta(mcall())
-  ).join("\n")+"rollback;").split("\n").map(JSON.parse);
- assert.equal(individualMeta.length,11);
- for(let i=0;i<individualMeta.length;i++){
-  assert.equal(individualMeta[i].estado,i%2===0?"cobertura_documental_conferida":"retida","relação "+Math.floor(i/2));
-  assert.equal(individualMeta[i].homologada,false);
+ // Construir cada contraprova já com a fonte divergente na inserção.
+ // Não alterar arestas aprovadas: a trava protege_aprovado deve continuar ativa.
+ const individualMeta=[];
+ for(const [tab,filtro,original] of relacoesMeta){
+  const partes=metaFixture.split("\n");
+  const prefixo="insert into "+tab+"(";
+  const indices=partes.map((s,i)=>s.startsWith(prefixo)?i:-1).filter(i=>i>=0);
+  assert.equal(indices.length,1,tab);
+  const ix=indices[0];
+  assert.ok(partes[ix].includes(mq(original)),tab);
+  partes[ix]=partes[ix].replace(mq(original),mq(fonteSemParecer));
+  const terceiro="insert into public.fontes(id,tipo,titulo,documento,mercado,nano_documento_sha256) values ("+
+   [fonteSemParecer,"epc","Terceira fonte CI","Documento sem parecer","BR","4".repeat(64)].map(mq).join(",")+");\n";
+  const resposta=JSON.parse(admin("begin;\n"+terceiro+partes.join("\n")+"\n"+audMeta(mcall())+"rollback;"));
+  assert.equal(resposta.estado,"retida",tab);assert.equal(resposta.homologada,false);
+  const restaurada=JSON.parse(admin("begin;\n"+metaFixture+"\n"+audMeta(mcall())+"rollback;"));
+  assert.equal(restaurada.estado,"cobertura_documental_conferida",tab);assert.equal(restaurada.homologada,false);
+  individualMeta.push(resposta,restaurada);
  }
+ assert.equal(individualMeta.length,10);
  assert.equal(admin("select count(*) from public.fontes where id="+mq(fonteSemParecer)+";"),"0");
  console.log("ok: META grafo: cinco arestas individualmente recusadas com fonte não atestada e restauradas, sem homologação; rollback");
  assert.equal(admin("select count(*) from public.pecas_ref where id="+mq(gm.peca)+";"),"0");
