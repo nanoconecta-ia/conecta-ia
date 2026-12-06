@@ -55,7 +55,7 @@ begin
  or public.mcp_reservar_tarefa_individual(l,b,t,p,'CI-660-A')->>'ok'='true' then raise exception 'Reserva cruzada entre lojas/credenciais aceita';end if;
  if (select tentativas from public.enriquecimento_tarefas where id=t)<>0 or (select tentativas from public.enriquecimento_tarefas where id=t2)<>0 then raise exception 'Reserva inválida consumiu tentativa';end if;
  raise notice 'ok META complementar: isolamento por loja, credencial e alvo sem consumir tentativa';
- -- Inserção direta no papel de servidor: verificar integridade relacional
+ -- Inserção direta como administrador da fixture: verificar integridade relacional
  -- mesmo fora do caminho normal das RPCs. A transação do teste é revertida.
  bloqueado:=false;
  begin
@@ -93,7 +93,7 @@ begin
  if r->>'ok' is distinct from 'true' then raise exception 'Reserva independente B recusada: %',r;end if;
  if (select count(*) from private.mcp_concessao_consumos where loja_id in(l,l2))<>2 then raise exception 'Consumo interloja incorreto';end if;
  raise notice 'ok META complementar: lojas distintas operam sem bloquear uma à outra';
- -- Exclusão de tarefa/produto/concessão com histórico: não aceitar destruição
+ -- Exclusão de concessão com histórico: não aceitar destruição
  -- silenciosa dos registros de autorização e consumo. Guardas devem ser
  -- provadas separadamente do mecanismo de revogação.
  r:=public.mcp_concessao_revogar(l,u,g);
