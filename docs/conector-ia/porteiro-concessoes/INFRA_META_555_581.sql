@@ -44,7 +44,7 @@ grant select,insert on private.mcp_concessao_alvos,private.mcp_concessao_consumo
 
 -- p_usuario vem do JWT verificado na Edge; só service_role pode chamar.
 create function private.mcp_concessao_credencial(p_loja uuid,p_usuario uuid,p_agente text)
-returns boolean language sql volatile security invoker set search_path='' as $
+returns boolean language sql volatile security invoker set search_path='' as $$
  select coalesce(private.administra_loja(p_loja,p_usuario),false)
  and exists(select 1 from public.lojas where id=p_loja and ativa)
  and (exists(select 1 from public.loja_mcp_chaves k where 'mcp:'||k.id::text=p_agente and k.loja_id=p_loja and k.criada_por=p_usuario and k.revogada_em is null and k.expira_em>clock_timestamp() and 'propor'=any(k.escopos))
