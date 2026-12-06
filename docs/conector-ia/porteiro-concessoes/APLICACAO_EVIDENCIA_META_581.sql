@@ -4,7 +4,7 @@
 -- O chamador futuro deve validar a reserva e escopo canônicos e revalidar antes de persistir.
 create function private.meta_aplicacao_evidencia(p_loja uuid,p_produto uuid,p_tarefa uuid,p_tentativa int,p_agente text,p_args jsonb)
 returns jsonb language plpgsql stable security invoker set search_path='' as $$
-declare f public.fontes%rowtype; ini int; fim int; data_fonte date; codigo text; tipo text;
+declare f public.fontes%rowtype; ini int; fim int; data_fonte date; codigo text; v_tipo_codigo text;
  motor text; atributo record; esperado text; lido text; leituras text[]; campos_conferidos text[]:='{}'; conf numeric; marca_id uuid;
 begin
  if jsonb_typeof(p_args) is distinct from 'object' or p_loja is null or p_produto is null or p_tarefa is null or p_tentativa is null or p_tentativa not between 1 and 3 or p_agente is null
@@ -43,8 +43,8 @@ begin
  or (fim is not null and fim not between ini and least(2100,extract(year from current_date)::int+1))
  or data_fonte>current_date or (f.publicada_em is not null and data_fonte<f.publicada_em)
  or conf not between 0 and 1 then return jsonb_build_object('erro','anos_data_ou_confianca_invalidos');end if;
- codigo:=btrim(p_args->>'p_codigo'); tipo:=p_args->>'p_tipo_codigo';
- if not exists(select 1 from public.produto_codigos c where c.loja_id=p_loja and c.produto_id=p_produto and c.tipo=tipo
+ codigo:=btrim(p_args->>'p_codigo'); v_tipo_codigo:=p_args->>'p_tipo_codigo';
+ if not exists(select 1 from public.produto_codigos c where c.loja_id=p_loja and c.produto_id=p_produto and c.tipo=v_tipo_codigo
   and upper(btrim(c.valor))=upper(codigo) and private.mcp_fonte_valida(c.fonte)
   and (c.status='aprovado' or (c.status='a_confirmar' and c.mcp_tarefa_id=p_tarefa and c.mcp_tentativa=p_tentativa and c.mcp_agente=p_agente))) then
   return jsonb_build_object('erro','sem_codigo_conferido');
