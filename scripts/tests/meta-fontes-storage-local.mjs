@@ -60,36 +60,99 @@ for(const [bucket,path,bytes,mime] of objetos){
  const final=ok(await s.download(path),"integridade após recusas");assert.equal(sha(Buffer.from(await final.arrayBuffer())),sha(bytes));
 }
 console.log("ok META fontes Storage: 3 objetos sintéticos, 2 lojas, buckets privados, hash preservado, 60 recusas diretas e 3 URLs públicas recusadas. Sem licença, sanitização ou publicação real.");
-// Integrar o candidato de download às sessões GoTrue e ao Storage reais.
-// Licenças e auditoria ainda são fixtures em memória: não há rota pública.
-let leitura=0,licenca=true,revogado=false;
-const eventos=[];
-function portas(cliente){
+// Prova candidata: GoTrue + Storage + licença e recibo SQL REAIS no mesmo CI.
+// Instala exclusivamente as definições da minuta existente, sem expor RPC/REST.
+// O processo psql privilegiado é fixture do laboratório, NÃO adaptador de produção.
+const db=new URL(cfg.DB_URL);
+assert.ok(["postgresql:","postgres:"].includes(db.protocol)&&["127.0.0.1","localhost"].includes(db.hostname)&&db.port==="54322"&&db.pathname==="/postgres"&&!db.search&&!db.hash);
+const {execFile}=await import("node:child_process");
+const {promisify}=await import("node:util");
+const exec=promisify(execFile);
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+async function sql(query,app="meta_fontes_ci"){
+ const {stdout}=await exec("psql",["-X","-qAt","-v","ON_ERROR_STOP=1",cfg.DB_URL,"-c",query],{env:{...process.env,PGAPPNAME:app},timeout:15000});
+ return stdout.trim();
+}
+const quote=x=>"'"+String(x).replaceAll("'","''")+"'";
+const uid=ok(await owner.auth.getUser(),"GoTrue lojista").user.id;
+const minuta=await readFile(new URL("../../docs/conector-ia/porteiro-concessoes/META_TIPOGRAFIA_MANIFESTO_CI.sql",import.meta.url),"utf8");
+const inicio="create table private.meta_fonte_visual_ativo(";
+const fim="-- Fixtures: dois lojistas";
+assert.equal(minuta.split(inicio).length,2);assert.equal(minuta.split(fim).length,2);
+const ddl=minuta.slice(minuta.indexOf(inicio),minuta.indexOf(fim));
+assert.ok(ddl.includes("create function private.meta_fonte_download_registrar("));
+await sql("begin; "+ddl+" commit;");
+const negado=randomUUID();
+await sql("insert into private.meta_fonte_visual_ativo(loja_id,id,original_sha256,bytes_original,licenca_download_original,referencia_licenca,registrado_por) values "+
+ [ [A,ativo,sha(origA),origA.length,true,"LICENCA SINTETICA CI",uid],[A,negado,sha(origA),origA.length,false,"SEM LICENCA CI",uid] ].map(v=>"("+v.map((x,i)=>i===3?String(x):i===4?String(x):quote(x)).join(",")+")").join(","));
+let leitura=0;
+const receipt=()=>sql("select count(*) from public.auditoria where loja_id="+quote(A)+" and acao='fonte_visual.download_original_autorizado' and depois->>'ativo_id'="+quote(ativo));
+const revogar="insert into private.meta_fonte_visual_revogacao(loja_id,ativo_id,revogado_por,motivo) values("+[A,ativo,uid,"Revogacao CI"].map(quote).join(",")+")";
+function portas(cliente,{antesDecisao=async()=>{},app="meta_fontes_decisao_ci"}={}){
+ let lido=null;
  return {
   sessao:async()=>{const r=await cliente.auth.getUser();return r.error||!r.data?.user?null:{userId:r.data.user.id};},
-  acesso:async(uid,l,id)=>{
-   const loja=ok(await admin.from("lojas").select("id,ativa").eq("id",l).maybeSingle(),"loja");
-   const vinculo=ok(await admin.from("usuarios_loja").select("papel").eq("loja_id",l).eq("user_id",uid).maybeSingle(),"papel");
-   if(l!==A||id!==ativo||!loja)return null;
-   return {lojaId:l,ativoId:id,sha256:sha(origA),bytes:origA.length,lojaAtiva:loja.ativa,lojista:vinculo?.papel==="lojista",licencaDownloadOriginal:licenca,revogado};
+  acesso:async(user,l,id)=>{
+   const r=await sql("set role service_role; select jsonb_build_object('lojaId',a.loja_id,'ativoId',a.id,'sha256',a.original_sha256,'bytes',a.bytes_original,'lojaAtiva',lo.ativa,'lojista',u.papel='lojista','licencaDownloadOriginal',a.licenca_download_original,'revogado',exists(select 1 from private.meta_fonte_visual_revogacao r where r.loja_id=a.loja_id and r.ativo_id=a.id)) from private.meta_fonte_visual_ativo a join public.lojas lo on lo.id=a.loja_id join public.usuarios_loja u on u.loja_id=a.loja_id and u.user_id="+quote(user)+" where a.loja_id="+quote(l)+" and a.id="+quote(id));
+   return r?JSON.parse(r):null;
   },
   lerOriginal:async(path,limite)=>{
    leitura++;
-   const b=ok(await admin.storage.from(original).download(path),"download privado via servidor CI");
-   assert.ok(b.size<=limite);return new Uint8Array(await b.arrayBuffer());
+   // Ler via endpoint privado, limitar bytes antes de acumular o corpo.
+   const resp=await fetch(url.origin+"/storage/v1/object/authenticated/"+original+"/"+path,{headers:{Authorization:"Bearer "+cfg.SERVICE_ROLE_KEY,apikey:cfg.SERVICE_ROLE_KEY},redirect:"error"});
+   if(!resp.ok||!resp.body)return null;
+   const reader=resp.body.getReader(),bytes=new Uint8Array(limite);let n=0;
+   try{
+    for(;;){const {done,value}=await reader.read();if(done)break;if(n+value.byteLength>limite){await reader.cancel();return null;}bytes.set(value,n);n+=value.byteLength;}
+   }finally{reader.releaseLock();}
+   if(n!==limite)return null;
+   lido={path,n,hash:sha(bytes)};return bytes;
   },
-  auditar:async e=>{eventos.push(e);return true}
+  auditar:async e=>{
+   if(!lido||lido.hash!==e.sha256||lido.path!==e.lojaId+"/"+e.ativoId+"/"+e.sha256+".bin")return false;
+   await antesDecisao();
+   // psql -c encerra a transação antes de resolver: não entregar bytes sem commit.
+   return await sql("set role service_role; select private.meta_fonte_download_registrar("+[e.userId,e.lojaId,e.ativoId,e.sha256].map(quote).join(",")+","+lido.n+")",app)==="t";
+  }
  };
 }
-for(const cliente of [anon,other,editor]){
- const r=await downloadOriginalFonte(A,ativo,portas(cliente));
- assert.equal(r.status,cliente===anon?401:404);assert.equal((await r.arrayBuffer()).byteLength,0);
+async function recusa(cliente,id,status,opcoes){
+ const r=await downloadOriginalFonte(A,id,portas(cliente,opcoes));
+ assert.equal(r.status,status);assert.equal((await r.arrayBuffer()).byteLength,0);
 }
-assert.equal(leitura,0);
-licenca=false;assert.equal((await downloadOriginalFonte(A,ativo,portas(owner))).status,404);
-licenca=true;revogado=true;assert.equal((await downloadOriginalFonte(A,ativo,portas(owner))).status,404);
-revogado=false;assert.equal(leitura,0);
+for(const cliente of [anon,other,editor])await recusa(cliente,ativo,cliente===anon?401:404);
+await recusa(owner,negado,404);assert.equal(leitura,0);assert.equal(await receipt(),"0");
 const autorizado=await downloadOriginalFonte(A,ativo,portas(owner));
-assert.equal(autorizado.status,200);assert.equal(sha(Buffer.from(await autorizado.arrayBuffer())),sha(origA));assert.equal(autorizado.headers.get("cache-control"),"no-store, private");assert.equal(leitura,1);assert.equal(eventos.length,1);
-console.log("ok META download fonte: GoTrue e Storage reais, lojista autorizado, 5 recusas antes de leitura, hash e no-store. LICENÇA E AUDITORIA SIMULADAS.");
-// Preservar objetos e usuários até stop --no-backup do workflow descartável.
+assert.equal(autorizado.status,200);assert.equal(sha(Buffer.from(await autorizado.arrayBuffer())),sha(origA));assert.equal(autorizado.headers.get("cache-control"),"no-store, private");assert.equal(leitura,1);assert.equal(await receipt(),"1");
+assert.equal(await sql("select count(*) from public.auditoria where loja_id="+quote(A)+" and user_id="+quote(uid)+" and acao='fonte_visual.download_original_autorizado' and depois=jsonb_build_object('ativo_id',"+quote(ativo)+"::uuid,'sha256',"+quote(sha(origA))+"::text,'bytes',"+origA.length+")"),"1");
+// Falha REAL de escrita no PostgreSQL, exclusiva deste ativo sintético.
+await sql("create function private.meta_ci_falha_auditoria_fonte() returns trigger language plpgsql set search_path='' as $$ begin if new.acao='fonte_visual.download_original_autorizado' and new.depois->>'ativo_id'="+quote(ativo)+" then raise exception 'falha de auditoria CI';end if;return new;end $$; create trigger meta_ci_falha_auditoria_fonte before insert on public.auditoria for each row execute function private.meta_ci_falha_auditoria_fonte()");
+try{await recusa(owner,ativo,503);assert.equal(await receipt(),"1");}
+finally{await sql("drop trigger meta_ci_falha_auditoria_fonte on public.auditoria; drop function private.meta_ci_falha_auditoria_fonte()");}
+// Sessões independentes: revogação obtém a trava primeiro e a decisão aguarda.
+// O teste exige observação da espera por lock; não aceita uma mera sequência.
+let revogacao,decisao,observou=false;
+const appR="meta_fontes_revogacao_"+sufixo,appD="meta_fontes_decisao_"+sufixo;
+async function observar(pred,ms){
+ const ate=Date.now()+ms;
+ while(Date.now()<ate){if(await sql("select exists(select 1 from pg_stat_activity where "+pred+")")==="t")return true;await pause(30);}
+ return false;
+}
+const r=await downloadOriginalFonte(A,ativo,portas(owner,{
+ app:appD,
+ antesDecisao:async()=>{
+  revogacao=sql("begin; "+revogar+"; select pg_sleep(2); commit;",appR);
+  // Vincular handler imediatamente para evitar rejeição não tratada.
+  revogacao.catch(()=>{});
+  assert.ok(await observar("application_name="+quote(appR)+" and wait_event='PgSleep'",1500),"revogação não adquiriu trava");
+  decisao=observar("application_name="+quote(appD)+" and cardinality(pg_blocking_pids(pid))>0",1800);
+  decisao.catch(()=>{});
+ }
+}));
+assert.ok(revogacao&&decisao,"corrida não executada");
+try{observou=await decisao;}finally{await revogacao;}
+assert.ok(observou,"decisão não observada aguardando trava");
+assert.equal(r.status,503);assert.equal((await r.arrayBuffer()).byteLength,0);assert.equal(await receipt(),"1");
+const antes=leitura;await recusa(owner,ativo,404);assert.equal(leitura,antes);
+console.log("ok META download integrado: GoTrue, Storage limitado, licença SQL, recibo persistente, falha de auditoria real e revogação concorrente com espera observada. LICENÇAS SINTÉTICAS; SEM ROTA OU DEPLOY.");
+// O stack inteiro é descartado pelo workflow; nenhum DDL chega à produção.
