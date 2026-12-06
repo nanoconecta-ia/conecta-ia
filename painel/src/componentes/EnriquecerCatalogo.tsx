@@ -1,10 +1,16 @@
 import { SeletorAgenteMcp } from "./SeletorAgenteMcp.tsx";
 import { verificarAgenteMcp } from "../lib/reconexaoMcp.ts";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CAMPOS_CONCESSAO } from "../../../supabase/functions/_shared/agente/concessoes_mcp.ts";
 import { IconeMA } from "./IconeMA.tsx";
 import { supabase } from "../supabase.ts";
 import type { Loja } from "../lib/dados.ts";
 import type { EscopoCatalogo } from "../../../supabase/functions/_shared/agente/catalogo_lotes.ts";
+
+type AlvoMcp = {produto_id:string;tarefa_id:string;sku:string;nome:string|null;bling_id:string;tipo:string};
+type PreviaMcp = {tarefas:AlvoMcp[];ignoradas:{produto_id:string;motivo:string}[]};
+type ConcessaoMcp = {id:string;agente:string;campos:string[];limite_dia:number;valido_ate:string;revogado_em:string|null;tarefas:number};
+const ROTULOS_MCP: Record<string,string> = {"campo:peso_kg":"Peso","campo:dimensoes":"Dimensões","campo:marca_peca":"Marca","campo:categoria_sugerida":"Categoria sugerida","campo:descricao_curta":"Descrição curta","campo:descricao_longa":"Descrição longa","codigo:oem":"Código OEM","codigo:fabricante":"Código fabricante","codigo:cruzado":"Referências cruzadas","aplicacao:individual":"Aplicação individual","bula:especificacoes":"Especificações","imagem:url":"URL da imagem","midia:foto":"Fotografia","midia:banner":"Banner","bula:rascunho":"Bula em revisão"};
 
 interface Resumo {
   escopo: EscopoCatalogo; consultados: number; ativos_elegiveis: number;
@@ -21,6 +27,16 @@ export function EnriquecerCatalogo({
   loja, idsSelecionados, abertura=0, individual=false, aoOcupado,
 }: { loja: Loja; idsSelecionados: readonly string[]; abertura?:number; individual?:boolean; aoOcupado?:(v:boolean)=>void }) {
   const [agenteMcp,setAgenteMcp]=useState("");
+  const [previaMcp,setPreviaMcp]=useState<PreviaMcp|null>(null);
+  const [camposMcp,setCamposMcp]=useState<string[]>([]);
+  const [minutosMcp,setMinutosMcp]=useState(15);
+  const [cotaMcp,setCotaMcp]=useState(individual?1:10);
+  const [concessoes,setConcessoes]=useState<ConcessaoMcp[]|null>(null);
+  const [revogarId,setRevogarId]=useState<string|null>(null);
+  const pedidoMcp=useRef(0);
+  const chaveMcp=useRef("");
+  chaveMcp.current=JSON.stringify([loja.id,agenteMcp,idsSelecionados]);
+
   const [aberto, setAberto] = useState(abertura>0);
   const [escopo, setEscopo] = useState<EscopoCatalogo>("selecionados");
   const [limite, setLimite] = useState(individual?1:10);
@@ -34,6 +50,8 @@ export function EnriquecerCatalogo({
   useEffect(() => {
     setPrevia(null); setErro(""); setMensagem("");
   }, [loja.id,escopo,limite,chaveSelecao]);
+  useEffect(()=>{pedidoMcp.current++;setPreviaMcp(null);setRevogarId(null);},[loja.id,agenteMcp,escopo,limite,chaveSelecao]);
+  useEffect(()=>{setConcessoes(null);setCamposMcp([]);},[loja.id]);
 
   async function consultar(confirmar: boolean) {
     if(ocupado||(individual&&(escopo!=="selecionados"||idsSelecionados.length!==1)))return;
@@ -66,20 +84,49 @@ export function EnriquecerCatalogo({
     } finally { setOcupado(false); }
   }
 
-  async function solicitarMcp() {
-    const ids=[...idsSelecionados].slice(0,limite);
-    if(escopo!=="selecionados"||!ids.length||ocupado||!agenteMcp||(individual&&idsSelecionados.length!==1))return;
+  async function invocarMcp(body:Record<string,unknown>){
+    const {data,error}=await supabase.functions.invoke("enriquecimento-fila",{body:{...body,loja_id:loja.id}});
+    if(error||data?.erro||data?.ok!==true)throw Error(typeof data?.erro==="string"?data.erro:"Operação não confirmada. Consulte o histórico antes de repetir.");
+    return data;
+  }
+  async function carregarConcessoes(){
+    const data=await invocarMcp({acao:"concessao_listar"});
+    if(!Array.isArray(data.concessoes))throw Error("Histórico não confirmado.");
+    setConcessoes(data.concessoes);
+  }
+  async function solicitarMcp(confirmar=false){
+    const ids=[...idsSelecionados];
+    if(escopo!=="selecionados"||!ids.length||ids.length>20||ocupado||!agenteMcp||(individual&&ids.length!==1))return;
+    if(confirmar&&(!previaMcp?.tarefas.length||!camposMcp.length||cotaMcp<previaMcp.tarefas.length))return;
+    const pedido=++pedidoMcp.current,chave=chaveMcp.current;
     setOcupado(true);setErro("");setMensagem("");
-    try {
+    try{
       if(!await verificarAgenteMcp(()=>supabase.rpc("mcp_agentes_enriquecimento",{p_loja:loja.id}),agenteMcp)){
-        setAgenteMcp("");setErro("Agente indisponível. Reconecte e selecione a autorização válida. Produtos selecionados preservados; nada foi reenviado.");return;
+        setAgenteMcp("");setPreviaMcp(null);setErro("Agente indisponível. Reconecte e revise o consentimento.");return;
       }
-      const {data,error}=await supabase.functions.invoke("enriquecimento-fila",{body:{loja_id:loja.id,acao:"enfileirar_mcp",escopo:"selecionados",produto_ids:ids,confirmar:true,agente_mcp:agenteMcp,limite}});
-      if(error||data?.ok!==true||!Array.isArray(data.tarefas)||!Array.isArray(data.ignoradas)){setErro("Pedido MCP não confirmado. Confira a fila antes de repetir.");return;}
-      setMensagem(data.tarefas.length+" produto(s) com solicitação persistente; "+data.ignoradas.length+" não elegível(is). Aguardando consumo do agente MCP.");
-      setPrevia(null);
-    } catch {setErro("Entrega não confirmada. Confira a fila antes de repetir.");}
-    finally {setOcupado(false);}
+      if(pedido!==pedidoMcp.current||chave!==chaveMcp.current)return;
+      if(confirmar){
+        const data=await invocarMcp({acao:"concessao_confirmar",agente_mcp:agenteMcp,previa:previaMcp!.tarefas,campos:camposMcp,limite_dia:cotaMcp,minutos:minutosMcp,confirmar:true});
+        if(!data.concessao_id||!data.valido_ate)throw Error("Consentimento não confirmado.");
+        setPreviaMcp(null);
+        setMensagem("Concessão registrada. Aguardando o agente externo; nenhuma proposta foi aprovada.");
+        await carregarConcessoes();
+      }else{
+        const data=await invocarMcp({acao:"concessao_previa",agente_mcp:agenteMcp,produto_ids:ids});
+        if(!Array.isArray(data.tarefas)||!Array.isArray(data.ignoradas))throw Error("Prévia não confirmada.");
+        if(pedido===pedidoMcp.current&&chave===chaveMcp.current){setPreviaMcp({tarefas:data.tarefas,ignoradas:data.ignoradas});setCotaMcp(Math.max(1,data.tarefas.length));setCamposMcp([]);}
+      }
+    }catch(e){setPreviaMcp(null);setErro(e instanceof Error?e.message:"Falha de comunicação. Consulte o histórico.");}
+    finally{setOcupado(false);}
+  }
+  async function historicoMcp(revogar?:string){
+    if(ocupado)return;
+    setOcupado(true);setErro("");setMensagem("");
+    try{
+      if(revogar){await invocarMcp({acao:"concessao_revogar",concessao_id:revogar,confirmar:true});setRevogarId(null);setPreviaMcp(null);setMensagem("Concessão revogada. Histórico preservado.");}
+      await carregarConcessoes();
+    }catch(e){setErro(e instanceof Error?e.message:"Histórico indisponível.");}
+    finally{setOcupado(false);}
   }
   return <section className="catalogo-enriquecer" aria-label="Enriquecimento técnico com aprovação do Nano">
     <div className="catalogo-enriquecer-topo">
@@ -109,8 +156,27 @@ export function EnriquecerCatalogo({
       <button type="button" disabled={ocupado || (escopo==="selecionados" && idsSelecionados.length===0)}
         onClick={()=>void consultar(false)}>{ocupado?"Consultando…":`Conferir ${nomeEscopo(escopo)} antes de enviar`}</button>
       <SeletorAgenteMcp key={loja.id} lojaId={loja.id} valor={agenteMcp} aoMudar={setAgenteMcp} desabilitado={ocupado}/>
-      <button type="button" disabled={ocupado||escopo!=="selecionados"||!idsSelecionados.length||!agenteMcp} onClick={()=>void solicitarMcp()}>Enriquecer selecionados via plugin MCP (até {limite})</button>
-      <small>Registra o clique para o agente externo reivindicar pela fila MCP. Não dispara uma conversa por conta própria. <a href="#/fila">Acompanhar tarefas</a></small>
+      <button type="button" disabled={ocupado||escopo!=="selecionados"||!idsSelecionados.length||idsSelecionados.length>20||!agenteMcp} onClick={()=>void solicitarMcp(false)}>Revisar concessão MCP (1 a 20 produtos)</button>
+      {idsSelecionados.length>20&&<p role="alert">Divida a seleção MCP em lotes de até 20 produtos.</p>}
+      <small>Prévia sem gravação. Após consentimento explícito, o agente pode reivindicar tarefas existentes. <a href="#/fila">Acompanhar tarefas</a></small>
+      {previaMcp&&<section className="catalogo-enriquecer-previa" aria-label="Consentimento individual MCP">
+        <h3>Revise a concessão — nenhuma tarefa criada</h3>
+        <ul>{previaMcp.tarefas.map(p=><li key={p.tarefa_id}>{p.nome??p.sku} · SKU {p.sku} · Bling {p.bling_id}</li>)}</ul>
+        {previaMcp.ignoradas.length>0&&<p role="alert">{previaMcp.ignoradas.length} produto(s) recusado(s). Apenas os produtos acima poderão ser autorizados.</p>}
+        <fieldset disabled={ocupado}><legend>Campos autorizados (nenhum pré-selecionado)</legend>
+          {CAMPOS_CONCESSAO.map(c=><label key={c} style={{display:"block"}}><input type="checkbox" checked={camposMcp.includes(c)} onChange={e=>setCamposMcp(v=>e.target.checked?[...v,c]:v.filter(x=>x!==c))}/> {ROTULOS_MCP[c]}</label>)}
+        </fieldset>
+        <label>Validade <select disabled={ocupado} value={minutosMcp} onChange={e=>setMinutosMcp(Number(e.target.value))}>{[15,30,60].map(n=><option key={n} value={n}>{n} minutos</option>)}</select></label>
+        <label>Limite diário de produtos <input type="number" min={Math.max(1,previaMcp.tarefas.length)} max={100} disabled={ocupado} value={cotaMcp} onChange={e=>setCotaMcp(Number(e.target.value))}/></label>
+        <p>Somente pesquisa e propostas a confirmar. Sem alteração de preço, estoque, custo, fornecedor, Bling ou publicação.</p>
+        <button type="button" disabled={ocupado||!previaMcp.tarefas.length||!camposMcp.length||!Number.isInteger(cotaMcp)||cotaMcp<previaMcp.tarefas.length||cotaMcp>100||!agenteMcp} onClick={()=>void solicitarMcp(true)}>Confirmar concessão explicitamente</button>
+      </section>}
+      <button type="button" className="sec" disabled={ocupado} onClick={()=>void historicoMcp()}>Consultar concessões e histórico</button>
+      {concessoes&&<section aria-label="Histórico de concessões"><h3>Concessões registradas</h3>{concessoes.length===0&&<p>Nenhuma concessão registrada.</p>}
+        {concessoes.map(c=><div key={c.id} className="catalogo-enriquecer-previa"><strong>{c.agente} · {c.revogado_em?"Revogada":Date.parse(c.valido_ate)<=Date.now()?"Expirada":"Vigente"}</strong>
+          <p>{c.tarefas} tarefa(s) · limite diário {c.limite_dia} · até {new Date(c.valido_ate).toLocaleString("pt-BR")}</p><p>{c.campos.map(x=>ROTULOS_MCP[x]??x).join(", ")}</p>
+          {!c.revogado_em&&Date.parse(c.valido_ate)>Date.now()&&(revogarId===c.id?<><p>Revogar bloqueia novas propostas e preserva evidências.</p><button type="button" disabled={ocupado} onClick={()=>void historicoMcp(c.id)}>Confirmar revogação</button><button type="button" className="sec" onClick={()=>setRevogarId(null)}>Cancelar</button></>:<button type="button" className="sec" disabled={ocupado} onClick={()=>setRevogarId(c.id)}>Revogar concessão</button>)}
+        </div>)}</section>}
       {erro && <p role="alert" className="msg-erro">{erro}</p>}
       {mensagem && <p role="status" className="msg-ok">{mensagem}</p>}
       {previa && <div className="catalogo-enriquecer-previa" role="region" aria-label="Prévia das tarefas a enfileirar">
