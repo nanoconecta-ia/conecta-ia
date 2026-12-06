@@ -2,7 +2,7 @@ name: Testes das funções e do banco
 
 on:
   push:
-    branches: [main]
+    branches: [main, gpt/meta-concessao-testes-reconciliacao-20261206]
     paths: ["supabase/**", ".github/workflows/funcoes-testes.yml"]
   pull_request:
     paths: ["supabase/**", ".github/workflows/funcoes-testes.yml"]
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '24.19.0'
       # Só testes puros (sem rede, sem Supabase, sem segredo). Deploy não faz parte deste fluxo.
       - run: node --experimental-strip-types --test supabase/functions/_shared/*.test.ts supabase/functions/_shared/*/*.test.ts
 
@@ -39,15 +39,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # Banco DESCARTÁVEL do runner (nunca o Supabase). Aplica stub + migrações e roda os testes SQL do Conecta Pair.
-      - run: ./supabase/tests/rodar_local.sh
+      - name: Preservar contrato e reversibilidade do executor pre-P2
+        env:
+          PGDATABASE: conecta_teste
+        run: |
+          set -euo pipefail
+          test "$GITHUB_ACTIONS" = true
+          test "$PGHOST" = localhost
+          up=supabase/migrations/20261206122818_meta_p2_concessoes_efetivas.sql
+          test -f "$up"
+          mv "$up" "$RUNNER_TEMP/meta-p2-pre.sql"
+          trap 'mv "$RUNNER_TEMP/meta-p2-pre.sql" "$up"' EXIT
+          bash supabase/tests/rodar_local.sh tests/meta_fonte_finalidade_br_candidata.sql
+          bash supabase/tests/mcp_reserva_individual_concorrencia.sh
+      - name: Aplicar todas as migrations e executar suite SQL efetiva
+        run: bash supabase/tests/rodar_local.sh
       - name: Provar reversao e reaplicacao da identidade Bling em banco descartavel
         env:
           PGDATABASE: conecta_teste
         run: bash supabase/tests/meta_reversibilidade_576.sh
-      - name: Validar oito cenários da reserva individual MCP em PostgreSQL descartável
+      - name: Validar concorrencia e regressao P2 em banco descartavel
         env:
           PGDATABASE: conecta_teste
-        run: bash supabase/tests/mcp_reserva_individual_concorrencia.sh
+        run: |
+          set -euo pipefail
+          bash supabase/tests/meta_concessao_concorrencia_efetiva.sh
+          # O teste conserva histórico; recriar o banco descartável antes das
+          # demais minutas legadas, sem apagar registros de um banco real.
+          bash supabase/tests/rodar_local.sh tests/meta_fonte_finalidade_br_candidata.sql
       - name: Homologar minuta Nano Lifecycle no PostgreSQL descartável
         env:
           PGDATABASE: conecta_teste
@@ -72,7 +91,7 @@ jobs:
           psql -Xq -v ON_ERROR_STOP=1 -f docs/conector-ia/nano-lifecycle-leitura-TESTE.sql
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '24.19.0'
       - name: Caracterizar riscos financeiros em banco descartável
         env:
           PGDATABASE: conecta_teste
