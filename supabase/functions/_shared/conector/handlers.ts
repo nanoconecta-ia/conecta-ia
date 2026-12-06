@@ -5,6 +5,8 @@ import { adminPropostaMcp, donoMcp, reivindicarPluginMcpIndividual, concluirPlug
 import { registrarResumo } from "./atividade.ts";
 import { projetarDiagnosticoCronologicoDoSku } from "../aplicacoes/projecao_cronologia_sku.ts";
 import { lerContextoDaLoja } from "../contexto/ler.ts";
+import { baixarImagemOriginal } from "../busca_segura/imagem_original.ts";
+import { anexarMidiaMcp } from "./midias_mcp.ts";
 import { conflitoDeMarca, validarMarca } from "../cadastro/regras_marca.ts";
 import { MAPA_CAMPOS, montarCorpoCriacao, montarCorpoProduto } from "./bling_campos.ts";
 import { validarRascunho } from "../cadastro/regras_cadastro.ts";
@@ -20,7 +22,7 @@ import type { PortaBling } from "./porta_bling.ts";
 import type { Rpc } from "./executor.ts";
 import { buscarDefinicao } from "./registro.ts";
 import { montarItensCategoria, type Pendencia } from "./categoria_bling.ts";
-import { proporAplicacao, proporCodigo, proporEnriquecimento, type AdminRpc } from "../ia/escrita.ts";
+import { proporAplicacao, proporCodigo, proporEnriquecimento, proporImagem, proporBulaReservada, type AdminRpc } from "../ia/escrita.ts";
 import { chamarPlugin, type PluginRegistro } from "../ia/plugin.ts";
 import { escolherProvedorBusca } from "../ia/provedor_busca.ts";
 import type { ConfigSearxng } from "../ia/searxng.ts";
@@ -51,7 +53,12 @@ function adminPropostaDirigida(c:ContextoFerramenta,e:Record<string,unknown>){
  const ctx=c as ContextoIdentidadeMcp;
  return adminPropostaMcp(c.admin,c.lojaId,donoMcp(ctx),e,true);
 }
-const midiaSemReserva=()=>({erro:"Proposta de mídia MCP indisponível nesta revisão: falta vínculo transacional à tarefa e tentativa. Não foi baixado nem gravado arquivo."});
+const denoDns=(globalThis as {Deno?:{resolveDns?:(h:string,t:string)=>Promise<string[]>}}).Deno?.resolveDns;
+const resolverDns=denoDns?async(host:string)=>[...await denoDns(host,"A").catch(()=>[]),...await denoDns(host,"AAAA").catch(()=>[])]:undefined;
+function contextoMidiaReservada(c:ContextoFerramenta,e:Record<string,unknown>){
+ const admin=Object.assign(adminPropostaDirigida(c,e),{storage:(c.admin as Parameters<typeof anexarMidiaMcp>[0]["admin"]).storage});
+ return {lojaId:c.lojaId,userId:c.userId,admin};
+}
 type Handler = (e: any, c: ContextoFerramenta) => Promise<unknown>;
 const rpc = async (c: ContextoFerramenta, fn: string, args: Record<string, unknown>) => {
   const { data, error } = await c.rpc(fn, args);
@@ -226,9 +233,10 @@ export const HANDLERS: Record<string, Handler> = {
   "conecta.enriquecimento.propor": (e, c) => proporEnriquecimento(adminPropostaDirigida(c,e), c.lojaId, e),
   "conecta.codigo.propor": (e, c) => proporCodigo(adminPropostaDirigida(c,e), c.lojaId, e),
   "conecta.aplicacao.propor": (e, c) => proporAplicacao(adminPropostaDirigida(c,e), c.lojaId, e),
-  "conecta.imagem.propor": async () => midiaSemReserva(),
-  "conecta.midia.anexar_produto": async () => midiaSemReserva(),
-  "conecta.banner.anexar": async () => midiaSemReserva(),
+  "conecta.imagem.propor": (e,c) => proporImagem(adminPropostaDirigida(c,e),c.lojaId,e,u=>baixarImagemOriginal(u,{resolver:resolverDns,fetchFn:c.fetch})),
+  "conecta.midia.anexar_produto": (e,c) => anexarMidiaMcp(contextoMidiaReservada(c,e),e,"foto_produto",{resolver:resolverDns,fetchFn:c.fetch}),
+  "conecta.banner.anexar": (e,c) => anexarMidiaMcp(contextoMidiaReservada(c,e),e,"banner",{resolver:resolverDns,fetchFn:c.fetch}),
+  "conecta.bula.propor": (e,c) => proporBulaReservada(adminPropostaDirigida(c,e),c.lojaId,e),
   "conecta.imagem.buscar_web": async (e, c) => {
     const provedor = escolherProvedorBusca(c);
     if (!provedor) return SEM_PROVEDOR();
