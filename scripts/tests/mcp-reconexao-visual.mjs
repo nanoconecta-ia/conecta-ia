@@ -30,10 +30,19 @@ try{
    return route.fulfill({status:falha?503:200,headers,body:JSON.stringify(falha?{}:agentes)});
   }
   assert.equal(u.pathname,'/functions/v1/enriquecimento-fila');
-  envios.push(body);return route.fulfill({headers,body:JSON.stringify({ok:true,tarefas:[{id:'simulado'}],ignoradas:[]})});
+  envios.push(body);
+  const alvo={produto_id:produto,tarefa_id:'55555555-5555-5555-5555-555555555555',sku:'SIM-001',nome:'Peça simulada',bling_id:'123',tipo:'mcp:cadastro'};
+  const concessao={id:'66666666-6666-6666-6666-666666666666',agente:novo.agente,campos:['codigo:oem'],limite_dia:1,valido_ate:new Date(Date.now()+900000).toISOString(),revogado_em:null,tarefas:1};
+  let resposta;
+  if(body.acao==='concessao_previa'){assert.deepEqual(body,{loja_id:loja,acao:'concessao_previa',agente_mcp:novo.agente,produto_ids:[produto]});resposta={ok:true,tarefas:[alvo],ignoradas:[]};}
+  else if(body.acao==='concessao_confirmar'){assert.deepEqual(body,{loja_id:loja,acao:'concessao_confirmar',agente_mcp:novo.agente,previa:[alvo],campos:['codigo:oem'],limite_dia:1,minutos:15,confirmar:true});resposta={ok:true,concessao_id:concessao.id,valido_ate:concessao.valido_ate};}
+  else if(body.acao==='concessao_listar'){assert.deepEqual(body,{loja_id:loja,acao:'concessao_listar'});resposta={ok:true,concessoes:[{...concessao,revogado_em:envios.some(e=>e.acao==='concessao_revogar')?new Date().toISOString():null}]};}
+  else if(body.acao==='concessao_revogar'){assert.deepEqual(body,{loja_id:loja,acao:'concessao_revogar',concessao_id:concessao.id,confirmar:true});resposta={ok:true,encerradas:1};}
+  else throw Error('Ação inesperada: '+body.acao);
+  return route.fulfill({headers,body:JSON.stringify(resposta)});
  });
  await page.goto(url);await page.getByRole('button',{name:'Abrir enriquecimento'}).click();
- const seletor=page.getByLabel('Agente MCP autorizado'),enviar=page.getByRole('button',{name:'Enriquecer selecionados via plugin MCP (até 10)'});
+ const seletor=page.getByLabel('Agente MCP autorizado'),enviar=page.getByRole('button',{name:'Revisar concessão MCP (1 a 20 produtos)'});
  await seletor.locator('option').filter({hasText:'ChatGPT SIMULADO'}).waitFor({state:'attached'});
  await seletor.selectOption(antigo.agente);assert.equal(await enviar.isEnabled(),true);
  const reconectar=page.getByRole('link',{name:'Abrir ChatGPT para reconectar'});
@@ -48,11 +57,22 @@ try{
  agentes=[novo];await page.getByRole('button',{name:'Verificar autorizações'}).click();
  await seletor.locator('option').filter({hasText:'ChatGPT SIMULADO'}).waitFor({state:'attached'});
  await seletor.selectOption(novo.agente);await enviar.click();
- await page.getByRole('status').filter({hasText:'1 produto(s) com solicitação persistente'}).waitFor();
- assert.equal(envios.length,1);assert.equal(envios[0].loja_id,loja);assert.deepEqual(envios[0].produto_ids,[produto]);assert.equal(envios[0].agente_mcp,novo.agente);assert.equal(envios[0].confirmar,true);
+ await page.getByRole('heading',{name:'Revise a concessão — nenhuma tarefa criada'}).waitFor();
+ const confirmar=page.getByRole('button',{name:'Confirmar concessão explicitamente'});
+ assert.equal(envios.length,1);assert.equal(envios[0].acao,'concessao_previa');assert.equal(await confirmar.isDisabled(),true);
+ await page.getByRole('checkbox',{name:'Código OEM',exact:true}).check();
+ assert.equal(await confirmar.isEnabled(),true);
+ await confirmar.click();await page.getByRole('status').filter({hasText:'Concessão registrada'}).waitFor();
+ await page.getByRole('heading',{name:'Concessões registradas'}).waitFor();
+ assert.deepEqual(envios.map(x=>x.acao),['concessao_previa','concessao_confirmar','concessao_listar']);
+ await page.getByRole('button',{name:'Revogar concessão',exact:true}).click();assert.equal(envios.length,3);
+ await page.getByRole('button',{name:'Confirmar revogação'}).click();
+ await page.getByRole('status').filter({hasText:'Concessão revogada'}).waitFor();
+ await page.getByText(novo.agente+' · Revogada',{exact:true}).waitFor();
+ assert.deepEqual(envios.map(x=>x.acao),['concessao_previa','concessao_confirmar','concessao_listar','concessao_revogar','concessao_listar']);
  falha=true;await page.getByRole('button',{name:'Verificar autorizações'}).click();
  await page.getByRole('alert').filter({hasText:'Não foi possível consultar o Porteiro'}).waitFor();
- assert.equal(await enviar.isDisabled(),true);assert.equal(envios.length,1);
+ assert.equal(await enviar.isDisabled(),true);assert.equal(envios.length,5);
  assert.equal(await page.getByRole('radio',{name:'Selecionados (1)'}).isChecked(),true);assert.deepEqual(erros,[]);
  console.log('Reconexão assistida: sessão substituída exige seleção; pré-verificação bloqueia envio; falha de rede bloqueia; produto preservado. SIMULADO.');
 }finally{if(browser)await browser.close();server.kill('SIGTERM');await rm(fixture,{force:true})}
