@@ -10,7 +10,7 @@ const APLICACAO = "33333333-3333-4333-8333-333333333333";
 const ARQUIVO = { download_url: "https://uploads.openaiusercontent.com/anexo-temporario?sig=segredo", file_id: "file_1234567890", mime_type: "image/png", file_name: "motor-hr.png" };
 const BYTES = new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0,73,72,68,82,0,0,3,32,0,0,2,88]);
 
-function ambiente(opts: { produto?: boolean; aplicacao?: boolean; falhaBanco?: boolean } = {}) {
+function ambiente(opts: { produto?: boolean; aplicacao?: boolean; falhaBanco?: boolean; resultadoIncerto?: boolean; revogarDepois?: boolean } = {}) {
   const anexos: { path: string; body: Uint8Array }[] = [], linhas: Record<string, unknown>[] = [], removidos: string[] = [];
   const chain = (dados: unknown, tabela: string): any => ({
     select: (_s: string) => chain(dados, tabela),
@@ -20,9 +20,23 @@ function ambiente(opts: { produto?: boolean; aplicacao?: boolean; falhaBanco?: b
     single: async () => opts.falhaBanco && tabela === "conecta_midia_pendentes"
       ? { data: null, error: { message: "indisponivel" } } : { data: dados, error: null },
   });
+  let resolucoes=0;
   const admin = {
+    async resolverProdutoReservado(loja:string,sku:string){
+      resolucoes++;
+      assert.equal(loja,LOJA);
+      return opts.produto===false||sku!=="CI003696"||(opts.revogarDepois&&resolucoes>1)?{id:null,erro:"Reserva indisponível"}:{id:PRODUTO};
+    },
+    async rpc(fn:string,args:Record<string,unknown>){
+      assert.equal(fn,"midia_privada_propor");
+      assert.equal(args.p_loja,LOJA);assert.equal(args.p_produto,PRODUTO);
+      if(opts.resultadoIncerto)return {data:null,error:{message:"timeout"}};
+      if(opts.falhaBanco)return {data:{erro:"Reserva recusada"},error:{message:"Reserva recusada"}};
+      linhas.push({storage_bucket:"agente-anexos",finalidade:args.p_finalidade,status:"a_confirmar",aplicacao_id:args.p_aplicacao_id,...args});
+      return {data:{ok:true,midia_id:"44444444-4444-4444-8444-444444444444"},error:null};
+    },
     from(tabela: string) {
-      if (tabela === "produtos") return chain(opts.produto === false ? null : { id: PRODUTO }, tabela);
+      if (tabela === "produtos") throw Error("Não selecionar por SKU");
       if (tabela === "produto_aplicacoes") return chain(opts.aplicacao === false ? null : { id: APLICACAO, pagina_slug: "ci003696-hr" }, tabela);
       return chain(null, tabela);
     },
@@ -95,4 +109,15 @@ test("MCP: SKU inexistente não produz arquivo; erro de banco limpa armazenament
   const falha = ambiente({ falhaBanco: true });
   const rr: any = await anexarMidiaMcp(falha.contexto, { sku: "CI003696", file: ARQUIVO }, "foto_produto", {}, falha.verificar as any);
   assert.ok(rr.erro); assert.equal(falha.anexos.length, 1); assert.equal(falha.removidos.length, 1);
+});
+
+test("META: revogação após download impede upload; falha incerta não apaga arquivo possivelmente registrado",async()=>{
+ const pedido={sku:"CI003696",file:ARQUIVO};
+ const revogado=ambiente({revogarDepois:true});
+ const r:any=await anexarMidiaMcp(revogado.contexto,pedido,"foto_produto",{},revogado.verificar as any);
+ assert.ok(r.erro);assert.equal(revogado.anexos.length,0);assert.equal(revogado.linhas.length,0);
+ const incerto=ambiente({resultadoIncerto:true});
+ const i:any=await anexarMidiaMcp(incerto.contexto,pedido,"foto_produto",{},incerto.verificar as any);
+ assert.ok(i.erro);assert.equal(i.reconciliacao_pendente,true);assert.equal(incerto.anexos.length,1);assert.equal(incerto.removidos.length,0);
+ assert.doesNotMatch(JSON.stringify(i),/segredo|file_1234567890|mcp-midias/);
 });
