@@ -1,0 +1,67 @@
+-- Nano EPC Multimarcas — contrato candidato de dossiê de triangulação.
+-- CI descartável exclusivamente; não é migration nem autorização para propor.
+-- Reusa public.fontes e public.pecas_ref; não grava grafo, não aprova.
+-- A origem documental é declarada no dossiê e precisa ser conferida por humano.
+-- O resultado mede completude estrutural, NÃO prova independência ou verdade.
+create function private.meta_dossie_triangular_oem(p_origem uuid,p_destino uuid,p_evidencias jsonb)
+returns jsonb language plpgsql stable security invoker set search_path='' as $$
+declare
+ e jsonb; f public.fontes%rowtype; raiz text; canal text; mercado text; sentido text;
+ validas jsonb:='[]'; recusadas int:=0; complementares int:=0; conflito boolean:=false;
+ tecnica boolean:=false; triangulo boolean:=false;
+begin
+ if p_origem is null or p_destino is null or p_origem=p_destino
+ or not exists(select 1 from public.pecas_ref where id=p_origem)
+ or not exists(select 1 from public.pecas_ref where id=p_destino)
+ or jsonb_typeof(p_evidencias) is distinct from 'array' then
+  return jsonb_build_object('estado','entrada_invalida','aprovacao_automatica',false);
+ end if;
+ if jsonb_array_length(p_evidencias)>100 then
+  return jsonb_build_object('estado','entrada_invalida','aprovacao_automatica',false);
+ end if;
+ for e in select value from jsonb_array_elements(p_evidencias) loop
+  if jsonb_typeof(e) is distinct from 'object' then recusadas:=recusadas+1;continue;end if;
+  if e->>'origem_peca_id' is distinct from p_origem::text or e->>'destino_peca_id' is distinct from p_destino::text
+   or coalesce(e->>'fonte_id','') !~ '^[0-9a-fA-F-]{36}$' then recusadas:=recusadas+1;continue;end if;
+  select * into f from public.fontes where id::text=lower(e->>'fonte_id');
+  if not found then recusadas:=recusadas+1;continue;end if;
+  raiz:=lower(btrim(coalesce(e->>'origem_documental','')));
+  canal:=e->>'canal'; mercado:=upper(btrim(coalesce(f.mercado,''))); sentido:=e->>'sentido';
+  if length(raiz) not between 3 and 200
+   or nullif(btrim(e->>'observacao'),'') is null
+   or nullif(btrim(e->>'localizador'),'') is null
+   or (e->>'localizador' is distinct from f.url and e->>'localizador' is distinct from f.documento)
+   or sentido is null or sentido not in ('corrobora','contradiz') then recusadas:=recusadas+1;continue;end if;
+  -- O canal nunca eleva por si a autoridade da fonte registrada.
+  if (case canal
+   when 'epc_oem' then f.tipo in ('catalogo_montadora','epc','boletim_servico','homologacao')
+   when 'fabricante' then f.tipo='doc_fabricante_componente'
+   when 'b2b' then f.tipo in ('catalogo_comercial','doc_importador')
+   when 'b2c' then f.tipo='catalogo_comercial'
+   when 'base_licenciada' then f.tipo='base_licenciada' and f.licenciada
+   else false end) is distinct from true then recusadas:=recusadas+1;continue;end if;
+  -- Mercado não declarado e estrangeiro nunca sustentam automaticamente BR.
+  if mercado<>'BR' then complementares:=complementares+1;continue;end if;
+  if sentido='contradiz' then conflito:=true;continue;end if;
+  validas:=validas||jsonb_build_array(jsonb_build_object('fonte_id',f.id,'canal',canal,'raiz',raiz));
+ end loop;
+ -- Dois documentos técnicos de raízes declaradas distintas; B2B/B2C
+ -- são corroboradores. Mesmo fabricante republicado em vários sites não soma.
+ select exists(select 1 from jsonb_array_elements(validas) a cross join jsonb_array_elements(validas) b
+  where a->>'canal'='epc_oem' and b->>'canal'='fabricante'
+   and a->>'fonte_id'<>b->>'fonte_id' and a->>'raiz'<>b->>'raiz') into tecnica;
+ select exists(select 1 from jsonb_array_elements(validas) a cross join jsonb_array_elements(validas) b
+  cross join jsonb_array_elements(validas) c cross join jsonb_array_elements(validas) d
+  where a->>'canal'='epc_oem' and b->>'canal'='fabricante' and c->>'canal'='b2b' and d->>'canal'='b2c'
+   and (select count(distinct x) from unnest(array[a->>'fonte_id',b->>'fonte_id',c->>'fonte_id',d->>'fonte_id']) x)=4
+   and (select count(distinct x) from unnest(array[a->>'raiz',b->>'raiz',c->>'raiz',d->>'raiz']) x)=4) into triangulo;
+ return jsonb_build_object('estado',case when conflito then 'conflito_revisao'
+  when recusadas>0 then 'dossie_incompleto'
+  when triangulo then 'triangulo_estruturado_a_confirmar'
+  when tecnica then 'base_tecnica_a_confirmar' else 'indicio_a_confirmar' end,
+  'base_tecnica',tecnica,'triangulo_estruturado',triangulo,'conflito_br',conflito,
+  'evidencias_br',jsonb_array_length(validas),'complementares',complementares,'recusadas',recusadas,
+  'independencia_verificada',false,'aprovacao_automatica',false);
+end $$;
+revoke all on function private.meta_dossie_triangular_oem(uuid,uuid,jsonb) from public,anon,authenticated;
+grant execute on function private.meta_dossie_triangular_oem(uuid,uuid,jsonb) to service_role;
