@@ -81,11 +81,11 @@ test("propostas MCP exigem resolução prévia pela reserva e nunca recaem em SK
  assert.ok((await proxy.rpc("enriquecimento_propor",args)).error);assert.equal(chamadas.length,0);
  assert.deepEqual(await proxy.resolverProdutoReservado!(L,"CI1"),{id:P});
  assert.deepEqual(filtros,{loja_id:L,id:T,mcp_agente_autorizado:D,lease_por:D,status:"reivindicada",tentativas:2});
- for(const fn of ["enriquecimento_propor","codigo_propor","aplicacao_propor"])assert.equal((await proxy.rpc(fn,args)).error,null);
- assert.deepEqual(chamadas,["mcp_reservar_tarefa_individual","mcp_propor_reserva","mcp_propor_reserva","mcp_propor_reserva"]);
+ for(const fn of ["enriquecimento_propor","codigo_propor","aplicacao_propor","imagem_propor","bula_propor","midia_privada_propor"])assert.equal((await proxy.rpc(fn,args)).error,null);
+ assert.deepEqual(chamadas,["mcp_reservar_tarefa_individual",...Array(6).fill("mcp_propor_reserva")]);
  assert.ok((await proxy.rpc("enriquecimento_propor",{...args,p_produto:T})).error);
  assert.ok((await proxy.rpc("enriquecimento_propor",{...args,p_loja:T})).error);
- assert.ok((await proxy.rpc("imagem_propor",args)).error);
+ assert.ok((await proxy.rpc("imagem_decidir",args)).error);
  assert.ok((await proxy.rpc("publicar_produto",args)).error);
  for(const extra of [{tarefa_id:undefined},{tentativa:undefined},{tentativa:4},{produto_id:T},{bling_id:"999"}]){
   const p=adminPropostaMcp(c,L,D,{...e,...extra});
