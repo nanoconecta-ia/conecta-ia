@@ -67,4 +67,30 @@ begin
  if has_table_privilege('authenticated','private.mcp_concessoes','select') or has_function_privilege('anon','public.mcp_concessao_confirmar(uuid,uuid,text,jsonb,text[],int,int)','execute') then raise exception 'Privilégios excessivos nos novos objetos';end if;
  raise notice 'ok META concessão: acesso direto a novos objetos recusado';
 end $teste$;
+-- Verificar privilégios efetivos do gateway, não apenas chamadas como postgres.
+-- A primeira reserva revogada é expirada apenas nesta fixture; nenhum histórico apagado.
+update public.enriquecimento_tarefas set lease_ate=clock_timestamp()-interval '1 second'
+where id='fa655000-0000-0000-0000-000000000008';
+set local role service_role;
+do $papel$
+declare
+ l uuid:='fa655000-0000-0000-0000-000000000001'; u uuid:='fa655000-0000-0000-0000-000000000002';
+ z uuid:='fa655000-0000-0000-0000-000000000005';
+ b text:='mcp:fa655000-0000-0000-0000-000000000007';
+ t uuid; prev jsonb; r jsonb;
+begin
+ if current_user<>'service_role' then raise exception 'Papel efetivo incorreto';end if;
+ if has_function_privilege('anon','private.mcp_concessao_campo(text,jsonb)','execute') or has_function_privilege('authenticated','private.mcp_concessao_campo(text,jsonb)','execute') then raise exception 'Classificador exposto';end if;
+ prev:=public.mcp_concessao_previa(l,u,b,array[z])->'tarefas';
+ if jsonb_array_length(prev) is distinct from 1 then raise exception 'Prévia service_role recusada';end if;
+ t:=(prev->0->>'tarefa_id')::uuid;
+ r:=public.mcp_concessao_confirmar(l,u,b,prev,array['codigo:oem'],1,15);
+ if r->>'ok' is distinct from 'true' then raise exception 'Concessão service_role recusada: %',r;end if;
+ r:=public.mcp_reservar_tarefa_individual(l,b,t,z,'CI-655-C');
+ if r->>'ok' is distinct from 'true' then raise exception 'Reserva service_role recusada: %',r;end if;
+ r:=public.mcp_propor_reserva(l,b,t,1,'codigo_propor',jsonb_build_object('p_loja',l,'p_produto',z,'p_bling_id','65503','p_sku','CI-655-C','p_tipo','oem','p_valor','CI-SERVICE-OEM','p_fonte','Manual técnico sintético p. 10','p_confianca',0.8));
+ if r->>'ok' is distinct from 'true' then raise exception 'Proposta service_role recusada: %',r;end if;
+ raise notice 'ok META concessão: prévia, confirmação, reserva e proposta no papel service_role real';
+end $papel$;
+reset role;
 rollback;
