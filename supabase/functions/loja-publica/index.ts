@@ -4,6 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { FONTES, PERFIS, variaveisCss, type Fonte } from "../_shared/loja/tema.ts";
 import { modoCliente } from "../_shared/loja/publicacao.ts";
+import { suprimirDadosComerciais } from "../_shared/loja/meta_publicacao_informativa.ts";
 import { urlProduto } from "../_shared/seo/url.ts";
 import { podeConsultarAplicacao, projetarAplicacaoLegada } from "../_shared/seo/aplicacao.ts";
 import { cabecalhoIpConfigurado, guardarPublico, portaViaRpc, segredoDoLimite } from "../_shared/limite/publico.ts";
@@ -12,6 +13,7 @@ import { aplicacaoCombinaMobis, textoSimples, montarBanners, montarVitrine, norm
 import { facetasMarcaMobis, marcaPublicaMobis, marcasBrutasDaSelecao } from "../_shared/loja/marca_mobis.ts";
 import { montarCascata } from "../_shared/loja/cascata.ts";
 import { especificacoesPublicas, type EspecificacaoPublica } from "../_shared/loja/publica.ts";
+import { perfisPublicos, type PerfilVisual } from "../_shared/loja/meta_perfil_visual.ts";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -50,7 +52,7 @@ Deno.serve(async (req) => {
   const faseCliente = modoCliente(fase, loja.modo_venda);
   // Regra mestra: catálogo informativo NÃO mostra preço nem estoque do Bling.
   // Preço do Bling não é preço autorizado para exibição pública.
-  const suprimirPreco = fase === "teste" || faseCliente.modo_venda === "catalogo";
+  const suprimirPreco = suprimirDadosComerciais(loja.slug, fase, faseCliente.modo_venda);
   // Prévia controlada: somente Mobis no link de teste por slug (nunca por domínio)
   // e somente SKUs selecionados pelo lojista com exibicao_teste=true.
   // A prévia não é indexável, não anuncia preço/estoque nem homologa aplicações.
@@ -150,7 +152,8 @@ Deno.serve(async (req) => {
   if(marcaSolicitada && !marcasFiltro.length)
     return json({erro:"Marca não disponível no catálogo público."},400);
 
-  let consulta = sb.from("produtos").select("nome, sku, preco, estoque, marca, descricao_curta, sincronizado_em, publicado, exibicao_teste, taxonomia_no_id", { count: "exact" })
+  const colunasCatalogo = "id, nome, sku, marca, descricao_curta, sincronizado_em, publicado, exibicao_teste, taxonomia_no_id";
+  let consulta = sb.from("produtos").select(suprimirPreco ? colunasCatalogo : colunasCatalogo + ", preco, estoque", { count: "exact" })
     .eq("loja_id", loja.id);
   consulta = modoPreviaCatalogo
     ? consulta.eq("exibicao_teste", true).eq("situacao", "A")
@@ -216,7 +219,7 @@ Deno.serve(async (req) => {
 
   // Ficha do produto (página do produto): pedido com { sku } devolve as aplicações aprovadas daquele produto publicado
   const skuFicha = typeof c?.sku === "string" && c.sku.length <= 80 && !/[\u0000-\u001F\u007F]/.test(c.sku) ? c.sku : "";
-  let ficha: { veiculos: ReturnType<typeof veiculosDaFicha>; fotos?:string[]; especificacoes?:EspecificacaoPublica[] } | null = null;
+  let ficha: { veiculos: ReturnType<typeof veiculosDaFicha>; fotos?:string[]; especificacoes?:EspecificacaoPublica[]; perfis_visuais?:PerfilVisual[] } | null = null;
   if (skuFicha) {
     let consultaFicha = sb.from("produtos").select("id").eq("loja_id", loja.id).eq("sku", skuFicha);
     consultaFicha = consultaFicha.eq("publicado", true).eq("situacao", "A");
@@ -233,6 +236,12 @@ Deno.serve(async (req) => {
           .select("campo,valor,status,fonte,coletado_em").eq("loja_id", loja.id).eq("produto_id", alvo.id)
           .eq("status","aprovado").order("campo").limit(100);
         ficha.especificacoes = erroMedidas ? [] : especificacoesPublicas(medidas ?? []);
+        // Somente a ficha elegível exata. Não habilitar perfis em prévia ou retorno ambíguo.
+        const exatos=(linhas ?? []).filter((p:{id:string;sku:string|null})=>p.sku===skuFicha);
+        if(!modoPreviaCatalogo && exatos.length===1 && exatos[0].id===alvo.id){
+          const {data: perfis,error: erroPerfis}=await sb.rpc("meta_perfis_ficha",{p_loja:loja.id,p_produto:alvo.id});
+          ficha.perfis_visuais=erroPerfis?[]:perfisPublicos(perfis);
+        }
       }
     }
   }
@@ -242,9 +251,11 @@ Deno.serve(async (req) => {
   const imagens = new Map<string, string>();
   const codigosAprovadosPorSku = new Map<string, { tipo: string; valor: string }[]>();
   if (skus.length) {
-    const { data: ids } = await sb.from("produtos").select("id, sku").eq("loja_id", loja.id).in("sku", skus);
-    const porId = new Map((ids ?? []).map((p: { id: string; sku: string }) => [p.id, p.sku]));
-    if (loja.slug === "mobis" && porId.size) {
+    // Usar a identidade da própria linha elegível. Reconsultar por SKU misturava
+    // referências de produtos históricos/excluídos com o registro publicado.
+    const ids = (linhas ?? []) as {id:string;sku:string|null;publicado:boolean}[];
+    const porId = new Map(ids.filter(p=>p.sku && ids.filter(q=>q.sku===p.sku).length===1).map(p=>[p.id,p.sku!]));
+    if (loja.slug === "mobis" && !modoPreviaCatalogo && porId.size) {
       const { data: referencias, error: errRef } = await sb.from("produto_codigos")
         .select("produto_id,tipo,valor").eq("loja_id", loja.id).eq("status", "aprovado")
         .in("produto_id", [...porId.keys()]).limit(200);

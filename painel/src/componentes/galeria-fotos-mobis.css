@@ -10,3 +10,8 @@
 .ma-galeria-miniaturas img{width:100%;height:100%;object-fit:contain}
 .ma-galeria-miniaturas button[aria-pressed="true"]{outline:2px solid #b90013;outline-offset:-2px}
 .ma-galeria button:focus-visible,.ma-galeria a:focus-visible{outline:3px solid #b90013;outline-offset:2px}
+
+/* R05: proporção da área comercial, sem recortar ou modificar o arquivo original. */
+:where(.produto-publico-mobis,.ma-ficha-retratil) .ma-galeria-principal{aspect-ratio:3/4;max-height:480px;min-height:0}
+:where(.produto-publico-mobis,.ma-ficha-retratil) .ma-galeria-principal a{min-height:0;overflow:hidden}
+:where(.produto-publico-mobis,.ma-ficha-retratil) .ma-galeria-principal img{max-height:100%;height:100%;width:100%;object-fit:contain}

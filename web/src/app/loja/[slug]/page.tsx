@@ -10,7 +10,7 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const loja = await lojaPorSlug((await params).slug);
-  return loja ? { title: loja.nome, description: `Catálogo de ${loja.nome}` } : {};
+  return loja ? { title: loja.nome, description: `Catálogo de ${loja.nome}`, robots: {index:false,follow:true} } : {};
 }
 
 export default async function Vitrine({ params }: Props) {

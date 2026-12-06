@@ -18,7 +18,7 @@ const REDES_SOCIAIS: { nome: string; url: string }[] = [];
 
 /** Página pública do produto (#/p/<loja>/<sku>): ficha técnica, aplicações aprovadas, WhatsApp e redes. Só lê dado aprovado e publicado. */
 export function ProdutoPublico({ slug, sku }: { slug: string; sku: string }) {
-  const [ficha, setFicha] = useState<{ produto: Produto; veiculos: FichaVeiculo[]; fotos?:string[]; especificacoes?:EspecificacaoPublica[] } | null>(null);
+  const [ficha, setFicha] = useState<{ produto: Produto; veiculos: FichaVeiculo[]; fotos?:string[]; especificacoes?:EspecificacaoPublica[]; perfisVisuais?:unknown } | null>(null);
   const [paginasVeiculos, setPaginasVeiculos] = useState<PaginaVeiculo[]>([]);
   const [politicasMobis, setPoliticasMobis] = useState<PoliticasLojaPublicas | null>(null);
   const [whatsappMobis, setWhatsappMobis] = useState<string | null>(null);
@@ -26,10 +26,10 @@ export function ProdutoPublico({ slug, sku }: { slug: string; sku: string }) {
     let vivo = true;
     setFicha(null);setPaginasVeiculos([]);setPoliticasMobis(null);setWhatsappMobis(null);
     fetch(`${SUPABASE_URL}/functions/v1/loja-publica`, {
-      method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_CHAVE_PUBLICAVEL }, body: JSON.stringify({ slug, sku, q: sku }),
+      method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_CHAVE_PUBLICAVEL }, body: JSON.stringify({ slug, sku, q: sku, referencia_exata: true }),
     }).then((r) => r.json()).then((j) => {
+      if (!vivo || j?.loja?.slug!==slug) return;
       const produto = (j?.produtos ?? []).find((p: Produto) => p.sku === sku);
-      if (!vivo) return;
       if (slug === MOBIS.slug) {
         setPoliticasMobis(j?.politicas ?? null);
         setWhatsappMobis(j?.loja?.whatsapp ?? null);
@@ -39,9 +39,9 @@ export function ProdutoPublico({ slug, sku }: { slug: string; sku: string }) {
       if (produto && (j?.ficha || (slug === MOBIS.slug && (produto as Produto & { consulta_previa?: boolean }).consulta_previa === true))) {
         const consulta = (produto as Produto & { em_estoque?:boolean|null;consulta_previa?:boolean }).em_estoque;
         const previa = (produto as Produto & { consulta_previa?:boolean }).consulta_previa;
-        setFicha({ produto: { ...produto, preco: consulta === true && !previa ? produto.preco : null },
-          veiculos: j?.ficha?.veiculos ?? [], especificacoes: !previa && Array.isArray(j?.ficha?.especificacoes) ? j.ficha.especificacoes : [], fotos: slug === MOBIS.slug ? [produto.imagem,...(Array.isArray(j?.ficha?.fotos)?j.ficha.fotos:[])].filter((v):v is string=>typeof v==="string") : undefined });
-        setPaginasVeiculos(((j.paginas_aplicacao?.[sku] ?? []) as PaginaVeiculo[])
+        setFicha({ produto: { ...produto, preco: slug!==MOBIS.slug && consulta === true && !previa ? produto.preco : null },
+          perfisVisuais: !previa ? j?.ficha?.perfis_visuais : undefined, veiculos: !previa && Array.isArray(j?.ficha?.veiculos) ? j.ficha.veiculos : [], especificacoes: !previa && Array.isArray(j?.ficha?.especificacoes) ? j.ficha.especificacoes : [], fotos: slug === MOBIS.slug ? [produto.imagem,...(Array.isArray(j?.ficha?.fotos)?j.ficha.fotos:[])].filter((v):v is string=>typeof v==="string") : undefined });
+        setPaginasVeiculos(((previa ? [] : j.paginas_aplicacao?.[sku] ?? []) as PaginaVeiculo[])
           .filter(a => a.status === "aprovado" && a.indexavel === true));
       }
     }).catch(() => undefined); // sem ficha, a página mostra só o cabeçalho e o contato
@@ -58,7 +58,7 @@ export function ProdutoPublico({ slug, sku }: { slug: string; sku: string }) {
         {piloto && <span className="ficha-mobis-catalogo">Catálogo<br/>Conecta.IA</span>}
         <a href="#/loja/mobis">← Voltar à loja</a>
       </header>}
-      {ficha && <FichaProduto produto={piloto ? { ...ficha.produto, preco: null } : ficha.produto} veiculos={ficha.veiculos} mostrarDetalhes={slug === MOBIS.slug} tecnicaPiloto={tecnicaPiloto} especificacoes={ficha.especificacoes} fotosMobis={slug === MOBIS.slug ? ficha.fotos??[] : undefined} />}
+      {ficha && <FichaProduto produto={piloto ? { ...ficha.produto, preco: null } : ficha.produto} veiculos={ficha.veiculos} mostrarDetalhes={slug === MOBIS.slug} tecnicaPiloto={tecnicaPiloto} especificacoes={ficha.especificacoes} perfisVisuais={ficha.perfisVisuais} fotosMobis={slug === MOBIS.slug ? ficha.fotos??[] : undefined} />}
       {slug === MOBIS.slug && ficha && <section className="produto-publico-mobis-aplicacoes" aria-label="Páginas por veículo">
         <h2>{piloto ? "Modelos com aplicação aprovada" : "Aplicações por veículo"}</h2>
         {paginasVeiculos.length ? <div className="produto-publico-mobis-grade">{paginasVeiculos.map(a=>

@@ -75,4 +75,141 @@ select public.afirma(public.filtros_da_vitrine('c9000000-0000-0000-0000-00000000
 select public.afirma(jsonb_array_length(public.filtros_da_vitrine('c9000000-0000-0000-0000-0000000000c2')->'categorias') = 0, 'outra loja não vê os filtros da primeira');
 select public.afirma(public.aplicacoes_publicas_do_produto('c9000000-0000-0000-0000-0000000000c1', 'CK-1')->'aplicacoes'->0->>'regime_montagem' = 'ckd', 'bloco de aplicações traz o regime de montagem BR');
 select public.afirma(jsonb_array_length(public.aplicacoes_publicas_do_produto('c9000000-0000-0000-0000-0000000000c1', 'CK-2')->'aplicacoes') = 0, 'sem aplicação aprovada, sem bloco (não confirmado)');
+
+-- META Fase 3: reutiliza a fixture da camada de conhecimento e verifica a matriz por UUID.
+insert into public.versoes (id, geracao_id, mercado, nome_comercial) values
+ ('b4000000-0000-0000-0000-0000000000a2','b3000000-0000-0000-0000-0000000000a1','EU','CK EU');
+insert into public.pecas_aplicacoes_tecnicas (peca_id,versao_id,mercado,periodo_inicio,fonte_id,verificado_em,status) values
+ ('b7000000-0000-0000-0000-0000000000a1','b4000000-0000-0000-0000-0000000000a2','EU',2015,'f0000000-0000-0000-0000-0000000000f4',now(),'aprovado'),
+ ('b7000000-0000-0000-0000-0000000000a1','b4000000-0000-0000-0000-0000000000a2','BR',2016,'f0000000-0000-0000-0000-0000000000f4',now(),'aprovado'),
+ ('b7000000-0000-0000-0000-0000000000a1','b4000000-0000-0000-0000-0000000000a1','BR',2017,null,null,'a_confirmar'),
+ ('b7000000-0000-0000-0000-0000000000a2','b4000000-0000-0000-0000-0000000000a1','BR',2018,'f0000000-0000-0000-0000-0000000000f4',now(),'aprovado');
+do $meta_teste$
+declare l uuid:='c9000000-0000-0000-0000-0000000000c1'; outra uuid:='c9000000-0000-0000-0000-0000000000c2'; p uuid:='c8000000-0000-0000-0000-0000000000a1'; d jsonb; r text;
+begin
+ d:=public.meta_matriz_aplicacoes(l,p);
+ perform public.afirma(jsonb_array_length(d->'brasil')=1,'META: BR direta aprovada, sem herdar aplicação de equivalente');
+ perform public.afirma(jsonb_array_length(d->'internacional')=1,'META: aplicação EU separada');
+ perform public.afirma(jsonb_array_length(d->'revisao')=2,'META: divergência de mercado e candidata não homologadas');
+ perform public.afirma(d->'brasil'->0->>'ano_inicio_catalogo'='2014' and d->'brasil'->0->>'ano_fim_catalogo' is null,'META: período de catálogo não inventa ano final');
+ perform public.afirma((d->>'escrita_liberada')::boolean=false and (d->>'publicacao_liberada')::boolean=false,'META: matriz não autoriza operação');
+ d:=public.meta_matriz_aplicacoes(outra,p);
+ perform public.afirma((d->>'encontrado')::boolean=false and jsonb_array_length(d->'brasil')=0 and jsonb_array_length(d->'revisao')=0,'META: produto de outra loja não localizado');
+ foreach r in array array['anon','authenticated'] loop
+   perform public.afirma(not has_function_privilege(r,'public.meta_matriz_aplicacoes(uuid,uuid)','EXECUTE'),'META: matriz privada '||r);
+ end loop;
+end $meta_teste$;
+
+
+-- META Fase 4: código coincidente de outro fabricante não é identidade;
+-- A -> B -> C não implica A -> C e B -> A não equivale a A -> B.
+insert into public.pecas_ref(id,classe,fabricante_id,codigo,taxonomia_no_id,fonte_id,verificado_em,status) values
+ ('b7000000-0000-0000-0000-0000000000a3','aftermarket_equivalente','b1000000-0000-0000-0000-0000000000a3','JG-100','b6000000-0000-0000-0000-0000000000a1','f0000000-0000-0000-0000-0000000000f4',now(),'aprovado'),
+ ('b7000000-0000-0000-0000-0000000000a4','aftermarket_equivalente','b1000000-0000-0000-0000-0000000000a3','JG-PENDENTE','b6000000-0000-0000-0000-0000000000a1',null,null,'a_confirmar');
+insert into public.ref_cruzada (origem_peca_id,destino_peca_id,tipo,mercado,fonte_id,verificado_em,status,evidencia_validacao) values
+ ('b7000000-0000-0000-0000-0000000000a2','b7000000-0000-0000-0000-0000000000a3','referencia_cruzada','BR','f0000000-0000-0000-0000-0000000000f4',now(),'aprovado',null),
+ ('b7000000-0000-0000-0000-0000000000a2','b7000000-0000-0000-0000-0000000000a1','substituicao_engenharia','BR','f0000000-0000-0000-0000-0000000000f4',now(),'aprovado','Fixture: substituição somente na direção declarada'),
+ ('b7000000-0000-0000-0000-0000000000a1','b7000000-0000-0000-0000-0000000000a4','referencia_cruzada','BR',null,null,'a_confirmar',null);
+insert into public.evidencias(fonte_id,tipo_relacionamento,relacionamento_id,campo,status,verificado_em)
+ select fonte_id,'intercambio',id,'codigo','confirmada',now()
+ from public.ref_cruzada where origem_peca_id='b7000000-0000-0000-0000-0000000000a1' and destino_peca_id='b7000000-0000-0000-0000-0000000000a2';
+insert into public.evidencias(fonte_id,tipo_relacionamento,relacionamento_id,campo,status,verificado_em)
+ select fonte_id,'intercambio',id,'medidas','confirmada',now()
+ from public.ref_cruzada where origem_peca_id='b7000000-0000-0000-0000-0000000000a1' and destino_peca_id='b7000000-0000-0000-0000-0000000000a2';
+do $meta_inter_teste$
+declare l uuid:='c9000000-0000-0000-0000-0000000000c1'; outra uuid:='c9000000-0000-0000-0000-0000000000c2'; p uuid:='c8000000-0000-0000-0000-0000000000a1'; d jsonb; r text;
+begin
+ d:=public.meta_matriz_intercambio(l,p);
+ perform public.afirma(jsonb_array_length(d->'referencias_documentadas')=1,'META: referência direta sem trânsito nem confusão de códigos');
+ perform public.afirma(d->'referencias_documentadas'->0->>'tipo'='referencia_cruzada','META: referência documental não é equivalência');
+ perform public.afirma(jsonb_array_length(d->'relacoes_tecnicas_registradas')=1 and d->'relacoes_tecnicas_registradas'->0->>'sentido_relativo'='entrada' and d->'relacoes_tecnicas_registradas'->0->'origem'->>'codigo'='JG-200','META: substituição direcional não invertida');
+ perform public.afirma(jsonb_array_length(d->'revisao')=1,'META: relação pendente em revisão');
+ perform public.afirma(jsonb_array_length(d->'referencias_documentadas'->0->'evidencias')=2 and (d->'referencias_documentadas'->0->>'fontes_distintas_confirmadas')::int=1,'META: duas evidências da mesma fonte não contam duas fontes');
+ perform public.afirma(jsonb_array_length(d->'referencias_documentadas'->0->'medidas_origem')=1 and jsonb_array_length(d->'referencias_documentadas'->0->'medidas_destino')=0,'META: medidas de cada peça independentes');
+ perform public.afirma((d->'referencias_documentadas'->0->>'compatibilidade_veicular_inferida')::boolean=false and (d->>'escrita_liberada')::boolean=false and (d->>'publicacao_liberada')::boolean=false,'META: nenhuma autorização ou aplicação inferida');
+ d:=public.meta_matriz_intercambio(outra,p);
+ perform public.afirma((d->>'encontrado')::boolean=false and jsonb_array_length(d->'referencias_documentadas')=0 and jsonb_array_length(d->'relacoes_tecnicas_registradas')=0 and jsonb_array_length(d->'revisao')=0,'META: intercâmbio de outra loja não localizado');
+ foreach r in array array['anon','authenticated'] loop
+  perform public.afirma(not has_function_privilege(r,'public.meta_matriz_intercambio(uuid,uuid)','EXECUTE'),'META: intercâmbio privado '||r);
+ end loop;
+end $meta_inter_teste$;
+
+
+-- META Fase 5: fixtures artificiais, não reproduzem catálogos reais.
+insert into public.pecas_ref(id,classe,montadora_id,codigo,fonte_id,verificado_em,status) values
+ ('b7000000-0000-0000-0000-0000000000a5','genuina','b0000000-0000-0000-0000-0000000000a1','OEM-CK-FICTICIO','f0000000-0000-0000-0000-0000000000f4',now(),'aprovado');
+do $meta_epc_teste$
+declare l uuid:='c9000000-0000-0000-0000-0000000000c1'; p uuid:='c8000000-0000-0000-0000-0000000000a1';
+ outra uuid:='c9000000-0000-0000-0000-0000000000c2';
+ v uuid:='b4000000-0000-0000-0000-0000000000a1'; f uuid:='f0000000-0000-0000-0000-0000000000f4';
+ o uuid:='b7000000-0000-0000-0000-0000000000a5'; ap uuid; pa uuid; pb uuid; n uuid; n2 uuid; e uuid; e2 uuid; d jsonb; r text;
+begin
+ select id into strict ap from public.pecas_aplicacoes_tecnicas where peca_id='b7000000-0000-0000-0000-0000000000a1' and versao_id=v and periodo_inicio=2014;
+ insert into public.pranchas_epc(titulo,versao_id,catalogo_codigo,prancha_codigo,mercado,fonte_id,status,imagem_url,imagem_licenciada,licenca_fonte_id,licenca_revisada_em,imagem_sha256,largura_px,altura_px)
+ values('Prancha sintética',v,'TESTE','01','BR',f,'aprovado','https://example.invalid/privado?session=teste',true,f,now(),repeat('a',64),1000,800) returning id into pa;
+ insert into public.pranchas_epc(titulo,versao_id,catalogo_codigo,prancha_codigo,mercado,fonte_id,status)
+ values('Metadados sem licença',v,'TESTE','02','BR',f,'aprovado') returning id into pb;
+ n:=gen_random_uuid(); n2:=gen_random_uuid();
+ insert into public.evidencias(fonte_id,tipo_relacionamento,relacionamento_id,status,verificado_em) values(f,'prancha_pnc',n,'confirmada',now()) returning id into e;
+ insert into public.evidencias(fonte_id,tipo_relacionamento,relacionamento_id,status,verificado_em) values(f,'prancha_pnc',n2,'confirmada',now()) returning id into e2;
+ insert into public.nos_pnc(id,prancha_id,codigo_pnc,oem_peca_id,aplicacao_id,status,evidencia_id,fonte_id,coord_x,coord_y,poligono) values
+ (n,pa,'26300',o,ap,'aprovado',e,f,0.2,0.3,'[{"x":0.1,"y":0.1},{"x":0.3,"y":0.1},{"x":0.2,"y":0.4}]'),
+ (n2,pb,'26300',o,ap,'aprovado',e2,f,0.2,0.3,null);
+ d:=public.meta_matriz_epc(l,p);
+ perform public.afirma(jsonb_array_length(d->'nos')=2,'META EPC: PNC repetido em pranchas diferentes');
+ perform public.afirma(exists(select 1 from jsonb_array_elements(d->'nos') j where j->>'no_id'=n::text and j->>'oem'='OEM-CK-FICTICIO' and (j->>'x')::numeric=0.2 and jsonb_array_length(j->'poligono')=3),'META EPC: geometria licenciada e OEM contextual');
+ perform public.afirma(exists(select 1 from jsonb_array_elements(d->'nos') j where j->>'no_id'=n2::text and j->>'x' is null and j->>'poligono' is null),'META EPC: sem licença não retorna geometria');
+ perform public.afirma(position('session=teste' in d::text)=0 and (d->>'midia_liberada')::boolean=false and (d->>'publicacao_liberada')::boolean=false,'META EPC: sem URL privada ou publicação');
+ update public.nos_pnc set evidencia_id=e2 where id=n;
+ d:=public.meta_matriz_epc(l,p);
+ perform public.afirma(exists(select 1 from jsonb_array_elements(d->'nos') j where j->>'no_id'=n::text and j->>'oem' is null and j->>'x' is null),'META EPC: evidência de outro nó não valida vínculo');
+ d:=public.meta_matriz_epc(outra,p);
+ perform public.afirma((d->>'encontrado')::boolean=false and jsonb_array_length(d->'nos')=0,'META EPC: isolamento loja');
+ perform public.afirma(not private.meta_poligono_normalizado('[{"x":0,"y":0},{"x":1.2,"y":0},{"x":0,"y":1}]'),'META EPC: fora da escala recusado');
+ perform public.afirma(not private.meta_poligono_normalizado('[{"x":0,"y":0},{"x":0,"y":0},{"x":0,"y":1}]'),'META EPC: vértice repetido recusado');
+ perform public.afirma(not private.meta_poligono_normalizado('[{"x":"0","y":0},{"x":1,"y":0},{"x":0,"y":1}]'),'META EPC: string em coordenada recusada');
+ perform public.afirma(not private.meta_poligono_normalizado('[{"x":0,"y":0},{"x":0.5,"y":0.5},{"x":1,"y":1}]'),'META EPC: área nula recusada');
+ foreach r in array array['anon','authenticated'] loop
+  perform public.afirma(not has_function_privilege(r,'public.meta_matriz_epc(uuid,uuid)','EXECUTE'),'META EPC: consulta privada '||r);
+ end loop;
+end $meta_epc_teste$;
+
+
+-- META Fase 8: paletas sintéticas por loja e identidade; não cria perfis reais.
+do $meta_perf_teste$
+declare l uuid:='c9000000-0000-0000-0000-0000000000c1'; outra uuid:='c9000000-0000-0000-0000-0000000000c2';
+ p uuid:='c8000000-0000-0000-0000-0000000000a1'; u uuid:='b8000000-0000-0000-0000-0000000000a8';
+ fab uuid:='b1000000-0000-0000-0000-0000000000a2'; mont uuid:='b0000000-0000-0000-0000-0000000000a1';
+ mod uuid:='b2000000-0000-0000-0000-0000000000a1';
+ tokens jsonb:='{"accent":"#164d80","deep":"#112e4e","soft":"#eaf1f8","extra":"privado"}'; d jsonb; r text;
+begin
+ -- A fixture anterior não preenchia a situação comercial; o portão exige A.
+ update public.produtos set situacao='A' where id=p and loja_id=l;
+ update public.lojas set ativa=true where id=l;
+ insert into public.usuarios_loja(loja_id,user_id,papel) values(l,u,'lojista');
+ insert into public.perfis_visuais(loja_id,escopo_tipo,escopo_id,nome,tokens_cor,contraste_validado,aprovado,aprovado_por,aprovado_em,logotipo_url)
+ values(l,'marca',fab,'Candidato sintético',tokens,true,true,u,now(),'https://example.invalid/privado'),
+       (l,'montadora',mont,'Contexto sintético',tokens,true,true,u,now(),null),
+       (outra,'marca',fab,'Outro tenant',tokens,true,true,u,now(),null);
+ d:=public.meta_perfis_ficha(l,p);
+ perform public.afirma(jsonb_array_length(d)=1 and d->0->>'nome'='FabPecaTeste','META PERFIL: fabricante direto aprovado, sem contexto de aplicação ainda privada');
+ perform public.afirma(position('privado' in d::text)=0 and not(d->0 ? 'aprovado_por'),'META PERFIL: apenas nome canônico e três tokens');
+ insert into public.marcas(id,loja_id,nome,tipo,status) values('b8000000-0000-0000-0000-0000000000a9',l,'Marca veicular fixture','veiculo','aprovado');
+ insert into public.produto_aplicacoes(loja_id,produto_id,modelo,modelo_id,status,fonte,coletado_em,ano_inicial,codigo_oem,montadora_origem_id)
+ values(l,p,'UtilCK',mod,'aprovado','Fixture sintética',now(),2014,'OEM-FICTICIO-META','b8000000-0000-0000-0000-0000000000a9');
+ d:=public.meta_perfis_ficha(l,p);
+ perform public.afirma(jsonb_array_length(d)=2 and exists(select 1 from jsonb_array_elements(d) j where j->>'tipo'='montadora' and j->>'nome'='MarcaCK'),'META PERFIL: montadora vinculada à aplicação BR e à pública');
+ perform public.afirma(jsonb_array_length(public.meta_perfis_ficha(outra,p))=0,'META PERFIL: outra loja não recebe paleta');
+ update public.perfis_visuais set aprovado=false where loja_id=l and escopo_tipo='montadora';
+ perform public.afirma(jsonb_array_length(public.meta_perfis_ficha(l,p))=1,'META PERFIL: revogar aprovação retira contexto');
+ update public.perfis_visuais set tokens_cor='{"accent":"url(evil)","deep":"#112e4e","soft":"#eaf1f8"}' where loja_id=l and escopo_tipo='marca';
+ perform public.afirma(jsonb_array_length(public.meta_perfis_ficha(l,p))=0,'META PERFIL: token arbitrário recusado');
+ update public.perfis_visuais set tokens_cor=tokens where loja_id=l and escopo_tipo='marca';
+ delete from public.usuarios_loja where loja_id=l and user_id=u;
+ perform public.afirma(jsonb_array_length(public.meta_perfis_ficha(l,p))=0,'META PERFIL: aprovação sem lojista vigente não aparece');
+ foreach r in array array['anon','authenticated'] loop
+  perform public.afirma(not has_function_privilege(r,'public.meta_perfis_ficha(uuid,uuid)','EXECUTE'),'META PERFIL: RPC restrita '||r);
+ end loop;
+end $meta_perf_teste$;
+
 rollback;

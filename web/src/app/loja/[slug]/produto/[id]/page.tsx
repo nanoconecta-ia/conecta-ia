@@ -68,23 +68,27 @@ export default async function PaginaProduto({ params }: Props) {
   if (!d) notFound();
   const { loja, produto, imagens, codigos, aplicacoes } = d;
 
-  const principal = imagens.find((i) => i.principal) ?? imagens[0];
+  const fotos = loja.slug === "mobis" ? imagens.filter(i=>i.tipo==="real") : imagens;
+  const principal = fotos.find((i) => i.principal) ?? fotos[0];
   const precoAutorizado = precoPublicoAutorizado(loja);
-  const oemCodigos = codigos.filter((c) => c.tipo === "oem" || c.tipo === "fabricante");
+  const oemCodigos = codigos.filter((c) => c.tipo === "oem");
+  const identidadeCodigos = codigos.filter(c=>c.tipo==="fabricante"||c.tipo==="ean");
+  const referencias = codigos.filter(c=>c.tipo==="similar"||c.tipo==="substituto"||c.tipo==="antigo");
 
   const base = loja.slug === "mobis" ? "https://mobisautopecas.com.br" : process.env.APP_URL ?? "http://localhost:3000";
   const url = `${base}/loja/${loja.slug}/produto/${produto.id}`;
   const wa = linkWhatsapp(loja, produto, url);
   // Dados estruturados com os mesmos valores exibidos (sem preço no catálogo informativo).
-  const jsonLd = montarJsonLdProduto({ produto, url, imagemUrl: principal?.url, precoAutorizado });
+  const jsonLd = montarJsonLdProduto({ produto, url, imagemUrl: principal?.url, precoAutorizado, codigos });
 
   return (
     <article className="mx-auto max-w-4xl space-y-4 p-4 sm:p-6">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
+      <div className="rounded-lg border border-borda bg-card px-4 py-3"><small className="font-semibold tracking-wide">MA DISPLAY · NANO EPC BRASIL</small><p className="text-sm text-suave">Catálogo técnico informativo</p></div>
       {/* Herói */}
       <div className="grid gap-5 md:grid-cols-[280px_1fr]">
-        <div className="aspect-square overflow-hidden rounded-xl border border-borda bg-card p-4">
+        <div className="aspect-[3/4] overflow-hidden rounded-xl border border-borda bg-white p-4">
           {principal ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={principal.url} alt={produto.nome ?? ""} className="size-full object-contain" />
@@ -96,7 +100,7 @@ export default async function PaginaProduto({ params }: Props) {
         </div>
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
-            <Selo tom="ok">Confirmado</Selo>
+            <Selo tom="neutro">Catálogo</Selo>
             {produto.sku && <Selo tom="neutro">SKU {produto.sku}</Selo>}
             {produto.situacao === "A" && <Selo tom="neutro">Ativo</Selo>}
           </div>
@@ -114,8 +118,9 @@ export default async function PaginaProduto({ params }: Props) {
         </div>
       </div>
 
-      {/* Confirmado — Bling */}
-      <section className="overflow-hidden rounded-xl border border-borda bg-card">
+      {fotos.length>1&&<section aria-label="Galeria de imagens autorizadas" className="grid grid-cols-3 gap-2 sm:grid-cols-5">{fotos.filter(i=>i.id!==principal?.id).slice(0,7).map(i=><a key={i.id} href={i.url} target="_blank" rel="noopener noreferrer" className="aspect-[3/4] rounded-lg border border-borda bg-white p-2"><img src={i.url} alt={"Imagem de catálogo de "+(produto.nome??"produto")} className="size-full object-contain" loading="lazy"/></a>)}</section>}
+      <nav aria-label="Seções técnicas" className="flex flex-wrap gap-2 rounded-lg border border-borda bg-card p-3">{[["dados","Ficha técnica"],["aplicacoes","Aplicações"],["oem","OEM"],["intercambio","Intercâmbio"],["epc","EPC e documentação"]].map(([id,rotulo])=><a key={id} href={"#"+id} className="rounded border border-borda px-3 py-2 text-sm font-medium focus-visible:outline-2">{rotulo}</a>)}</nav>
+      <section id="dados" className="scroll-mt-4 overflow-hidden rounded-xl border border-borda bg-card">
         <header className="flex items-center justify-between gap-2 border-b border-borda px-4 py-3">
           <h2 className="flex items-center gap-2 text-base font-semibold"><Selo tom="ok">Confirmado</Selo> Dados do produto</h2>
         </header>
@@ -124,14 +129,14 @@ export default async function PaginaProduto({ params }: Props) {
           <Campo k="Situação" v={produto.situacao === "A" ? "Ativo" : (produto.situacao ?? "—")} />
           <Campo k="Marca" v={produto.marca ?? "—"} />
           <Campo k="Categoria" v={produto.categoria ?? "—"} />
-          <Campo k="Estoque" v={produto.estoque ?? "—"} />
-          <Campo k="GTIN / EAN" v={produto.gtin || "vazio — não inventar"} vazio={!produto.gtin} />
+          <Campo k="GTIN / EAN" v={produto.gtin || "Não informado"} vazio={!produto.gtin} />
+          {identidadeCodigos.map((r,i)=><Campo key={i} k={r.tipo==="fabricante"?"Código do fabricante":"EAN aprovado"} v={r.valor}/>)}
         </div>
         {produto.descricao && <p className="whitespace-pre-line border-t border-borda px-4 py-3 text-sm text-suave">{produto.descricao}</p>}
       </section>
 
       {/* OEM aprovados */}
-      <section className="overflow-hidden rounded-xl border border-borda bg-card">
+      <section id="oem" className="scroll-mt-4 overflow-hidden rounded-xl border border-borda bg-card">
         <header className="flex items-center justify-between gap-2 border-b border-borda px-4 py-3">
           <h2 className="text-base font-semibold">Índice OEM / rastreabilidade</h2>
           <Selo tom={oemCodigos.length ? "ok" : "atencao"}>{oemCodigos.length ? `${oemCodigos.length} aprovados` : "em validação"}</Selo>
@@ -163,7 +168,7 @@ export default async function PaginaProduto({ params }: Props) {
       </section>
 
       {/* Aplicações aprovadas */}
-      <section className="overflow-hidden rounded-xl border border-borda bg-card">
+      <section id="aplicacoes" className="scroll-mt-4 overflow-hidden rounded-xl border border-borda bg-card">
         <header className="flex items-center justify-between gap-2 border-b border-borda px-4 py-3">
           <h2 className="text-base font-semibold">Aplicações veiculares</h2>
           <Selo tom={aplicacoes.length ? "ok" : "atencao"}>{aplicacoes.length ? `${aplicacoes.length} homologadas` : "em validação"}</Selo>
@@ -171,8 +176,8 @@ export default async function PaginaProduto({ params }: Props) {
         {aplicacoes.length ? (
           <ul className="divide-y divide-borda">
             {aplicacoes.map((a, i) => {
-              const rotulo = `${a.modelo}${a.motorizacao ? ` · ${a.motorizacao}` : ""}${faixaAnos(a) ? ` · ${faixaAnos(a)}` : ""}`;
-              const href = a.pagina_slug ? `/loja/${loja.slug}/aplicacao/${a.pagina_slug}` : null;
+              const rotulo = `${a.modelo}${a.motorizacao ? ` · ${a.motorizacao}` : ""}${a.ano_inicial && !a.ano_final ? ` · ${a.ano_inicial} (fim não informado)` : faixaAnos(a) ? ` · ${faixaAnos(a)}` : ""}`;
+              const href = a.pagina_slug && a.pagina_indexavel === true ? `/loja/${loja.slug}/aplicacao/${a.pagina_slug}` : null;
               return (
                 <li key={i} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3">
                   {href ? (
@@ -193,6 +198,15 @@ export default async function PaginaProduto({ params }: Props) {
         )}
       </section>
 
+      <section id="intercambio" className="scroll-mt-4 rounded-xl border border-borda bg-card p-4">
+        <h2 className="font-semibold">Referências de intercâmbio</h2>
+        {referencias.length?<ul className="mt-3 grid gap-2 sm:grid-cols-2">{referencias.map((r,i)=><li key={i} className="rounded border border-borda p-3"><small className="block text-suave">{r.tipo}</small><strong className="break-all font-mono">{r.valor}</strong></li>)}</ul>:<p className="mt-2 text-sm text-suave">Referências em validação.</p>}
+        <p className="mt-3 text-sm text-suave">Referência cadastrada não comprova equivalência funcional nem substituição em ambos os sentidos.</p>
+      </section>
+      <section id="epc" className="scroll-mt-4 rounded-xl border border-borda bg-card p-4">
+        <h2 className="font-semibold">EPC e documentação técnica</h2>
+        <p className="mt-2 text-sm text-suave">Pranchas técnicas serão exibidas após homologação da aplicação e confirmação dos direitos de reprodução. Não há prancha pública vinculada nesta versão.</p>
+      </section>
       <p className="text-center text-xs text-suave">
         Catálogo informativo · preço e disponibilidade sob consulta no WhatsApp.
         <br />Loja operada pelo <b>Conecta.IA</b> — sistema operacional de catálogo.

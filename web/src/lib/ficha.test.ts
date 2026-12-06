@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deveIndexar, deveIndexarAplicacao, faixaAnos, montarJsonLdAplicacao, montarJsonLdProduto, origemFicha, precoPublicoAutorizado, tituloAplicacao, veiculoRotulo } from "./ficha.ts";
+import { gtinValido, deveIndexar, deveIndexarAplicacao, faixaAnos, montarJsonLdAplicacao, montarJsonLdProduto, origemFicha, precoPublicoAutorizado, tituloAplicacao, veiculoRotulo } from "./ficha.ts";
 import type { PaginaAplicacao, Produto } from "./tipos.ts";
 
 const base: Produto = {
@@ -45,16 +45,17 @@ test("JSON-LD com oferta autorizada leva Offer com o preço exibido", () => {
   assert.equal(ld.image, "https://x/i.jpg");
 });
 
-test("noindex enquanto informativo sem aplicação aprovada; indexa quando há aplicação", () => {
+test("noindex sem autorização SEO verificada, mesmo com aplicação aprovada", () => {
   assert.equal(deveIndexar({ precoAutorizado: false, aplicacoesAprovadas: 0 }), false);
-  assert.equal(deveIndexar({ precoAutorizado: false, aplicacoesAprovadas: 2 }), true);
-  assert.equal(deveIndexar({ precoAutorizado: true, aplicacoesAprovadas: 0 }), true);
+  assert.equal(deveIndexar({ precoAutorizado: false, aplicacoesAprovadas: 2 }), false);
+  assert.equal(deveIndexar({ precoAutorizado: false, aplicacoesAprovadas: 2, autorizacaoSeoVerificada:true }), true);
+  assert.equal(deveIndexar({ precoAutorizado: true, aplicacoesAprovadas: 0 }), false);
 });
 
 test("faixaAnos formata sem inventar o que falta", () => {
   assert.equal(faixaAnos({ ano_inicial: 2013, ano_final: 2019 }), "2013–2019");
   assert.equal(faixaAnos({ ano_inicial: 2013, ano_final: 2013 }), "2013");
-  assert.equal(faixaAnos({ ano_inicial: 2013, ano_final: null }), "2013+");
+  assert.equal(faixaAnos({ ano_inicial: 2013, ano_final: null }), "2013 (fim não informado)");
   assert.equal(faixaAnos({ ano_inicial: null, ano_final: 2019 }), "até 2019");
   assert.equal(faixaAnos({ ano_inicial: null, ano_final: null }), null);
 });
@@ -76,24 +77,44 @@ const paBase: PaginaAplicacao = {
 };
 
 test("veiculoRotulo junta só o que existe", () => {
-  assert.equal(veiculoRotulo(paBase.aplicacao), "Hyundai HR 2.5 16V D4CB Euro V 2013+");
+  assert.equal(veiculoRotulo(paBase.aplicacao), "Hyundai HR 2.5 16V D4CB Euro V 2013 (fim não informado)");
   assert.equal(veiculoRotulo({ modelo: "Kia Bongo", motorizacao: null, ano_inicial: null, ano_final: null }), "Kia Bongo");
 });
 
 test("tituloAplicacao usa o título definido ou deriva do produto + veículo", () => {
-  assert.match(tituloAplicacao(paBase), /^MOTOR HR\/K2500.* — Hyundai HR 2\.5 16V D4CB Euro V 2013\+$/);
+  assert.match(tituloAplicacao(paBase), /^MOTOR HR\/K2500.* — Hyundai HR 2\.5 16V D4CB Euro V 2013 \(fim não informado\)$/);
   const comTitulo = { ...paBase, aplicacao: { ...paBase.aplicacao, pagina_titulo: "Motor D4CB para Hyundai HR" } };
   assert.equal(tituloAplicacao(comTitulo), "Motor D4CB para Hyundai HR");
 });
 
-test("página de aplicação só indexa quando marcada indexável", () => {
+test("flag legada não basta para indexação da página de aplicação", () => {
   assert.equal(deveIndexarAplicacao(paBase), false);
-  assert.equal(deveIndexarAplicacao({ ...paBase, aplicacao: { ...paBase.aplicacao, pagina_indexavel: true } }), true);
+  assert.equal(deveIndexarAplicacao({ ...paBase, aplicacao: { ...paBase.aplicacao, pagina_indexavel: true } }), false);
+  assert.equal(deveIndexarAplicacao({...paBase,aplicacao:{...paBase.aplicacao,pagina_indexavel:true}},true),true);
 });
 
-test("JSON-LD da aplicação leva OEM como mpn, sem preço", () => {
+test("JSON-LD da aplicação não confunde OEM com MPN, sem preço", () => {
   const ld = montarJsonLdAplicacao({ pa: paBase, url: "https://x/a" });
-  assert.deepEqual(ld.mpn, ["22100-4A701"], "só o tipo oem entra como mpn");
+  assert.equal(ld.mpn, undefined, "OEM não é MPN industrial");
   assert.equal(ld.offers, undefined, "página de aplicação é informativa, sem preço");
   assert.equal(ld.sku, "CI003696");
+});
+
+test("GTIN somente com checksum válido e referência aprovada coincidente",()=>{
+ const g="7894766670255";
+ assert.equal(gtinValido(g),true);
+ assert.equal(gtinValido("7894766670254"),false);
+ const produto={...base,gtin:g};
+ assert.equal(montarJsonLdProduto({produto,url:"https://x/p",precoAutorizado:false}).gtin13,undefined);
+ const codigos=[{tipo:"ean" as const,valor:g,fonte:null,confianca:null,coletado_em:"2026-11-23T00:00:00Z"}];
+ assert.equal(montarJsonLdProduto({produto,codigos,url:"https://x/p",precoAutorizado:false}).gtin13,g);
+});
+test("estoque desconhecido não produz Offer com disponibilidade inventada",()=>{
+ assert.equal(montarJsonLdProduto({produto:{...base,estoque:null},url:"https://x/p",precoAutorizado:true}).offers,undefined);
+});
+test("MPN industrial único; códigos conflitantes não entram no JSON-LD",()=>{
+ const r={tipo:"fabricante" as const,valor:"MPN-TESTE",fonte:null,confianca:null,coletado_em:"2026-11-23T00:00:00Z"};
+ const pa={...paBase,codigos:[...paBase.codigos,r]};
+ assert.equal(montarJsonLdAplicacao({pa,url:"https://x/a"}).mpn,"MPN-TESTE");
+ assert.equal(montarJsonLdAplicacao({pa:{...pa,codigos:[...pa.codigos,{...r,valor:"OUTRO"}]},url:"https://x/a"}).mpn,undefined);
 });

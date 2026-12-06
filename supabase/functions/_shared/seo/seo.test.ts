@@ -10,6 +10,7 @@ import { gerarFeedMerchant, validarProdutoMerchant } from "./feed_merchant.ts";
 import { paginasPublicadas, prontidaoMerchantLoja } from "./politicas.ts";
 import { paginaPoliticaHtml, paginaProdutoHtml } from "./pagina.ts";
 import { responderSeo } from "./rotas.ts";
+import { dominioSeoAutorizado, suprimirDadosComerciais } from "../loja/meta_publicacao_informativa.ts";
 
 const politicas = {
   razao_social: "Mobis Auto Peças Ltda", cnpj: "12345678000195", endereco: "Rua A, 1 - São Paulo/SP", telefone: "(11) 91234-5678", email_contato: "contato@mobis.exemplo",
@@ -182,4 +183,20 @@ test("JSON-LD: política de devolução, garantia e peça-de-veículo só com da
   assert.equal(com.offers.hasMerchantReturnPolicy.merchantReturnDays, 7);
   assert.equal(com.warranty.durationOfWarranty.value, 90);
   assert.equal(com.isAccessoryOrSparePartFor[0].name, "A B C (2014–em linha)");
+});
+
+
+// Fase 11: integração dos módulos puros utilizados pelo adaptador loja-seo.
+test("META: domínio cadastrado não libera sitemap, Merchant, canonical ou dados comerciais da Mobis",()=>{
+  const l=loja({dominio:dominioSeoAutorizado("mobis",true,"mobis.example.invalid")});
+  const p=prod(suprimirDadosComerciais("mobis","producao","venda")?{preco:null,estoque:null}:{});
+  for(const rota of ["/sitemap.xml","/sitemap-2.xml","/feed/merchant.xml"])assert.equal(responderSeo(rota,l,[p]).status,409);
+  const r=responderSeo("/produto/80692",l,[p]);
+  assert.equal(r.status,200);
+  assert.equal(r.cabecalhos["x-robots-tag"],"noindex");
+  assert.match(r.corpo,/noindex,nofollow/);
+  assert.doesNotMatch(r.corpo,/rel="canonical"|application\/ld\+json|Preço:|Em estoque|R\$ 900/);
+  assert.doesNotMatch(responderSeo("/robots.txt",l,[p]).corpo,/Sitemap:/);
+  for(const situacao of ["E","P","ausente"])assert.equal(responderSeo("/produto/80692",l,[{...p,situacao}]).status,404);
+  assert.equal(responderSeo("/produto/80692",l,[{...p,publicado:false}]).status,404);
 });

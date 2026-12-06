@@ -6,6 +6,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { normalizarHost, SLUG_RE } from "../_shared/loja/publica.ts";
 import { responderSeo } from "../_shared/seo/rotas.ts";
+import { dominioSeoAutorizado } from "../_shared/loja/meta_publicacao_informativa.ts";
 import { skuDoCaminho } from "../_shared/seo/url.ts";
 import { slugAplicacaoValido, projetarAplicacaoLegada, type AplicacaoSeo } from "../_shared/seo/aplicacao.ts";
 import type { ImagemPublica, LojaSeo, PoliticasPublicas, ProdutoSeo } from "../_shared/seo/dados.ts";
@@ -49,8 +50,15 @@ Deno.serve(async (req) => {
 
     const { data: doms } = await sb.from("dominios_ativos").select("dominio, principal").eq("loja_id", l.id).order("principal", { ascending: false }).limit(1);
     const { data: pol } = await sb.from("loja_politicas").select("razao_social, cnpj, endereco, telefone, email_contato, garantia_legal_dias, arrependimento_dias, garantia_texto, troca_devolucao_texto, entrega_texto, privacidade_texto, termos_texto").eq("loja_id", l.id).eq("status", "aprovada").maybeSingle();
-    const loja: LojaSeo = { nome: l.nome, slug: l.slug, ativa: true, dominio: doms?.[0]?.dominio ?? null, whatsapp: l.whatsapp ?? null, politicas: (pol as PoliticasPublicas | null) ?? null };
+    // META: a privacidade REST ainda não foi homologada. Mobis permanece em prévia SEO.
+    // Acesso por slug também é prévia, mesmo quando existe domínio cadastrado.
+    const dominioSeo = dominioSeoAutorizado(l.slug,!!host,doms?.[0]?.dominio ?? null);
+    const loja: LojaSeo = { nome: l.nome, slug: l.slug, ativa: true, dominio: dominioSeo, whatsapp: l.whatsapp ?? null, politicas: (pol as PoliticasPublicas | null) ?? null };
 
+    if(!loja.dominio && (caminho==="/feed/merchant.xml" || /^\/sitemap(?:-\d+)?\.xml$/.test(caminho))){
+      const r=responderSeo(caminho,loja,[]);
+      return req.method==="HEAD"?new Response(null,{status:r.status,headers:r.cabecalhos}):resposta(r);
+    }
     // Só o necessário: página de produto lê um SKU; sitemap/feed leem todos os publicados.
     const sku = (caminho.match(/^\/produto\/([^/]+)$/) ?? [])[1];
     const skuAlvo = sku ? skuDoCaminho(sku) : null;
@@ -69,11 +77,13 @@ Deno.serve(async (req) => {
     let aplicacoes: AplicacaoSeo[]=[];
     if ((precisaProdutos && loja.dominio !== null) || skuAlvo || appSlug) {
       const linhas = await todas((de, ate) => {
-        let c = sb.from("produtos").select("id, sku, nome, descricao_curta, marca, gtin, preco, estoque, publicado, situacao, sincronizado_em, taxonomia_no_id").eq("loja_id", l.id).eq("publicado", true).order("sku").range(de, ate);
+        const cols="id, sku, nome, descricao_curta, marca, gtin, publicado, situacao, sincronizado_em, taxonomia_no_id";
+        let c = sb.from("produtos").select(l.slug==="mobis"?cols:cols+", preco, estoque").eq("loja_id", l.id).eq("publicado", true).eq("situacao","A").order("sku").order("id").range(de, ate);
         if (skuAlvo) c = c.eq("sku", skuAlvo);
         if(appSlug)c=c.eq("id",appRows[0].produto_id);
         return c;
       });
+      if(skuAlvo&&linhas.length!==1)return generico();
       const ids = new Set<string>(linhas.map((p) => p.id));
       const imagens = new Map<string, ImagemPublica[]>();
       for (const i of await todas((de, ate) => sb.from("imagens_publicaveis").select("produto_id, url, principal, ordem, tipo, alt_texto, largura_px, altura_px, fundo_branco").eq("loja_id", l.id).order("ordem").range(de, ate))) {
@@ -108,7 +118,8 @@ Deno.serve(async (req) => {
       alvo.bula = { medidas: pecas.flatMap((x: { medidas: { nome: string; valor: number; unidade: string }[] }) => x.medidas), contraindicacoes: pecas.flatMap((x: { contraindicacoes: { tipo: string; texto: string }[] }) => x.contraindicacoes) };
     }
     // Acesso por slug à página filha é prévia, mesmo se a loja tem domínio.
-    const r = responderSeo(caminho, appSlug&&!host?{...loja,dominio:null}:loja, produtos, aplicacoes);
+    const r = responderSeo(caminho, loja, produtos, aplicacoes);
+    if(!loja.dominio){r.cabecalhos={...r.cabecalhos,"cache-control":"no-store","x-robots-tag":"noindex, nofollow"};}
     return req.method === "HEAD" ? new Response(null, { status: r.status, headers: r.cabecalhos }) : resposta(r);
   } catch {
     return new Response("Serviço indisponível.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });

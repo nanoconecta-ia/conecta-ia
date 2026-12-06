@@ -87,11 +87,52 @@ test("porteiro multiaplicação: não aceita juntar modelos nem fases Euro num c
   }
 });
 
-// Pendente de implementação: uma combinação de campos individualmente válida ainda
-// exige confronto entre dados FÍSICOS aprovados do SKU e a versão completa do veículo.
-test.todo("porteiro: barrar proposta Euro 3/8V incompatível com a configuração física Euro 5/16V documentada");
-test.todo("porteiro: barrar gravação de aplicação quando produto_automacao.pausado=true");
-test.todo("porteiro: resolver duplicata histórica por Bling ID e impedir seleção ambígua de 2 ativos");
+// Os cenários de Euro divergente e pausa estão cobertos por testes reais (linhas 192-217).
+// A seguir, o cenário de duplicata histórica por Bling ID, agora com lógica implementada
+// em verificarAmbiguidade (escrita.ts). A prova em banco real fica em supabase/tests/.
+
+test("porteiro: resolver duplicata histórica por Bling ID e impedir seleção ambígua de 2 ativos", async () => {
+  const chamadas: { fn: string; args: unknown }[] = [];
+  // Mock que simula 2 produtos ativos com mesmo bling_id na mesma loja.
+  // A cadeia de eq() usa contadores para distinguir as diferentes queries.
+  const mockAdmin: any = {
+    chamadas,
+    from: (t: string) => {
+      const eqChain = (cols: string) => {
+        let depth = 0;
+        const link: any = {
+          eq: (_c: string, v: unknown) => {
+            depth++;
+            // verificarAmbiguidade: 3o eq é situacao=A → retorna 2 ativos
+            if (cols === "id" && depth === 3 && v === "A") return Promise.resolve({ data: [{ id: "p1" }, { id: "p2" }], error: null });
+            return link;
+          },
+          maybeSingle: async () => {
+            if (cols === "bling_id") return { data: { bling_id: "99001" }, error: null };
+            return { data: { id: "p1" }, error: null };
+          },
+        };
+        return link;
+      };
+      if (t === "produtos") return { select: eqChain };
+      if (t === "produto_automacao") return {
+        select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { pausado: false }, error: null }) }) }) }),
+      };
+      if (t === "produto_enriquecimento") return {
+        select: () => ({ eq: () => ({ eq: () => Promise.resolve({ data: [], error: null }) }) }),
+      };
+      if (t === "produto_codigos") return {
+        select: () => ({ eq: () => ({ eq: () => Promise.resolve({ data: [], error: null }) }) }),
+      };
+      return { select: () => ({ eq: () => ({ eq: () => Promise.resolve({ data: [], error: null }) }) }) };
+    },
+    rpc: async (fn: string, args: Record<string, unknown>) => { chamadas.push({ fn, args }); return { data: true, error: null }; },
+  };
+  const r: any = await proporAplicacao(mockAdmin, "L1", aplicacaoOk({ sku: "CI003696" }));
+  assert.ok(r.erro, "proposta deve ser recusada quando há ambiguidade");
+  assert.ok(r.bloqueios?.some((b: any) => b.codigo === "duplicata_ativa_bling_id"), "deve indicar duplicata por bling_id");
+  assert.equal(chamadas.length, 0, "nenhum RPC de escrita quando há ambiguidade de bling_id");
+});
 
 test("proporAplicacao: o formato antigo (fonte em texto livre, sem versão) deixa de ser aceito", async () => {
   const a = admin("p1");
