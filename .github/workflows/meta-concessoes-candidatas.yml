@@ -1,0 +1,55 @@
+name: META - Concessoes candidatas descartaveis
+on:
+  push:
+    branches: [gpt/meta-concessao-testes-reconciliacao-20261206]
+permissions:
+  contents: read
+jobs:
+  concessoes-candidatas:
+    if: github.ref == 'refs/heads/gpt/meta-concessao-testes-reconciliacao-20261206'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: conecta_teste
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aplicar schema de base descartavel
+        run: bash supabase/tests/rodar_local.sh tests/meta_fonte_finalidade_br_candidata.sql
+      - name: Controle negativo de ausencia da instalacao
+        run: |
+          set -euo pipefail
+          if psql -Xq -v ON_ERROR_STOP=1 -f supabase/tests/meta_concessao_integridade_complementar.sql > /tmp/meta-ausente.log 2>&1; then
+            echo 'FALHOU: teste aceitou ausencia da instalacao'; exit 1
+          fi
+          grep -F 'Migration efetiva de concessão ausente' /tmp/meta-ausente.log
+      - name: Instalar somente candidatos no banco descartavel
+        run: |
+          psql -Xq -1 -v ON_ERROR_STOP=1 \
+            -f docs/conector-ia/porteiro-concessoes/INFRA_META_555_581.sql \
+            -f docs/conector-ia/porteiro-concessoes/ESCOPO_META_581.sql \
+            -f docs/conector-ia/porteiro-concessoes/RESERVA_META_555_581.sql \
+            -f docs/conector-ia/porteiro-concessoes/APLICACAO_EVIDENCIA_META_581.sql
+      - name: Executar privacidade SQL e contrato integrado sem recriar funcoes
+        run: |
+          set -euo pipefail
+          psql -Xq -v ON_ERROR_STOP=1 -f scripts/tests/meta-privacidade-gate.sql
+          sed '/^\\ir ..\/..\/docs\/conector-ia\/porteiro-concessoes\//d' supabase/tests/meta_concessao_integrada_candidata.sql > /tmp/meta-concessao-integrada.sql
+          psql -Xq -v ON_ERROR_STOP=1 -f /tmp/meta-concessao-integrada.sql
+      - name: Executar GTIN integridade multiloja e historico
+        run: psql -Xq -v ON_ERROR_STOP=1 -f supabase/tests/meta_concessao_integridade_complementar.sql
+      - name: Executar validade de credenciais MCP OAuth
+        run: psql -Xq -v ON_ERROR_STOP=1 -f supabase/tests/meta_concessao_limite_credencial.sql
+      - name: Concorrencia em conexoes PostgreSQL independentes
+        run: bash supabase/tests/meta_concessao_concorrencia_efetiva.sh
