@@ -47,6 +47,8 @@ jobs:
             echo 'FALHOU: teste aceitou ausencia da instalacao'; exit 1
           fi
           grep -F 'Migration efetiva de concessão ausente' /tmp/meta-ausente.log
+      - name: Preservar prova legada completa no schema anterior a P2
+        run: bash supabase/tests/mcp_reserva_individual_concorrencia.sh
       - name: Capturar RPCs canonicas e dados antes do UP
         run: |
           set -euo pipefail
