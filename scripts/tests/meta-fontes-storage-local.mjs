@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createRequire} from "node:module";
 import {randomUUID,createHash} from "node:crypto";
+import {downloadOriginalFonte} from "../../supabase/functions/_shared/fontes_download_admin.ts";
 import {triarFonteWeb} from "../../supabase/functions/_shared/fontes_web_preflight.ts";
 if(process.env.GITHUB_ACTIONS!=="true"||process.env.META_STORAGE_LOCAL!=="1"||!process.env.META_STORAGE_STATUS_FILE)throw Error("somente CI descartável");
 const cfg=JSON.parse(await readFile(process.env.META_STORAGE_STATUS_FILE,"utf8"));
@@ -59,4 +60,36 @@ for(const [bucket,path,bytes,mime] of objetos){
  const final=ok(await s.download(path),"integridade após recusas");assert.equal(sha(Buffer.from(await final.arrayBuffer())),sha(bytes));
 }
 console.log("ok META fontes Storage: 3 objetos sintéticos, 2 lojas, buckets privados, hash preservado, 60 recusas diretas e 3 URLs públicas recusadas. Sem licença, sanitização ou publicação real.");
+// Integrar o candidato de download às sessões GoTrue e ao Storage reais.
+// Licenças e auditoria ainda são fixtures em memória: não há rota pública.
+let leitura=0,licenca=true,revogado=false;
+const eventos=[];
+function portas(cliente){
+ return {
+  sessao:async()=>{const r=await cliente.auth.getUser();return r.error||!r.data?.user?null:{userId:r.data.user.id};},
+  acesso:async(uid,l,id)=>{
+   const loja=ok(await admin.from("lojas").select("id,ativa").eq("id",l).maybeSingle(),"loja");
+   const vinculo=ok(await admin.from("usuarios_loja").select("papel").eq("loja_id",l).eq("user_id",uid).maybeSingle(),"papel");
+   if(l!==A||id!==ativo||!loja)return null;
+   return {lojaId:l,ativoId:id,sha256:sha(origA),bytes:origA.length,lojaAtiva:loja.ativa,lojista:vinculo?.papel==="lojista",licencaDownloadOriginal:licenca,revogado};
+  },
+  lerOriginal:async(path,limite)=>{
+   leitura++;
+   const b=ok(await admin.storage.from(original).download(path),"download privado via servidor CI");
+   assert.ok(b.size<=limite);return new Uint8Array(await b.arrayBuffer());
+  },
+  auditar:async e=>{eventos.push(e);return true}
+ };
+}
+for(const cliente of [anon,other,editor]){
+ const r=await downloadOriginalFonte(A,ativo,portas(cliente));
+ assert.equal(r.status,cliente===anon?401:404);assert.equal((await r.arrayBuffer()).byteLength,0);
+}
+assert.equal(leitura,0);
+licenca=false;assert.equal((await downloadOriginalFonte(A,ativo,portas(owner))).status,404);
+licenca=true;revogado=true;assert.equal((await downloadOriginalFonte(A,ativo,portas(owner))).status,404);
+revogado=false;assert.equal(leitura,0);
+const autorizado=await downloadOriginalFonte(A,ativo,portas(owner));
+assert.equal(autorizado.status,200);assert.equal(sha(Buffer.from(await autorizado.arrayBuffer())),sha(origA));assert.equal(autorizado.headers.get("cache-control"),"no-store, private");assert.equal(leitura,1);assert.equal(eventos.length,1);
+console.log("ok META download fonte: GoTrue e Storage reais, lojista autorizado, 5 recusas antes de leitura, hash e no-store. LICENÇA E AUDITORIA SIMULADAS.");
 // Preservar objetos e usuários até stop --no-backup do workflow descartável.
