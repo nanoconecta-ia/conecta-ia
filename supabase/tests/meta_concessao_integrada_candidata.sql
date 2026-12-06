@@ -86,6 +86,17 @@ begin
  aplic:=jsonb_build_object('p_loja',l,'p_produto',p,'p_marca','Montadora CI','p_modelo','Modelo CI','p_versao','Versão CI','p_motorizacao','D4CB 16V EURO 5','p_codigo','CI-META-OEM','p_tipo_codigo','oem','p_tipo_ano','comercializacao_brasil','p_base','versao_do_veiculo','p_fonte_id','fa655000-0000-0000-0000-000000000021','p_fonte','Manual técnico sintético p. 9','p_fonte_data','2026-01-01','p_mercado','BR','p_regime','importado','p_ano_inicial',2014,'p_ano_final',2016,'p_confianca',0.9);
  r:=private.meta_aplicacao_evidencia(l,p,t,1,a,aplic);
  if r->>'estado' is distinct from 'evidencia_estruturada_a_confirmar' or r->>'confronto_fisico' is distinct from 'indeterminado' or (r->>'confianca_maxima')::numeric is distinct from 0.4 or r->>'persistencia_autorizada' is distinct from 'false' then raise exception 'C2 hipótese inesperada: %',r;end if;
+ if r#>>'{finalidade_fonte,canal}' is distinct from 'epc_oem' or r#>>'{finalidade_fonte,categoria}' is distinct from 'tecnica_a_atestar'
+ or r#>>'{finalidade_fonte,prova_aplicacao}' is distinct from 'false' or r#>>'{finalidade_fonte,conteudo_verificado}' is distinct from 'false'
+ or r#>>'{finalidade_fonte,homologada}' is distinct from 'false' then raise exception 'P1 C2 classificação indevida: %',r;end if;
+ update public.fontes set tipo='doc_fabricante_componente' where id='fa655000-0000-0000-0000-000000000021';
+ r:=private.meta_aplicacao_evidencia(l,p,t,1,a,aplic);
+ if r#>>'{finalidade_fonte,canal}' is distinct from 'fabricante' or r#>>'{finalidade_fonte,categoria}' is distinct from 'tecnica_a_atestar' then raise exception 'P1 C2 fabricante não classificado';end if;
+ update public.fontes set tipo='homologacao' where id='fa655000-0000-0000-0000-000000000021';
+ r:=private.meta_aplicacao_evidencia(l,p,t,1,a,aplic);
+ if r#>>'{finalidade_fonte,estado}' is distinct from 'finalidade_tecnica_nao_classificada' or r#>>'{finalidade_fonte,prova_aplicacao}' is distinct from 'false' then raise exception 'P1 C2 homologação promovida indevidamente';end if;
+ update public.fontes set tipo='epc' where id='fa655000-0000-0000-0000-000000000021';
+ raise notice 'ok META P1/C2: classificação derivada de fonte, sem inferir aplicação ou homologação';
  if private.meta_aplicacao_evidencia(l,p,t,2,a,aplic)->>'erro' is distinct from 'identidade_ou_tentativa_invalida' then raise exception 'C2 tentativa errada';end if;
  if private.meta_aplicacao_evidencia(l,p,t,1,b,aplic)->>'erro' is distinct from 'identidade_ou_tentativa_invalida' then raise exception 'C2 agente errado';end if;
  if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic-'p_versao')->>'erro' is distinct from 'aplicacao_individual_incompleta' then raise exception 'C2 versão ausente aceita';end if;
@@ -116,7 +127,7 @@ begin
  r:=public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor_meta_c2',aplic);
  if r->>'ok' is distinct from 'true' or r->>'aplicacao_id' is null then raise exception 'C2 persistência candidata recusada: %',r;end if;
  if not exists(select 1 from public.produto_aplicacoes x where x.id=(r->>'aplicacao_id')::uuid and x.loja_id=l and x.produto_id=p and x.mcp_tarefa_id=t and x.mcp_tentativa=1 and x.mcp_agente=a and x.status='a_confirmar' and x.codigo_oem='CI-META-OEM' and x.confianca=0.7 and x.pagina_indexavel=false) then raise exception 'C2 aplicação sem identidade pendente';end if;
- if not exists(select 1 from public.agente_chamadas_ferramenta h where h.loja_id=l and h.tarefa_id=t and h.ferramenta='conecta.aplicacao.evidencia' and h.entrada->>'tentativa'='1' and h.entrada->>'produto_id'=p::text and h.entrada->>'versao'='Versão CI' and h.entrada->>'fonte_id'='fa655000-0000-0000-0000-000000000021' and h.saida->>'aplicacao_id'=(r->>'aplicacao_id') and h.saida->>'aprovacao_automatica'='false') then raise exception 'C2 recibo ausente';end if;
+ if not exists(select 1 from public.agente_chamadas_ferramenta h where h.loja_id=l and h.tarefa_id=t and h.ferramenta='conecta.aplicacao.evidencia' and h.entrada->>'tentativa'='1' and h.entrada->>'produto_id'=p::text and h.entrada->>'versao'='Versão CI' and h.entrada->>'fonte_id'='fa655000-0000-0000-0000-000000000021' and h.saida->>'aplicacao_id'=(r->>'aplicacao_id') and h.saida->>'aprovacao_automatica'='false' and h.saida#>>'{finalidade_fonte,canal}'='epc_oem' and h.saida#>>'{finalidade_fonte,prova_aplicacao}'='false' and h.saida#>>'{finalidade_fonte,homologada}'='false') then raise exception 'C2 recibo ou classificação P1 ausente';end if;
  if has_table_privilege('anon','public.agente_chamadas_ferramenta','select') then raise exception 'C2 histórico exposto a anon';end if;
  raise notice 'ok META C2: proposta pendente e recibo estruturado no histórico existente';
  v_aplicacao:=(r->>'aplicacao_id')::uuid;

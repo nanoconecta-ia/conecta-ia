@@ -5,7 +5,7 @@
 create function private.meta_aplicacao_evidencia(p_loja uuid,p_produto uuid,p_tarefa uuid,p_tentativa int,p_agente text,p_args jsonb)
 returns jsonb language plpgsql stable security invoker set search_path='' as $$
 declare f public.fontes%rowtype; ini int; fim int; data_fonte date; v_codigo text; v_tipo_codigo text;
- motor text; atributo record; esperado text; lido text; leituras text[]; campos_conferidos text[]:='{}'; conf numeric; marca_id uuid;
+ motor text; atributo record; esperado text; lido text; leituras text[]; campos_conferidos text[]:='{}'; conf numeric; marca_id uuid; finalidade jsonb; canal text;
 begin
  if jsonb_typeof(p_args) is distinct from 'object' or p_loja is null or p_produto is null or p_tarefa is null or p_tentativa is null or p_tentativa not between 1 and 3 or p_agente is null
  or not exists(select 1 from public.produtos p where p.loja_id=p_loja and p.id=p_produto and p.situacao='A')
@@ -27,6 +27,24 @@ begin
  or upper(btrim(coalesce(f.mercado,'')))<>'BR' or not private.mcp_fonte_valida(p_args->>'p_fonte')
  or ((p_args->>'p_fonte') is distinct from f.url and (p_args->>'p_fonte') is distinct from f.documento) then
   return jsonb_build_object('erro','fonte_primaria_br_invalida');
+ end if;
+ -- P1 consultivo no fluxo C2 efetivo. Canal derivado do cadastro, não do agente.
+ -- Homologação regulatória não equivale a aplicação técnica. Preservar o gate
+ -- existente e registrar explicitamente ausência de classificação técnica.
+ canal:=case f.tipo when 'doc_fabricante_componente' then 'fabricante'
+  when 'epc' then 'epc_oem' when 'catalogo_montadora' then 'epc_oem'
+  when 'boletim_servico' then 'epc_oem' else null end;
+ if canal is not null then
+  finalidade:=private.meta_fonte_finalidade_br(f.id,canal,'aplicacao_peca',p_args->>'p_fonte');
+  if finalidade->>'estado' is distinct from 'classificacao_a_confirmar'
+   or finalidade->>'categoria' is distinct from 'tecnica_a_atestar'
+   or finalidade->>'prova_aplicacao' is distinct from 'false'
+   or finalidade->>'homologada' is distinct from 'false' then
+   return jsonb_build_object('erro','finalidade_fonte_nao_conferida');
+  end if;
+ else
+  finalidade:=jsonb_build_object('estado','finalidade_tecnica_nao_classificada','fonte_id',f.id,
+   'tipo_registrado',f.tipo,'prova_aplicacao',false,'homologada',false,'conteudo_verificado',false,'aprovacao_automatica',false);
  end if;
  if p_args ? 'p_em_producao' and jsonb_typeof(p_args->'p_em_producao') is distinct from 'boolean' then
   return jsonb_build_object('erro','anos_data_ou_confianca_invalidos');
@@ -81,7 +99,7 @@ begin
  return jsonb_build_object('estado','evidencia_estruturada_a_confirmar','fonte_id',f.id,'marca_id',marca_id,'mercado','BR','codigo',v_codigo,
   'confronto_fisico',case when cardinality(campos_conferidos)=3 then 'coerente_nos_atributos' else 'indeterminado' end,
   'confianca_maxima',least(conf,case when cardinality(campos_conferidos)=3 then 0.7 else 0.4 end),
-  'fonte_conteudo_verificado',false,'aprovacao_automatica',false,'persistencia_autorizada',false);
+  'finalidade_fonte',finalidade,'fonte_conteudo_verificado',false,'aprovacao_automatica',false,'persistencia_autorizada',false);
 end $$;
 revoke all on function private.meta_aplicacao_evidencia(uuid,uuid,uuid,int,text,jsonb) from public,anon,authenticated;
 grant execute on function private.meta_aplicacao_evidencia(uuid,uuid,uuid,int,text,jsonb) to service_role;

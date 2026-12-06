@@ -258,7 +258,7 @@ begin
    'conecta.aplicacao.evidencia',null,'permitida','Recibo de proposta pendente; não homologada',
    v_recibo,
    jsonb_build_object('aplicacao_id',aplicacao_id,'status','a_confirmar','confronto_fisico',evidencia->'confronto_fisico',
-    'confianca_maxima',evidencia->'confianca_maxima','fonte_conteudo_verificado',false,'aprovacao_automatica',false),null);
+    'confianca_maxima',evidencia->'confianca_maxima','finalidade_fonte',evidencia->'finalidade_fonte','fonte_conteudo_verificado',false,'aprovacao_automatica',false),null);
  when 'imagem_propor' then
   if coalesce(p_args->>'p_url','') not like 'https://%' or coalesce(p_args->>'p_pagina','') not like 'https://%'
     or p_args->>'p_url'=p_args->>'p_pagina' or nullif(btrim(p_args->>'p_origem'),'') is null then

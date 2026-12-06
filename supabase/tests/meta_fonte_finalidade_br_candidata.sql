@@ -54,7 +54,14 @@ begin
   if x.canal not in ('epc_oem','fabricante','tecdoc','aces') and private.meta_fonte_finalidade_br(id_f,x.canal,'aplicacao_peca',x.url)->>'estado' is distinct from 'finalidade_nao_sustentada' then raise exception 'Fonte % promovida a prova de aplicação',x.n;end if;
   if private.meta_fonte_finalidade_br(id_f,x.canal,x.fato,'localizador não registrado')->>'estado' is distinct from 'fonte_nao_conferida' then raise exception 'Localizador divergente aceito';end if;
  end loop;
- raise notice 'ok META finalidade BR: 26 canais classificados sem elevar autoridade, conteúdo ou homologação';
+ -- B2B e B2C são dois canais comerciais distintos na mesma classe.
+ -- A matriz original tem 26 linhas; acrescentar contraprova do alias B2B.
+ id_f:='fa659000-0000-0000-0000-000000000012';
+ r:=private.meta_fonte_finalidade_br(id_f,'b2b','referencia_comercial','https://varejo.example/fixture');
+ if r->>'categoria' is distinct from 'comercial_a_conferir' or r->>'prova_aplicacao' is distinct from 'false'
+ or private.meta_fonte_finalidade_br(id_f,'b2b','aplicacao_peca','https://varejo.example/fixture')->>'estado' is distinct from 'finalidade_nao_sustentada'
+ then raise exception 'B2B elevado indevidamente';end if;
+ raise notice 'ok META finalidade BR: 26 fixtures + canal B2B, sem elevar autoridade, conteúdo ou homologação';
  update public.fontes set url='https://registro.inmetro.gov.br.example/consulta/' where id='fa659000-0000-0000-0000-000000000001';
  if private.meta_fonte_finalidade_br('fa659000-0000-0000-0000-000000000001','inmetro','conformidade_produto','https://registro.inmetro.gov.br.example/consulta/')->>'estado' is distinct from 'finalidade_nao_sustentada' then raise exception 'Host imitador aceito';end if;
  update public.fontes set mercado='US' where id='fa659000-0000-0000-0000-000000000008';
