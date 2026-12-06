@@ -85,3 +85,35 @@ jobs:
             npx --yes supabase@2.122.1 stop --no-backup > /dev/null 2>&1
           fi
           rm -f "$RUNNER_TEMP/meta-storage-status.json" "$RUNNER_TEMP/meta-storage-start.log"
+
+
+  privacidade-sql-local:
+    if: github.event.pull_request.number == 581
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Migrar banco descartavel pelo runner existente
+        env:
+          DB: t_meta_privacidade
+        run: bash supabase/tests/rodar_local.sh tests/meta_fase6_reuso.sql
+      - name: Exigir portao P0 de privacidade sem depender do Storage
+        env:
+          PGDATABASE: t_meta_privacidade
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/tests/meta-privacidade-gate.sql
