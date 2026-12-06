@@ -89,7 +89,13 @@ for(const tool of ['propor_aplicacao','propor_codigo','propor_enriquecimento','p
  assert.ok(!nomes.includes(tool));
  assert.ok(a.rede.every(c=>c.url==='https://api.openai.com/v1/chat/completions'));
  assert.ok(!a.rpcs.some(x=>/^(aplicacao_propor|codigo_propor|enriquecimento_propor|imagem_propor|mcp_propor_reserva|agente_proposta_criar)$/.test(x.fn)));
- assert.ok(a.rede[1].op.body.includes('Ferramenta não permitida'));
+ // A ferramenta histórica é conhecida, mas negada pela política de exposição.
+ assert.match(a.rede[1].op.body,/nao_exposta_ao_chat/);
+ assert.match(a.rede[1].op.body,/Ferramenta indisponível agora/);
+ const meta=a.final.p_meta;
+ eq(meta.ferramentas,[]);eq(meta.ferramentas_solicitadas,[tool]);
+ assert.equal(meta.tentativas.length,1);assert.equal(meta.tentativas[0].ok,false);
+ assert.match(meta.tentativas[0].motivo,/nao_exposta_ao_chat/);
 });
 test('artefato: propor categoria lê o Bling, cria a proposta (sem vínculo de conversa) e NÃO escreve no Bling',async()=>{
  const a=await ambiente({tool:'bling_propor_categoria',args:'{"nome":"Freios"}'});const r=await a.perguntar();const m=a.final.p_meta;
