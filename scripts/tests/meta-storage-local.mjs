@@ -78,7 +78,7 @@ try{
   const s=admin.storage.from(n);
   return {upload:async(path,body,o)=>{caminhos.add(path);return s.upload(path,body,o)},remove:paths=>s.remove(paths)}
  }};
- const propor=async(args,finalidade)=>anexarMidiaMcp({lojaId:l,userId:owner.u,admin:Object.assign(adminPropostaMcp(base,l,dono,args),{storage})},args,finalidade,{},async(_url,op)=>{op.capturarBytes?.(new Uint8Array(bytes));return {ok:true,imagem:info}});
+ const propor=async(args,finalidade)=>anexarMidiaMcp({lojaId:l,userId:owner.u,admin:Object.assign(adminPropostaMcp(base,l,dono,args,true,finalidade==="banner"?"midia:banner":"midia:foto"),{storage})},args,finalidade,{},async(_url,op)=>{op.capturarBytes?.(new Uint8Array(bytes));return {ok:true,imagem:info}});
  fase="upload-real";
  const f=await propor(e,"foto_produto");assert.equal(f.ok,true,"foto não persistiu");
  const banner=await propor({...e,modo:"institucional",titulo:"Banner fixture"},"banner");assert.equal(banner.ok,true,"banner não persistiu");

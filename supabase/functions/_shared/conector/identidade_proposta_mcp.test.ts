@@ -42,3 +42,19 @@ test("META: chat e ponte QR sem reserva autenticada não escrevem por SKU",async
   assert.ok((await fn(loja,e) as {erro?:string}).erro);
  }
 });
+
+test("META P2: os três caminhos de mídia recusam escopo ausente ou diferente antes de download/storage",async()=>{
+ const loja="e8260000-0000-0000-0000-000000000001",produto="e8260000-0000-0000-0000-000000000002",tarefa="e8260000-0000-0000-0000-000000000003",chave="e8260000-0000-0000-0000-000000000004";
+ const entrada={sku:"FIX",produto_id:produto,bling_id:"123",tarefa_id:tarefa,tentativa:1,origem:"Fixture",pagina:"https://example.com/catalogo",url:"https://example.com/foto.png",file:{download_url:"https://example.com/foto.png",file_id:"file_fixture"},modo:"institucional",titulo:"Fixture"};
+ let consultas=0,efeitos=0;
+ for(const [id,escopo] of [["conecta.imagem.propor","imagem:url"],["conecta.midia.anexar_produto","midia:foto"],["conecta.banner.anexar","midia:banner"]]){
+  for(const campos of [undefined,[],["codigo:oem"],["imagem:url","midia:foto","midia:banner"].filter(x=>x!==escopo)]){
+   const query={select:()=>query,eq:()=>query,maybeSingle:async()=>({data:{id:tarefa,produto_id:produto,mcp_sku_reservado:"FIX",mcp_bling_id_reservado:"123"},error:null})};
+   const admin={from(tab:string){assert.equal(tab,"enriquecimento_tarefas");return query},async rpc(fn:string){assert.equal(fn,"mcp_reservar_tarefa_individual");consultas++;return {data:{ok:true,tarefa_id:tarefa,tentativa:1,campos_autorizados:campos,produto:{id:produto,sku:"FIX",bling_id:"123",situacao:"A"}},error:null}},storage:{getBucket(){efeitos++;throw Error("storage indevido")},from(){efeitos++;throw Error("storage indevido")}}};
+   const ctx={origem:"gateway_mcp",mcpChaveId:chave,lojaId:loja,userId:chave,admin,fetch(){efeitos++;throw Error("download indevido")}} as unknown as ContextoFerramenta;
+   const r=await HANDLERS[id](entrada,ctx) as {erro?:string};
+   assert.match(r.erro??"",/Campo de mídia não autorizado/,id);
+  }
+ }
+ assert.equal(consultas,12);assert.equal(efeitos,0);
+});

@@ -94,7 +94,7 @@ export async function concluirPluginMcp(c:{rpc(fn:string,args:Record<string,unkn
 
 /** Mantém os validadores e RPCs existentes. Somente as três escritas de dados
  * técnicos/logísticos passam pela RPC que associa evidência à reserva. */
-export function adminPropostaMcp(admin:import("../ia/escrita.ts").AdminRpc,loja:string,dono:string|null,e:Record<string,unknown>,exigirReserva=false):import("../ia/escrita.ts").AdminRpc{
+export function adminPropostaMcp(admin:import("../ia/escrita.ts").AdminRpc,loja:string,dono:string|null,e:Record<string,unknown>,exigirReserva=false,escopoAntesDeEfeito?:"imagem:url"|"midia:foto"|"midia:banner"):import("../ia/escrita.ts").AdminRpc{
  if(!exigirReserva && !dono && e.tarefa_id==null && e.tentativa==null)return admin;
  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  const falha=(erro:string)=>({id:null,erro});
@@ -122,6 +122,8 @@ export function adminPropostaMcp(admin:import("../ia/escrita.ts").AdminRpc,loja:
     const p=r.data?.produto;
     if(r.error||r.data?.ok!==true||r.data?.tarefa_id!==tarefa||r.data?.tentativa!==tentativa||p?.id!==t.produto_id||p?.sku!==sku||p?.situacao!=="A"||String(p?.bling_id)!==t.mcp_bling_id_reservado)
      return falha("Reserva, identidade ou autorização indisponível; proposta não enviada.");
+    // Escopo devolvido pela RPC autenticada, jamais pelo payload. Falha fechada antes de I/O externo.
+    if(escopoAntesDeEfeito&&(!Array.isArray(r.data?.campos_autorizados)||!r.data.campos_autorizados.includes(escopoAntesDeEfeito)))return falha("Campo de mídia não autorizado pela concessão.");
     identidade={id:p.id,sku,bling:t.mcp_bling_id_reservado,contratoAplicacao:r.data?.contrato_aplicacao==="meta-c2-recibo-v1"};
     return {id:p.id};
    }catch{return falha("Identidade da reserva indisponível; proposta não enviada.");}

@@ -49,14 +49,14 @@ export interface ContextoFerramenta {
 }
 
 type ContextoIdentidadeMcp=ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null};
-function adminPropostaDirigida(c:ContextoFerramenta,e:Record<string,unknown>){
+function adminPropostaDirigida(c:ContextoFerramenta,e:Record<string,unknown>,escopo?:"imagem:url"|"midia:foto"|"midia:banner"){
  const ctx=c as ContextoIdentidadeMcp;
- return adminPropostaMcp(c.admin,c.lojaId,donoMcp(ctx),e,true);
+ return adminPropostaMcp(c.admin,c.lojaId,donoMcp(ctx),e,true,escopo);
 }
 const denoDns=(globalThis as {Deno?:{resolveDns?:(h:string,t:string)=>Promise<string[]>}}).Deno?.resolveDns;
 const resolverDns=denoDns?async(host:string)=>[...await denoDns(host,"A").catch(()=>[]),...await denoDns(host,"AAAA").catch(()=>[])]:undefined;
-function contextoMidiaReservada(c:ContextoFerramenta,e:Record<string,unknown>){
- const admin=Object.assign(adminPropostaDirigida(c,e),{storage:(c.admin as Parameters<typeof anexarMidiaMcp>[0]["admin"]).storage});
+function contextoMidiaReservada(c:ContextoFerramenta,e:Record<string,unknown>,escopo:"midia:foto"|"midia:banner"){
+ const admin=Object.assign(adminPropostaDirigida(c,e,escopo),{storage:(c.admin as Parameters<typeof anexarMidiaMcp>[0]["admin"]).storage});
  return {lojaId:c.lojaId,userId:c.userId,admin};
 }
 type Handler = (e: any, c: ContextoFerramenta) => Promise<unknown>;
@@ -233,9 +233,9 @@ export const HANDLERS: Record<string, Handler> = {
   "conecta.enriquecimento.propor": (e, c) => proporEnriquecimento(adminPropostaDirigida(c,e), c.lojaId, e),
   "conecta.codigo.propor": (e, c) => proporCodigo(adminPropostaDirigida(c,e), c.lojaId, e),
   "conecta.aplicacao.propor": (e, c) => proporAplicacao(adminPropostaDirigida(c,e), c.lojaId, e),
-  "conecta.imagem.propor": (e,c) => proporImagem(adminPropostaDirigida(c,e),c.lojaId,e,u=>baixarImagemOriginal(u,{resolver:resolverDns,fetchFn:c.fetch})),
-  "conecta.midia.anexar_produto": (e,c) => anexarMidiaMcp(contextoMidiaReservada(c,e),e,"foto_produto",{resolver:resolverDns,fetchFn:c.fetch}),
-  "conecta.banner.anexar": (e,c) => anexarMidiaMcp(contextoMidiaReservada(c,e),e,"banner",{resolver:resolverDns,fetchFn:c.fetch}),
+  "conecta.imagem.propor": (e,c) => proporImagem(adminPropostaDirigida(c,e,"imagem:url"),c.lojaId,e,u=>baixarImagemOriginal(u,{resolver:resolverDns,fetchFn:c.fetch})),
+  "conecta.midia.anexar_produto": (e,c) => anexarMidiaMcp(contextoMidiaReservada(c,e,"midia:foto"),e,"foto_produto",{resolver:resolverDns,fetchFn:c.fetch}),
+  "conecta.banner.anexar": (e,c) => anexarMidiaMcp(contextoMidiaReservada(c,e,"midia:banner"),e,"banner",{resolver:resolverDns,fetchFn:c.fetch}),
   "conecta.bula.propor": (e,c) => proporBulaReservada(adminPropostaDirigida(c,e),c.lojaId,e),
   "conecta.imagem.buscar_web": async (e, c) => {
     const provedor = escolherProvedorBusca(c);

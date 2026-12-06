@@ -53,6 +53,7 @@ begin
  r:=public.mcp_reservar_tarefa_individual(l,a,t,p,'CI-655-A');
  if r->>'ok' is distinct from 'true' then raise exception 'Reserva autorizada recusada: %',r;end if;
  if r->>'contrato_aplicacao' is distinct from 'meta-c2-recibo-v1' then raise exception 'C2 contrato não anunciado';end if;
+ if r->'campos_autorizados' is distinct from '["codigo:oem","codigo:cruzado","aplicacao:individual","campo:descricao_curta"]'::jsonb then raise exception 'Escopos da reserva divergentes';end if;
  prazo:=(r->>'prazo_em')::timestamptz;
  if prazo is distinct from (select valido_ate from private.mcp_concessoes where id=g) then raise exception 'Lease excede concessão';end if;
  if public.mcp_reservar_tarefa_individual(l,b,tq,q,'CI-655-B')->>'erro' is distinct from 'Loja possui outra reserva MCP vigente; aguarde encerramento.' then raise exception 'Executor perdeu exclusividade';end if;

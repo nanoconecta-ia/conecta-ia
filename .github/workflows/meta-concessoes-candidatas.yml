@@ -28,7 +28,7 @@ jobs:
       - name: Aplicar schema anterior a P2 no banco descartavel
         run: |
           set -euo pipefail
-          echo '1aa13d0a45637dc89352c85a3f9ef94293810e20397fa89e0a995c96bfcd2835  supabase/migrations/20261206122818_meta_p2_concessoes_efetivas.sql' | sha256sum --check
+          echo '921069334d1aef11ef3465db01cca658ffdea53e7d720eb3cbe149167525f320  supabase/migrations/20261206122818_meta_p2_concessoes_efetivas.sql' | sha256sum --check
           mv 'supabase/migrations/20261206122818_meta_p2_concessoes_efetivas.sql' "$RUNNER_TEMP/meta-p2-up.sql"
           bash supabase/tests/rodar_local.sh tests/meta_fonte_finalidade_br_candidata.sql
       - name: Identificar banco descartavel do runner
@@ -136,7 +136,7 @@ jobs:
       - name: Verificar bytes da migration versionada
         run: |
           set -euo pipefail
-          echo '1aa13d0a45637dc89352c85a3f9ef94293810e20397fa89e0a995c96bfcd2835  supabase/migrations/20261206122818_meta_p2_concessoes_efetivas.sql' | sha256sum --check
+          echo '921069334d1aef11ef3465db01cca658ffdea53e7d720eb3cbe149167525f320  supabase/migrations/20261206122818_meta_p2_concessoes_efetivas.sql' | sha256sum --check
           if grep -q '^\\ir ' supabase/tests/meta_concessao_integrada_candidata.sql; then
             echo 'FALHOU: teste integrado ainda cria minutas'; exit 1
           fi

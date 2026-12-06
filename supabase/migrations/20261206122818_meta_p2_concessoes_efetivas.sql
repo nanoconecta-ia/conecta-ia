@@ -334,6 +334,7 @@ declare
  instante timestamptz;
  concessao uuid;
  limite_concessao timestamptz;
+ campos_concessao text[];
  limite_credencial timestamptz;
  prazo timestamptz;
  cred_id uuid;
@@ -398,7 +399,7 @@ begin
  if exists(select 1 from public.produtos q where q.loja_id=p_loja and q.id<>p_produto and
  (q.bling_id=p.bling_id or (q.situacao='A' and (upper(btrim(q.sku))=upper(btrim(p.sku)) or (private.mcp_gtin_valido(p.gtin) and private.mcp_gtin_valido(q.gtin) and lpad(btrim(q.gtin),14,'0')=lpad(btrim(p.gtin),14,'0')))))) then
   return jsonb_build_object('erro','Identidade física duplicada no espelho.'); end if;
- select valido_ate into limite_concessao from private.mcp_concessoes where id=concessao;
+ select valido_ate,campos into limite_concessao,campos_concessao from private.mcp_concessoes where id=concessao;
  instante:=clock_timestamp();
  if limite_concessao is null or limite_concessao<=instante then return jsonb_build_object('erro','Concessão expirada.'); end if;
  if limite_credencial is null or limite_credencial<=instante then return jsonb_build_object('erro','Credencial expirada.'); end if;
@@ -419,7 +420,7 @@ begin
  if p_tentativa is null then
   insert into private.mcp_concessao_consumos(loja_id,agente,dia,produto_id,concessao_id) values(p_loja,p_dono,(now() at time zone 'America/Sao_Paulo')::date,p_produto,concessao) on conflict do nothing;
  end if;
- return jsonb_build_object('ok',true,'contrato_aplicacao','meta-c2-recibo-v1','vazio',false,'tarefa_id',t.id,'tipo',t.tipo,'tentativa',t.tentativas,'prazo_em',prazo,
+ return jsonb_build_object('ok',true,'contrato_aplicacao','meta-c2-recibo-v1','campos_autorizados',to_jsonb(campos_concessao),'vazio',false,'tarefa_id',t.id,'tipo',t.tipo,'tentativa',t.tentativas,'prazo_em',prazo,
  'produto',jsonb_build_object('id',p.id,'bling_id',p.bling_id,'sku',p.sku,'nome',p.nome,'situacao',p.situacao,'taxonomia_no_id',p.taxonomia_no_id,'sincronizado_em',p.sincronizado_em),
  'orientacao','Conferir identidade no Bling; somente propostas com fontes. Nunca alterar ERP, preço, estoque ou publicar.');
 end $$;
