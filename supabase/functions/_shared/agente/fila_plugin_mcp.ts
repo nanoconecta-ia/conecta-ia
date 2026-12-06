@@ -129,12 +129,12 @@ export function adminPropostaMcp(admin:import("../ia/escrita.ts").AdminRpc,loja:
   rpc:async(fn,args)=>{
    if(!dono||!identidade||args.p_loja!==loja||args.p_produto!==identidade.id||!["enriquecimento_propor","codigo_propor","aplicacao_propor","imagem_propor","bula_propor","midia_privada_propor"].includes(fn))return {data:null,error:{message:"Proposta fora do fluxo MCP autorizado."}};
    if(fn==="aplicacao_propor"){
-    const estruturada=["p_fonte_id","p_mercado","p_tipo_codigo","p_versao"].some(k=>Object.hasOwn(args,k));
+    const estruturada=["p_fonte_id","p_mercado","p_tipo_codigo","p_versao"].some(k=>Object.prototype.hasOwnProperty.call(args,k));
     if(estruturada!==identidade.contratoAplicacao)
      return {data:null,error:{message:"Contrato de aplicação incompatível com a reserva; nenhuma proposta enviada."}};
    }
    // A gravação revalida a MESMA reserva e o snapshot físico sob locks no banco.
-   const r=await admin.rpc("mcp_propor_reserva",{p_loja:loja,p_dono:dono,p_tarefa:tarefa,p_tentativa:tentativa,p_operacao:fn,p_args:{...args,p_bling_id:identidade.bling,p_sku:identidade.sku}});
+   const r=await admin.rpc("mcp_propor_reserva",{p_loja:loja,p_dono:dono,p_tarefa:tarefa,p_tentativa:tentativa,p_operacao:fn==="aplicacao_propor"&&identidade.contratoAplicacao?"aplicacao_propor_meta_c2":fn,p_args:{...args,p_bling_id:identidade.bling,p_sku:identidade.sku}});
    return r.error||r.data?.ok!==true?{data:r.error?null:r.data,error:r.error??{message:r.data?.erro??"Proposta não confirmada."}}:r;
   }
  };
