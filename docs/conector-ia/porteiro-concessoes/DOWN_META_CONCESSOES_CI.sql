@@ -1,16 +1,27 @@
 \set ON_ERROR_STOP on
 -- DOWN experimental EXCLUSIVO para o CI descartável, não para banco hospedado.
 -- Exige snapshot das duas RPCs canônicas feito antes do UP no MESMO banco.
--- Invocar com: psql -v meta_rpc_base=/caminho/snapshot.sql -f <este arquivo>
+-- Invocar exclusivamente pelo workflow: -v meta_ci_run=<run:attempt> -v meta_rpc_base=<snapshot>.
+-- A marca do banco é criada pelo runner imediatamente após criar o banco descartável.
 -- A recusa por histórico é deliberada; não existe autorização de expurgo.
 begin;
-do $$
-begin
- if current_database()<>'conecta_teste' or current_user<>'postgres'
- or inet_server_addr() is distinct from '127.0.0.1'::inet then
-  raise exception 'DOWN exclusivo do PostgreSQL descartável local';
- end if;
-end $$;
+-- O serviço postgres do Actions usa rede Docker, logo inet_server_addr()
+-- não é necessariamente loopback. Exigir banco, usuário e marca persistente
+-- do banco descartável, vinculada ao run/attempt, antes de qualquer DDL.
+\if :{?meta_ci_run}
+\else
+ \set meta_ci_run 'ausente'
+\endif
+select coalesce(current_database()='conecta_teste'
+ and current_user='postgres'
+ and :'meta_ci_run' ~ '^[0-9]+:[0-9]+$'
+ and shobj_description(oid,'pg_database') = 'META_CONCESSOES_CI:' || :'meta_ci_run',false)
+ as meta_ci_autorizado
+ from pg_database where datname=current_database() \gset
+\if :meta_ci_autorizado
+\else
+do $$begin raise exception 'DOWN exclusivo do PostgreSQL descartável identificado pelo CI';end$$;
+\endif
 lock table private.mcp_concessoes,private.mcp_concessao_alvos,private.mcp_concessao_consumos in access exclusive mode;
 do $$
 begin
