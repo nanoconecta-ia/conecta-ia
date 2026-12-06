@@ -26,7 +26,7 @@ begin
  raise notice 'ok META concessão: vínculo legado sem concessão recusado';
  prev:=public.mcp_concessao_previa(l,u,a,array[p])->'tarefas';
  if jsonb_array_length(prev)<>1 or exists(select 1 from private.mcp_concessoes where loja_id=l) then raise exception 'Prévia inválida';end if;
- r:=public.mcp_concessao_confirmar(l,u,a,prev,array['codigo:oem','codigo:cruzado','aplicacao:individual'],1,15);
+ r:=public.mcp_concessao_confirmar(l,u,a,prev,array['codigo:oem','codigo:cruzado','aplicacao:individual','campo:descricao_curta'],1,15);
  if r->>'ok' is distinct from 'true' then raise exception 'Concessão não confirmada: %',r;end if;
  g:=(r->>'concessao_id')::uuid;
  prev:=public.mcp_concessao_previa(l,u,b,array[q])->'tarefas';
@@ -87,11 +87,24 @@ begin
  insert into public.produto_enriquecimento(loja_id,produto_id,campo,valor,fonte,coletado_em,confianca,status) values(l,p,'peso_kg','2.5'::jsonb,'Manual técnico sintético p. 9',now(),1,'aprovado');
  if not private.meta_descricao_fiel(l,p,'descricao_curta','Peso: 2.5 kg.','Manual técnico sintético p. 9') then raise exception 'C4 peso aprovado recusado';end if;
  if private.meta_descricao_fiel(l,p,'descricao_longa','Peso: 2.5 kg.','Manual técnico sintético p. 10') or private.meta_descricao_fiel(l,q,'descricao_curta','Peso: 2.5 kg.','Manual técnico sintético p. 9') or private.meta_descricao_fiel(l,p,'descricao_curta','Peça original e genuína.','Manual técnico sintético p. 9') or private.meta_descricao_fiel(l,p,'descricao_curta','Compatível com qualquer HR.','Manual técnico sintético p. 9') then raise exception 'C4 alegação não comprovada aceita';end if;
-  insert into public.produto_bula(produto_id,loja_id,medidas_peca,contraindicacoes,status,aprovada_em) values(p,l,'{"altura":1}',array['Alerta sintético para revisão'],'aprovada',now());
+  -- Proposta e recibo devem nascer juntos; nenhuma marca é criada automaticamente.
+ if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic)->>'ok'='true' then raise exception 'C2 marca não aprovada aceita';end if;
+ insert into public.marcas(loja_id,nome,tipo,status) values(l,'Montadora CI','veiculo','aprovado');
+ r:=public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic);
+ if r->>'ok' is distinct from 'true' or r->>'aplicacao_id' is null then raise exception 'C2 persistência candidata recusada: %',r;end if;
+ if not exists(select 1 from public.produto_aplicacoes x where x.id=(r->>'aplicacao_id')::uuid and x.loja_id=l and x.produto_id=p and x.mcp_tarefa_id=t and x.mcp_tentativa=1 and x.mcp_agente=a and x.status='a_confirmar' and x.codigo_oem='CI-META-OEM' and x.confianca=0.7 and x.pagina_indexavel=false) then raise exception 'C2 aplicação sem identidade pendente';end if;
+ if not exists(select 1 from public.agente_chamadas_ferramenta h where h.loja_id=l and h.tarefa_id=t and h.ferramenta='conecta.aplicacao.evidencia' and h.entrada->>'tentativa'='1' and h.entrada->>'produto_id'=p::text and h.entrada->>'versao'='Versão CI' and h.entrada->>'fonte_id'='fa655000-0000-0000-0000-000000000021' and h.saida->>'aplicacao_id'=(r->>'aplicacao_id') and h.saida->>'aprovacao_automatica'='false') then raise exception 'C2 recibo ausente';end if;
+ if has_table_privilege('anon','public.agente_chamadas_ferramenta','select') then raise exception 'C2 histórico exposto a anon';end if;
+ raise notice 'ok META C2: proposta pendente e recibo estruturado no histórico existente';
+ if public.mcp_propor_reserva(l,a,t,1,'enriquecimento_propor',jsonb_build_object('p_loja',l,'p_produto',p,'p_campo','descricao_curta','p_valor',to_jsonb('Compatível com qualquer HR.'::text)::text,'p_fonte','Manual técnico sintético p. 9','p_confianca',0.8))->>'erro' is distinct from 'descricao_sem_fato_aprovado' then raise exception 'C4 alegação persistida';end if;
+ r:=public.mcp_propor_reserva(l,a,t,1,'enriquecimento_propor',jsonb_build_object('p_loja',l,'p_produto',p,'p_campo','descricao_curta','p_valor',to_jsonb('Peso: 2.5 kg.'::text)::text,'p_fonte','Manual técnico sintético p. 9','p_confianca',0.8));
+ if r->>'ok' is distinct from 'true' or not exists(select 1 from public.produto_enriquecimento x where x.loja_id=l and x.produto_id=p and x.campo='descricao_curta' and x.valor=to_jsonb('Peso: 2.5 kg.'::text) and x.status='a_confirmar' and x.mcp_tarefa_id=t and x.mcp_tentativa=1) then raise exception 'C4 proposta não atribuída: %',r;end if;
+ raise notice 'ok META C4: fato aprovado persistido somente como proposta atribuída';
+ insert into public.produto_bula(produto_id,loja_id,medidas_peca,contraindicacoes,status,aprovada_em) values(p,l,'{"altura":1}',array['Alerta sintético para revisão'],'aprovada',now());
  if private.meta_descricao_fiel(l,p,'descricao_curta','Peso: 2.5 kg.','Manual técnico sintético p. 9') then raise exception 'C4 contraindicação ignorada';end if;
  raise notice 'ok META C4: somente fato aprovado e fonte exata, sem originalidade ou aplicação inferida';
  if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic)->>'erro' is distinct from 'contraindicacao_revisao' then raise exception 'C3 contraindicação ignorada';end if;
- if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic)->>'ok'='true' or exists(select 1 from public.produto_aplicacoes where loja_id=l and produto_id=p) then raise exception 'C2 persistência prematura';end if;
+ if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic)->>'ok'='true' or (select count(*) from public.produto_aplicacoes where loja_id=l and produto_id=p)<>1 then raise exception 'C2 persistência após contraindicação';end if;
  raise notice 'ok META C3: 16V Euro5, divergência, ausência, ambiguidade, contraindicação e persistência bloqueada';
  r:=public.mcp_concessao_revogar(l,u,g);
  if r->>'ok' is distinct from 'true' then raise exception 'Revogação falhou';end if;
