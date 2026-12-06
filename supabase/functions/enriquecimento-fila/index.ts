@@ -2,7 +2,7 @@
 // JWT de administrador obrigatório. Apenas ENFILEIRA propostas — não executa IA,
 // não escreve no Bling, não aprova OEM, imagem, aplicação, tributo ou publicação.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { enfileirarPluginMcp } from "../_shared/agente/fila_plugin_mcp.ts";
+import { ehAcaoConcessao, planejarConcessao } from "../_shared/agente/concessoes_mcp.ts";
 import { diagnosticoCadastro, planejarFila, type ProdutoMin, type ReceitaMin } from "../_shared/agente/fila.ts";
 import { filtrarLoteCatalogo, validarSelecaoCatalogo, type EscopoCatalogo, type ProdutoParaFila } from "../_shared/agente/catalogo_lotes.ts";
 
@@ -33,23 +33,29 @@ Deno.serve(async (req) => {
   const escopo: EscopoCatalogo | null = corpo?.escopo === "selecionados" || corpo?.escopo === "todos_ativos" ? corpo.escopo : null;
   const ids = corpo?.produto_ids ?? [];
   if (!lojaId || !/^[0-9a-f]{8}-[0-9a-f-]{27,36}$/i.test(lojaId)) return json({ erro: "Loja inválida." }, 400);
-  if (acao !== "relatorio" && acao !== "enfileirar" && acao !== "enfileirar_mcp") return json({ erro: "Ação não suportada." }, 400);
+  if (acao !== "relatorio" && acao !== "enfileirar" && acao !== "enfileirar_mcp" && !ehAcaoConcessao(acao)) return json({ erro: "Ação não suportada." }, 400);
   const erroSelecao = validarSelecaoCatalogo(escopo, ids);
-  if (erroSelecao) return json({ erro: erroSelecao }, 400);
+  if (!ehAcaoConcessao(acao) && acao !== "enfileirar_mcp" && erroSelecao) return json({ erro: erroSelecao }, 400);
   const limite = Math.min(Math.max(Number(corpo?.limite) || 25, 1), 50);
   const { data: pode, error: erroPermissao } = await usuario.rpc("pode_administrar_loja", { p_loja_id: lojaId });
   if (erroPermissao || pode !== true) return json({ erro: "Somente administrador autorizado pode iniciar enriquecimento." }, 403);
 
   const sb = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  if (acao === "enfileirar_mcp") {
-    if (escopo !== "selecionados" || corpo?.confirmar !== true || ids.length > 50 || ![1,10,25,50].includes(corpo?.limite) || ids.length > corpo.limite)
-      return json({erro:"Confirme a seleção explícita de até 1, 10, 25 ou 50 produtos para o plugin MCP."},400);
-    const agente=corpo?.agente_mcp;
-    if(typeof agente!=="string"||! /^(mcp|oauth):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(agente))return json({erro:"Selecione explicitamente o agente MCP autorizado."},400);
-    const {data:agentes,error:erroAgentes}=await usuario.rpc("mcp_agentes_enriquecimento",{p_loja:lojaId});
-    if(erroAgentes||!Array.isArray(agentes)||!agentes.some((a:{agente:string})=>a.agente===agente))return json({erro:"Agente indisponível ou não autorizado nesta loja."},403);
-    try { return json(await enfileirarPluginMcp(sb,lojaId,ids,{agente,usuario:u.user.id})); }
-    catch { return json({erro:"Enfileiramento MCP não confirmado. Confira as tarefas existentes antes de repetir."},503); }
+  // Sem fallback legado: apenas a RPC transacional confirma consentimento.
+  if (acao === "enfileirar_mcp") return json({erro:"Atualize o painel e confirme uma concessão individual."},409);
+  if (ehAcaoConcessao(acao)) {
+    const plano=planejarConcessao(corpo,lojaId,u.user.id);
+    if ("erro" in plano) return json(plano,400);
+    try {
+      const {data,error}=await sb.rpc(plano.rpc,plano.args);
+      if(error) return json({erro:error.code==="42501"?"Concessão não autorizada.":"Concessão não confirmada. Consulte o histórico antes de repetir."},error.code==="42501"?403:409);
+      if(plano.rpc==="mcp_concessao_listar"){
+        if(!Array.isArray(data))return json({erro:"Histórico não autorizado."},403);
+        return json({ok:true,concessoes:data});
+      }
+      if(!data||typeof data!=="object")return json({erro:"Resposta da concessão não confirmada."},409);
+      return json(data);
+    }catch{return json({erro:"Concessão não confirmada. Consulte o histórico antes de repetir."},503);}
   }
   const produtos: ProdutoParaFila[] = [];
   // Lê por páginas para não truncar em 1000 (limite padrão PostgREST).
