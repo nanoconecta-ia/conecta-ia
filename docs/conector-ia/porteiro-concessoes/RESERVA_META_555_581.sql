@@ -123,6 +123,9 @@ create or replace function public.mcp_propor_reserva(p_loja uuid,p_dono text,p_t
 returns jsonb language plpgsql security invoker set search_path='' set lock_timeout='3s' as $$
 declare produto uuid; sku_atual text; reserva jsonb; n int; resultado jsonb; midia uuid; autor uuid; caminho text; campo_concessao text; evidencia jsonb; aplicacao_id uuid; valor_descricao jsonb; consentidor uuid; v_recibo jsonb; v_recibos int; v_id_anterior uuid;
 begin
+ -- Alias versionado interno; mesma RPC/autoridade e escopo canônico.
+ -- Um banco anterior recusa a operação desconhecida em vez de descartar metadados.
+ if p_operacao='aplicacao_propor_meta_c2' then p_operacao:='aplicacao_propor';end if;
  produto:=(p_args->>'p_produto')::uuid;
  if produto is null or p_dono is null or p_args->>'p_loja' is distinct from p_loja::text then
   return jsonb_build_object('erro','Identidade da proposta inválida.');
