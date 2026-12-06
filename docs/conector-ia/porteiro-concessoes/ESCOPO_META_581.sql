@@ -29,7 +29,9 @@ returns text language sql immutable security invoker set search_path='' as $$
    else null end
  else null end;
 $$;
--- Antes de integrar: aplicar os privilégios privados aprovados para o contrato
--- #555, acrescentar os campos à lista fechada da concessão e chamar somente
+-- Privilégios exclusivamente do novo classificador, sem alterar objetos existentes.
+revoke all on function private.mcp_concessao_campo(text,jsonb) from public,anon,authenticated;
+grant execute on function private.mcp_concessao_campo(text,jsonb) to service_role;
+-- Antes de integrar: validar os campos na lista fechada da concessão e chamar somente
 -- após a autorização canônica da reserva, antes de download e de persistência.
 -- NULL = recusa. O classificador não substitui nenhum validador da #581.
