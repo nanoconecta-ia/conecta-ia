@@ -163,7 +163,7 @@ test("META integração: confronto físico, pausa depois da leitura, tentativa e
   assert.equal(db.sql(`select mcp_tarefa_id from public.produto_bula where produto_id=${lit(p)}`),t);
 
   const arquivos=new Map<string,Uint8Array>();
-  const storage={from(bucket:string){assert.equal(bucket,"agente-anexos");return {
+  const storage={getBucket:async(id:string)=>({data:{id,public:false},error:null}),from(bucket:string){assert.equal(bucket,"agente-anexos");return {
    upload:async(path:string,body:Uint8Array,op:{upsert:boolean})=>{assert.equal(op.upsert,false);arquivos.set(path,body);return {error:null}},
    remove:async(paths:string[])=>{for(const path of paths)arquivos.delete(path);return {error:null}}
   }}};
