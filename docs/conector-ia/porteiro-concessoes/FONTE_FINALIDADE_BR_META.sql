@@ -28,6 +28,25 @@ begin
  when p_canal='laboratorio' and f.tipo='outra' and p_fato='resultado_ensaio' then 'ensaio_a_verificar'
  when p_canal='latinncap' and f.tipo='outra' and v_host in ('www.latinncap.com','latinncap.com')
   and p_fato='seguranca_veiculo_testado' then 'ensaio_a_verificar'
+ -- GS1 identifica o item comercial e o titular; não prova fabricante físico,
+ -- origem de fabricação, fornecimento OE ou aplicação. CCG não altera fiscal.
+ when p_canal='gs1' and f.tipo in ('associacao_padrao','base_licenciada','outra')
+  and (f.tipo<>'base_licenciada' or f.licenciada)
+  and v_host in ('www.gs1br.org','gs1br.org','verifiedbygs1.gs1br.org','portalapi.gs1br.org','www.gs1.org','gs1.org')
+  and p_fato in ('identidade_gtin','titular_gtin','embalagem_comercial','classificacao_gpc') then 'identidade_comercial_a_conferir'
+ when p_canal='ccg' and f.tipo='outra' and v_host in ('moc.sped.fazenda.pr.gov.br','www.nfe.fazenda.gov.br','dfe-portal.svrs.rs.gov.br')
+  and p_fato='situacao_cadastral_gtin' then 'cadastro_fiscal_consultivo'
+ when p_canal='inpi' and f.tipo='outra' and v_host in ('www.gov.br','dadosabertos.inpi.gov.br')
+  and (v_host<>'www.gov.br' or f.url like 'https://www.gov.br/inpi/%')
+  and p_fato='titularidade_marca' then 'propriedade_industrial_a_conferir'
+ when p_canal='anp' and f.tipo='homologacao' and v_host='www.gov.br' and f.url like 'https://www.gov.br/anp/%'
+  and p_fato='registro_lubrificante' then 'regulatoria_especifica'
+ when p_canal='frota_senatran' and f.tipo='outra' and v_host in ('www.gov.br','dados.transportes.gov.br')
+  and (v_host<>'www.gov.br' or f.url like 'https://www.gov.br/transportes/%')
+  and p_fato='estatistica_frota' then 'estatistica_agregada'
+ when p_canal='recall' and f.tipo in ('outra','boletim_servico') and v_host in ('www.gov.br','dados.transportes.gov.br','portaliq.mdic.gov.br')
+  and (v_host<>'www.gov.br' or f.url like 'https://www.gov.br/pt-br/servicos/realizar-consulta-sobre-recall-de-veiculos%' or f.url like 'https://www.gov.br/transportes/%')
+  and p_fato='campanha_seguranca' then 'alerta_seguranca_a_conferir'
  when p_canal='imprensa' and f.tipo='outra' and p_fato in ('cronologia_comercial','ficha_tecnica','configuracao_testada') then 'corroboracao_editorial'
  when p_canal='epc_oem' and f.tipo in ('epc','catalogo_montadora','boletim_servico') and p_fato in ('referencia_oem','aplicacao_peca') then 'tecnica_a_atestar'
  when p_canal='fabricante' and f.tipo='doc_fabricante_componente' and p_fato in ('codigo_fabricante','aplicacao_peca','especificacao_peca') then 'tecnica_a_atestar'
