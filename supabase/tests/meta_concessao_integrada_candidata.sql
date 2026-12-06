@@ -13,7 +13,7 @@ declare
  k uuid:='fa655000-0000-0000-0000-000000000006'; k2 uuid:='fa655000-0000-0000-0000-000000000007';
  t uuid:='fa655000-0000-0000-0000-000000000008'; tq uuid; tz uuid; g uuid; g2 uuid;
  a text:='mcp:'||k::text; b text:='mcp:'||k2::text;
- r jsonb; prev jsonb; args jsonb; aplic jsonb; prazo timestamptz;
+ r jsonb; prev jsonb; args jsonb; aplic jsonb; prazo timestamptz; v_aplicacao uuid;
 begin
  insert into public.lojas(id,nome,slug) values(l,'CI concessão integrada','ci-meta-655');
  insert into public.usuarios_loja(loja_id,user_id,papel) values(l,u,'lojista');
@@ -96,6 +96,13 @@ begin
  if not exists(select 1 from public.agente_chamadas_ferramenta h where h.loja_id=l and h.tarefa_id=t and h.ferramenta='conecta.aplicacao.evidencia' and h.entrada->>'tentativa'='1' and h.entrada->>'produto_id'=p::text and h.entrada->>'versao'='Versão CI' and h.entrada->>'fonte_id'='fa655000-0000-0000-0000-000000000021' and h.saida->>'aplicacao_id'=(r->>'aplicacao_id') and h.saida->>'aprovacao_automatica'='false') then raise exception 'C2 recibo ausente';end if;
  if has_table_privilege('anon','public.agente_chamadas_ferramenta','select') then raise exception 'C2 histórico exposto a anon';end if;
  raise notice 'ok META C2: proposta pendente e recibo estruturado no histórico existente';
+ v_aplicacao:=(r->>'aplicacao_id')::uuid;
+ r:=public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic);
+ if r->>'ok' is distinct from 'true' or r->>'repetida' is distinct from 'true' or r->>'gravadas' is distinct from '0' or r->>'aplicacao_id' is distinct from v_aplicacao::text then raise exception 'C2 replay não idempotente: %',r;end if;
+ if (select count(*) from public.produto_aplicacoes x where x.loja_id=l and x.produto_id=p)<>1 or (select count(*) from public.agente_chamadas_ferramenta h where h.loja_id=l and h.tarefa_id=t and h.ferramenta='conecta.aplicacao.evidencia')<>1 then raise exception 'C2 replay duplicou aplicação ou recibo';end if;
+ if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic||'{"p_versao":"Outra versão CI"}')->>'erro' is distinct from 'aplicacao_existente_revisao_de_evidencia' then raise exception 'C2 versão divergente duplicou projeção';end if;
+ if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic||'{"p_confianca":0.8}')->>'erro' is distinct from 'aplicacao_existente_revisao_de_evidencia' then raise exception 'C2 confiança divergente duplicou projeção';end if;
+ raise notice 'ok META C2: replay idempotente e alteração de evidência recusada sem duplicar';
  if public.mcp_propor_reserva(l,a,t,1,'enriquecimento_propor',jsonb_build_object('p_loja',l,'p_produto',p,'p_campo','descricao_curta','p_valor',to_jsonb('Compatível com qualquer HR.'::text)::text,'p_fonte','Manual técnico sintético p. 9','p_confianca',0.8))->>'erro' is distinct from 'descricao_sem_fato_aprovado' then raise exception 'C4 alegação persistida';end if;
  r:=public.mcp_propor_reserva(l,a,t,1,'enriquecimento_propor',jsonb_build_object('p_loja',l,'p_produto',p,'p_campo','descricao_curta','p_valor',to_jsonb('Peso: 2.5 kg.'::text)::text,'p_fonte','Manual técnico sintético p. 9','p_confianca',0.8));
  if r->>'ok' is distinct from 'true' or not exists(select 1 from public.produto_enriquecimento x where x.loja_id=l and x.produto_id=p and x.campo='descricao_curta' and x.valor=to_jsonb('Peso: 2.5 kg.'::text) and x.status='a_confirmar' and x.mcp_tarefa_id=t and x.mcp_tentativa=1) then raise exception 'C4 proposta não atribuída: %',r;end if;
@@ -110,6 +117,9 @@ begin
  if r->>'ok' is distinct from 'true' then raise exception 'Revogação falhou';end if;
  if public.mcp_propor_reserva(l,a,t,1,'codigo_propor',args||'{"p_valor":"CI-APOS-REVOGACAO"}')->>'ok'='true' then raise exception 'Proposta após revogação';end if;
  if public.mcp_concluir_reserva(l,a,t,1,'propostas')->>'ok'='true' then raise exception 'Conclusão após revogação';end if;
+ if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic)->>'ok'='true' then raise exception 'C2 replay após revogação aceito';end if;
+ if (select count(*) from public.produto_aplicacoes x where x.loja_id=l and x.produto_id=p)<>1 or (select count(*) from public.agente_chamadas_ferramenta h where h.loja_id=l and h.tarefa_id=t and h.ferramenta='conecta.aplicacao.evidencia')<>1 then raise exception 'C2 revogação alterou evidência';end if;
+ raise notice 'ok META C2: replay revogado recusado e evidência preservada';
  if (select count(*) from public.produto_codigos where loja_id=l and produto_id=p)<>2 then raise exception 'Evidências alteradas';end if;
  -- Expiração simulada exclusivamente nas fixtures.
  update private.mcp_concessoes set autorizado_em=now()-interval '30 minutes',valido_ate=now()-interval '15 minutes' where id=g2;
