@@ -1,5 +1,7 @@
 name: META - Storage real descartavel
 on:
+  push:
+    branches: [gpt/meta-concessao-testes-reconciliacao-20261206]
   pull_request:
     paths: ['scripts/tests/meta-storage-local.mjs', 'scripts/tests/meta-stack-diagnostico.py', 'scripts/tests/meta-privacidade-rest-local.mjs', 'scripts/tests/meta-privacidade-gate.sql', 'supabase/functions/**', 'supabase/migrations/**', '.github/workflows/meta-storage-local.yml']
 permissions:
@@ -9,14 +11,14 @@ concurrency:
   cancel-in-progress: true
 jobs:
   storage-local:
-    if: github.event.pull_request.number == 581
+    if: github.event.pull_request.number == 581 || (github.event_name == 'push' && github.ref == 'refs/heads/gpt/meta-concessao-testes-reconciliacao-20261206')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24.19.0'
@@ -133,7 +135,7 @@ jobs:
 
 
   privacidade-sql-local:
-    if: github.event.pull_request.number == 581
+    if: github.event.pull_request.number == 581 || (github.event_name == 'push' && github.ref == 'refs/heads/gpt/meta-concessao-testes-reconciliacao-20261206')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -153,7 +155,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Migrar banco descartavel pelo runner existente
         env:
           DB: t_meta_privacidade
