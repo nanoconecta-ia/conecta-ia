@@ -48,6 +48,41 @@ afirma 'retry mantém tentativa' "$(sql "select tentativas from public.enriqueci
 afirma 'retry mantém prazo' "$(sql "select lease_ate from public.enriquecimento_tarefas where id='$T'")" "$prazo"
 reset
 
+# META #578: duas credenciais válidas, tarefas DIFERENTES, mesma loja.
+# O teste original de disputa pela mesma tarefa não prova exclusividade por loja.
+R=fa491000-0000-0000-0000-000000000003
+W=fa492000-0000-0000-0000-000000000003
+D3=mcp:fa493000-0000-0000-0000-000000000003
+sql "insert into public.produtos(id,loja_id,bling_id,sku,nome,situacao) values ('$R','$A','54903','META-EXECUTOR-578','Fixture segundo produto','A');
+insert into public.enriquecimento_tarefas(id,loja_id,produto_id,tipo,mcp_agente_autorizado,mcp_autorizado_por,mcp_autorizado_em) values ('$W','$A','$R','mcp:cadastro','$D2','$U',now());
+insert into public.usuarios_loja(loja_id,user_id,papel) values ('$B','$U','lojista');
+insert into public.loja_mcp_chaves(id,loja_id,nome,hash_chave,escopos,criada_por,expira_em) values ('${D3#mcp:}','$B','CI MCP outra loja',repeat('e',64),array['propor'],'$U',now()+interval '1 hour');
+update public.enriquecimento_tarefas set mcp_agente_autorizado='$D3' where id='$V'" >/dev/null
+claim "$A" "$D1" "$T" "$P" 'TESTE-549/' > "$tmp/executor-a" & a=$!
+claim "$A" "$D2" "$W" "$R" 'META-EXECUTOR-578' > "$tmp/executor-b" & b=$!
+claim "$B" "$D3" "$V" "$Q" 'TESTE-549/' > "$tmp/executor-outra-loja" & c=$!
+wait "$a"; wait "$b"; wait "$c"
+afirma 'META executor: um vencedor entre tarefas distintas da mesma loja' "$(grep -h -c '"ok": true' "$tmp/executor-a" "$tmp/executor-b" | awk '{s+=$1} END{print s}')" 1
+afirma 'META executor: recusa explícita da outra reserva' "$(grep -h -c 'Loja possui outra reserva MCP vigente' "$tmp/executor-a" "$tmp/executor-b" | awk '{s+=$1} END{print s}')" 1
+afirma 'META executor: uma tentativa consumida na loja A' "$(sql "select sum(tentativas) from public.enriquecimento_tarefas where id in ('$T','$W')")" 1
+afirma 'META executor: somente um lease vigente na loja A' "$(sql "select count(*) from public.enriquecimento_tarefas where loja_id='$A' and status='reivindicada' and lease_ate>clock_timestamp()")" 1
+[[ "$(cat "$tmp/executor-outra-loja")" == *'"ok": true'* ]]
+afirma 'META executor: outra loja possui lease independente' "$(sql "select count(*) from public.enriquecimento_tarefas where id='$V' and status='reivindicada' and lease_por='$D3' and tentativas=1")" 1
+# Expirar apenas a vencedora na fixture, sem deletar histórico antes da prova.
+vencedora=$(sql "select id from public.enriquecimento_tarefas where id in ('$T','$W') and status='reivindicada'")
+sql "update public.enriquecimento_tarefas set lease_ate=clock_timestamp()-interval '1 second' where id='$vencedora'" >/dev/null
+if [[ "$vencedora" == "$T" ]]; then
+ r=$(claim "$A" "$D2" "$W" "$R" 'META-EXECUTOR-578')
+else
+ r=$(claim "$A" "$D1" "$T" "$P" 'TESTE-549/')
+fi
+[[ "$r" == *'"ok": true'* ]]
+afirma 'META executor: outra credencial assume após expiração' "$(sql "select count(*) from public.enriquecimento_tarefas where id in ('$T','$W') and status='reivindicada' and lease_ate>clock_timestamp()")" 1
+afirma 'META executor: tentativas individuais preservadas' "$(sql "select sum(tentativas) from public.enriquecimento_tarefas where id in ('$T','$W')")" 2
+# Desmontagem exclusivamente das fixtures novas; testes legados continuam intactos.
+sql "delete from public.enriquecimento_tarefas where id='$W'; delete from public.produtos where id='$R'; update public.enriquecimento_tarefas set mcp_agente_autorizado='$D2' where id='$V'; delete from public.loja_mcp_chaves where id='${D3#mcp:}'; delete from public.usuarios_loja where loja_id='$B' and user_id='$U'" >/dev/null
+reset
+
 # 3 e 4: isolamento e identidade; não consome outro item.
 recusa "$A" "$D1" "$V" "$Q" 'TESTE-549/'
 recusa "$A" "$D1" "$T" "$Q" 'TESTE-549/'
