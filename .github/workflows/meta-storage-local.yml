@@ -1,7 +1,7 @@
 name: META - Storage real descartavel
 on:
   pull_request:
-    paths: ['scripts/tests/meta-storage-local.mjs', 'supabase/functions/**', 'supabase/migrations/**', '.github/workflows/meta-storage-local.yml']
+    paths: ['scripts/tests/meta-storage-local.mjs', 'scripts/tests/meta-privacidade-gate.sql', 'supabase/functions/**', 'supabase/migrations/**', '.github/workflows/meta-storage-local.yml']
 permissions:
   contents: read
 concurrency:
@@ -55,6 +55,24 @@ jobs:
           META_STORAGE_STATUS_FILE: ${{ runner.temp }}/meta-storage-status.json
           SUPABASE_ACCESS_TOKEN: ''
         run: node --experimental-strip-types scripts/tests/meta-storage-local.mjs
+      - name: Portao P0 de privacidade (somente leitura, sem modificar ACL)
+        if: always()
+        shell: bash
+        env:
+          META_STORAGE_STATUS_FILE: ${{ runner.temp }}/meta-storage-status.json
+        run: |
+          set -euo pipefail
+          test -s "$META_STORAGE_STATUS_FILE" || { echo 'Sem stack local: portão P0 não executado'; exit 1; }
+          python3 - <<'PY'
+          import json, os, subprocess
+          from urllib.parse import urlsplit
+          with open(os.environ["META_STORAGE_STATUS_FILE"],encoding="utf8") as f:
+              u=json.load(f)["DB_URL"]
+          p=urlsplit(u)
+          if p.scheme not in ("postgresql","postgres") or p.hostname not in ("localhost","127.0.0.1") or p.port!=54322 or p.path!="/postgres" or p.query or p.fragment:
+              raise SystemExit("Banco fora do stack descartável; recusado")
+          subprocess.run(["psql","-X","-v","ON_ERROR_STOP=1",u,"-f","scripts/tests/meta-privacidade-gate.sql"],check=True)
+          PY
       - name: Descartar stack e status local
         if: always()
         shell: bash
