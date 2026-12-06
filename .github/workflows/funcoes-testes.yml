@@ -67,6 +67,15 @@ jobs:
           # O teste conserva histórico; recriar o banco descartável antes das
           # demais minutas legadas, sem apagar registros de um banco real.
           bash supabase/tests/rodar_local.sh tests/meta_fonte_finalidade_br_candidata.sql
+      - name: Registrar autoridade canonica P2 antes das minutas Lifecycle
+        env:
+          PGDATABASE: conecta_teste
+        run: |
+          set -euo pipefail
+          test "$GITHUB_ACTIONS" = true
+          test "$PGHOST" = localhost
+          psql -XqAt -v ON_ERROR_STOP=1 -f docs/conector-ia/porteiro-concessoes/META_LIFECYCLE_SNAPSHOT_CI.sql > "$RUNNER_TEMP/meta-porteiro-antes.json"
+          test -s "$RUNNER_TEMP/meta-porteiro-antes.json"
       - name: Homologar minuta Nano Lifecycle no PostgreSQL descartável
         env:
           PGDATABASE: conecta_teste
@@ -177,6 +186,21 @@ jobs:
           psql -Xq -v ON_ERROR_STOP=1 -f docs/conector-ia/nano-catalogo-auditoria-MINUTA.sql
           node --experimental-strip-types scripts/tests/nano-catalogo-decisao-e2e.mjs
           node scripts/tests/nano-catalogo-vinculo-e2e.mjs
+      - name: Provar coexistencia P2 e minutas documentais Lifecycle (somente CI)
+        env:
+          PGDATABASE: conecta_teste
+        run: |
+          set -euo pipefail
+          test "$GITHUB_ACTIONS" = true
+          test "$PGHOST" = localhost
+          psql -Xq -v ON_ERROR_STOP=1 -f docs/conector-ia/porteiro-concessoes/PRE_GATE_MULTIEVIDENCIA_META.sql
+          psql -Xq -v ON_ERROR_STOP=1 -f docs/conector-ia/porteiro-concessoes/FONTES_VINCULADAS_META.sql
+          psql -Xq -v ON_ERROR_STOP=1 -f docs/conector-ia/porteiro-concessoes/GRAFO_MULTIEVIDENCIA_META.sql
+          psql -Xq -v ON_ERROR_STOP=1 -f docs/conector-ia/porteiro-concessoes/META_LIFECYCLE_COEXISTENCIA_CI.sql
+          psql -XqAt -v ON_ERROR_STOP=1 -f docs/conector-ia/porteiro-concessoes/META_LIFECYCLE_SNAPSHOT_CI.sql > "$RUNNER_TEMP/meta-porteiro-depois.json"
+          diff -u "$RUNNER_TEMP/meta-porteiro-antes.json" "$RUNNER_TEMP/meta-porteiro-depois.json"
+          echo "META coexistencia: definicoes, OIDs, proprietarios e ACLs canonicas P2 preservados"
+          psql -Xq -v ON_ERROR_STOP=1 -f supabase/tests/meta_concessao_integrada_candidata.sql
       - name: Validar reversão somente no banco descartável
         env:
           PGDATABASE: conecta_teste
