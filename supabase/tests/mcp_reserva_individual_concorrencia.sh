@@ -234,3 +234,24 @@ sql "update public.enriquecimento_tarefas set mcp_agente_autorizado=null,mcp_aut
 recusa "$A" "$D2" "$T" "$P" 'TESTE-549/'
 afirma 'tarefa legada sem vínculo não reserva' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 0
 echo 'Cenários de reserva, isolamento exclusivo e revogação executados.'
+
+# META #578: DOWN/UP da própria RPC, sem alterar histórico, privilégios ou dados.
+# Executar apenas após os testes de concorrência, com as fixtures e CI guardados acima.
+(
+ cd "$(dirname "$0")/../.."
+ down=docs/conector-ia/mcp-executor-unico-578-REVERSAO.sql
+ up=supabase/migrations/20261205113513_mcp_executor_unico.sql
+ assinatura='public.mcp_reservar_tarefa_individual(uuid,text,uuid,uuid,text,integer,boolean)'
+ definicao(){ sql "select md5(pg_get_functiondef('$assinatura'::regprocedure))"; }
+ acl(){ sql "select coalesce(proacl::text,'NULL') from pg_proc where oid='$assinatura'::regprocedure"; }
+ snapshot(){ sql "select md5(coalesce(jsonb_agg(to_jsonb(t) order by t.id)::text,'[]')) from public.enriquecimento_tarefas t"; }
+ antes_def=$(definicao); antes_acl=$(acl); antes_fila=$(snapshot)
+ psql -Xq -v ON_ERROR_STOP=1 -f "$down"
+ afirma 'META executor DOWN: restaura serialização por credencial' "$(sql "select (position('mcp_executor_loja:' in prosrc)=0 and position('Credencial possui outra reserva vigente.' in prosrc)>0)::text from pg_proc where oid='$assinatura'::regprocedure")" true
+ afirma 'META executor DOWN: preserva todas as linhas da fila' "$(snapshot)" "$antes_fila"
+ afirma 'META executor DOWN: preserva ACL' "$(acl)" "$antes_acl"
+ psql -Xq -v ON_ERROR_STOP=1 -f "$up"
+ afirma 'META executor UP: restaura definição exata' "$(definicao)" "$antes_def"
+ afirma 'META executor UP: preserva todas as linhas da fila' "$(snapshot)" "$antes_fila"
+ afirma 'META executor UP: preserva ACL' "$(acl)" "$antes_acl"
+)
