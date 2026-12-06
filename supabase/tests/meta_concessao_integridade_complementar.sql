@@ -71,7 +71,14 @@ begin
  exception when foreign_key_violation or check_violation or insufficient_privilege or raise_exception then bloqueado:=true;
  end;
  if not bloqueado then raise exception 'Consumo A aceitou produto da loja B diretamente';end if;
- raise notice 'ok META complementar: integridade direta de alvo e consumo multiloja';
+ bloqueado:=false;
+ begin
+  insert into private.mcp_concessao_consumos(loja_id,agente,dia,produto_id,concessao_id)
+  values(l,b,(clock_timestamp() at time zone 'America/Sao_Paulo')::date,p,g);
+ exception when foreign_key_violation or check_violation or insufficient_privilege or raise_exception then bloqueado:=true;
+ end;
+ if not bloqueado then raise exception 'Consumo aceitou agente divergente';end if;
+ raise notice 'ok META complementar: integridade direta de alvo, agente e consumo multiloja';
  -- GTIN-13 e GTIN-14 com zero de preenchimento identificam o mesmo item.
  -- Aceita rejeição da duplicata já no banco, ou bloqueio explícito pelo Porteiro.
  bloqueado:=false;
@@ -107,6 +114,24 @@ begin
  exception when foreign_key_violation or check_violation or insufficient_privilege or raise_exception then bloqueado:=true;
  end;
  if not bloqueado and not exists(select 1 from private.mcp_concessoes where id=g) then raise exception 'Exclusão destrutiva de concessão histórica permitida; avaliar FK/CASCADE e política de retenção';end if;
- raise notice 'ok META complementar: revogação preserva histórico e exclusão destrutiva recusada';
+ bloqueado:=false;
+ begin
+  delete from public.enriquecimento_tarefas where id=t;
+ exception when foreign_key_violation or check_violation or insufficient_privilege or raise_exception then bloqueado:=true;
+ end;
+ if not bloqueado then raise exception 'Exclusão de tarefa com concessão histórica permitida';end if;
+ bloqueado:=false;
+ begin
+  delete from public.produtos where id=p;
+ exception when foreign_key_violation or check_violation or insufficient_privilege or raise_exception then bloqueado:=true;
+ end;
+ if not bloqueado then raise exception 'Exclusão de produto com concessão histórica permitida';end if;
+ if not exists(select 1 from private.mcp_concessao_alvos where concessao_id=g and tarefa_id=t and produto_id=p)
+ or not exists(select 1 from private.mcp_concessao_consumos where concessao_id=g and produto_id=p) then raise exception 'Histórico perdido após tentativas de exclusão';end if;
+ if has_column_privilege('service_role','private.mcp_concessoes','loja_id','UPDATE')
+ or has_column_privilege('service_role','private.mcp_concessoes','agente','UPDATE')
+ or has_column_privilege('service_role','private.mcp_concessoes','campos','UPDATE')
+ or not has_column_privilege('service_role','private.mcp_concessoes','revogado_em','UPDATE') then raise exception 'ACL de mutação da concessão não está restrita à revogação';end if;
+ raise notice 'ok META complementar: revogação preserva histórico; exclusão de concessão, tarefa ou produto recusada; mutação restrita';
 end $teste$;
 rollback;
