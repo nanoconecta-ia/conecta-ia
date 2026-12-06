@@ -34,6 +34,13 @@ jobs:
             echo 'FALHOU: teste aceitou ausencia da instalacao'; exit 1
           fi
           grep -F 'Migration efetiva de concessão ausente' /tmp/meta-ausente.log
+      - name: Capturar RPCs canonicas e dados antes do UP
+        run: |
+          set -euo pipefail
+          psql -XqAt -v ON_ERROR_STOP=1 -c "select pg_get_functiondef(oid)||';' from pg_proc where oid in ('public.mcp_reservar_tarefa_individual(uuid,text,uuid,uuid,text,integer,boolean)'::regprocedure,'public.mcp_propor_reserva(uuid,text,uuid,integer,text,jsonb)'::regprocedure) order by oid" > /tmp/meta-rpc-base.sql
+          test -s /tmp/meta-rpc-base.sql
+          psql -XqAt -v ON_ERROR_STOP=1 -c "select oid,proowner,proacl,md5(pg_get_functiondef(oid)) from pg_proc where oid in ('public.mcp_reservar_tarefa_individual(uuid,text,uuid,uuid,text,integer,boolean)'::regprocedure,'public.mcp_propor_reserva(uuid,text,uuid,integer,text,jsonb)'::regprocedure) order by oid" > /tmp/meta-rpc-base.estado
+          psql -XqAt -v ON_ERROR_STOP=1 -c "select md5(coalesce((select jsonb_agg(to_jsonb(p) order by p.id)::text from public.produtos p),'[]')||coalesce((select jsonb_agg(to_jsonb(t) order by t.id)::text from public.enriquecimento_tarefas t),'[]'))" > /tmp/meta-dados-base.estado
       - name: Instalar somente candidatos no banco descartavel
         run: |
           psql -Xq -1 -v ON_ERROR_STOP=1 \
@@ -41,6 +48,22 @@ jobs:
             -f docs/conector-ia/porteiro-concessoes/ESCOPO_META_581.sql \
             -f docs/conector-ia/porteiro-concessoes/RESERVA_META_555_581.sql \
             -f docs/conector-ia/porteiro-concessoes/APLICACAO_EVIDENCIA_META_581.sql
+      - name: Provar DOWN sem historico e reaplicar UP
+        run: |
+          set -euo pipefail
+          psql -Xq -v ON_ERROR_STOP=1 -v meta_rpc_base=/tmp/meta-rpc-base.sql -f docs/conector-ia/porteiro-concessoes/DOWN_META_CONCESSOES_CI.sql
+          psql -XqAt -v ON_ERROR_STOP=1 -c "select oid,proowner,proacl,md5(pg_get_functiondef(oid)) from pg_proc where oid in ('public.mcp_reservar_tarefa_individual(uuid,text,uuid,uuid,text,integer,boolean)'::regprocedure,'public.mcp_propor_reserva(uuid,text,uuid,integer,text,jsonb)'::regprocedure) order by oid" > /tmp/meta-rpc-down.estado
+          cmp /tmp/meta-rpc-base.estado /tmp/meta-rpc-down.estado
+          psql -XqAt -v ON_ERROR_STOP=1 -c "select md5(coalesce((select jsonb_agg(to_jsonb(p) order by p.id)::text from public.produtos p),'[]')||coalesce((select jsonb_agg(to_jsonb(t) order by t.id)::text from public.enriquecimento_tarefas t),'[]'))" > /tmp/meta-dados-down.estado
+          cmp /tmp/meta-dados-base.estado /tmp/meta-dados-down.estado
+          test "$(psql -XqAt -v ON_ERROR_STOP=1 -c "select (to_regclass('private.mcp_concessoes') is null and to_regclass('private.mcp_concessao_alvos') is null and to_regclass('private.mcp_concessao_consumos') is null)::text")" = true
+          echo 'ok META DOWN: RPCs, OIDs, owners, ACL e dados canônicos preservados'
+          psql -Xq -1 -v ON_ERROR_STOP=1 \
+            -f docs/conector-ia/porteiro-concessoes/INFRA_META_555_581.sql \
+            -f docs/conector-ia/porteiro-concessoes/ESCOPO_META_581.sql \
+            -f docs/conector-ia/porteiro-concessoes/RESERVA_META_555_581.sql \
+            -f docs/conector-ia/porteiro-concessoes/APLICACAO_EVIDENCIA_META_581.sql
+          echo 'ok META UP: candidatos reinstalados sem histórico'
       - name: Executar privacidade SQL e contrato integrado sem recriar funcoes
         run: |
           set -euo pipefail
@@ -53,3 +76,16 @@ jobs:
         run: psql -Xq -v ON_ERROR_STOP=1 -f supabase/tests/meta_concessao_limite_credencial.sql
       - name: Concorrencia em conexoes PostgreSQL independentes
         run: bash supabase/tests/meta_concessao_concorrencia_efetiva.sh
+      - name: Recusar DOWN com historico sem perda
+        run: |
+          set -euo pipefail
+          snapshot(){ psql -XqAt -v ON_ERROR_STOP=1 -c "select md5(coalesce((select jsonb_agg(to_jsonb(g) order by g.id)::text from private.mcp_concessoes g),'[]')||coalesce((select jsonb_agg(to_jsonb(a) order by a.concessao_id,a.tarefa_id,a.produto_id)::text from private.mcp_concessao_alvos a),'[]')||coalesce((select jsonb_agg(to_jsonb(c) order by c.loja_id,c.agente,c.dia,c.produto_id)::text from private.mcp_concessao_consumos c),'[]')||coalesce((select jsonb_agg(to_jsonb(t) order by t.id)::text from public.enriquecimento_tarefas t),'[]')||coalesce((select jsonb_agg(to_jsonb(p) order by p.id)::text from public.produtos p),'[]'))"; }
+          test "$(psql -XqAt -v ON_ERROR_STOP=1 -c 'select count(*)>0 from private.mcp_concessao_consumos')" = t
+          antes=$(snapshot)
+          if psql -Xq -v ON_ERROR_STOP=1 -v meta_rpc_base=/tmp/meta-rpc-base.sql -f docs/conector-ia/porteiro-concessoes/DOWN_META_CONCESSOES_CI.sql >/tmp/meta-down-recusa.log 2>&1; then
+            echo 'FALHOU: DOWN aceitou histórico'; exit 1
+          fi
+          grep -F 'META DOWN bloqueado: histórico de concessões deve ser preservado' /tmp/meta-down-recusa.log
+          test "$(snapshot)" = "$antes"
+          psql -Xq -v ON_ERROR_STOP=1 -f scripts/tests/meta-privacidade-gate.sql
+          echo 'ok META DOWN: histórico e dados intactos; privacidade preservada'
