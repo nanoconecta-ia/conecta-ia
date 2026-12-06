@@ -7,8 +7,11 @@ const usuario='11111111-1111-1111-1111-111111111111',loja='22222222-2222-2222-22
 await writeFile(fixture,`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div><script type="module">
 import React from 'react';import {createRoot} from 'react-dom/client';import {Fila} from '/src/paginas/Fila.tsx';import {Catalogo} from '/src/paginas/Catalogo.tsx';import {supabase} from '/src/supabase.ts';import '/src/styles.css';
 const q=new URLSearchParams(location.search);const p={id:'${produto}',sku:'SIM-001',nome:'Peça SIMULADA',situacao:q.has('inativo')?'E':'A',publicado:false,taxonomia_no_id:null,categoria_bling_id:null,preco:null,estoque:null};const t={id:q.has('nova')?'${nova}':'${tarefa}',produto_id:p.id,status:'na_fila',tentativas:0,criado_em:'2026-12-02',lease_ate:null};
-window.chamadas=[];window.consultas=[];
-supabase.from=(tab)=>{const query={select:()=>query,eq:()=>query,like:()=>query,order:()=>query,range:()=>query,limit:()=>query,is:()=>query,or:()=>query,in:(k,ids)=>{window.consultas.push({tab,k,ids});return query},then:(ok,err)=>Promise.resolve({data:tab==='produtos'?[p]:tab==='enriquecimento_tarefas'?[t]:[],count:tab==='produtos'?1:0,error:null}).then(ok,err)};return query};
+window.chamadas=[];window.consultas=[];window.recibos=[];
+const aplicacao={id:'99999999-9999-9999-9999-999999999999',produto_id:p.id,modelo:'Modelo CI',motorizacao:'D4CB 16V EURO 5',ano_inicial:2014,ano_final:2016,status:'a_confirmar',fonte:'Manual CI',codigo_oem:'CI-OEM',confianca:0.4,mcp_tarefa_id:t.id,mcp_tentativa:1};
+const fonteId='88888888-8888-8888-8888-888888888888';
+const recibo={loja_id:'${loja}',tarefa_id:t.id,ferramenta:'conecta.aplicacao.evidencia',decisao:'permitida',entrada:{produto_id:q.has('divergente')?'outro':p.id,tentativa:1,fonte_id:fonteId,versao:'Versão CI',mercado:'BR',regime:'importado',tipo_ano:'comercializacao_brasil',localizador:'Manual CI'},saida:{aplicacao_id:aplicacao.id,status:'a_confirmar',aprovacao_automatica:false,fonte_conteudo_verificado:false,confronto_fisico:'indeterminado',finalidade_fonte:{fonte_id:fonteId,estado:'classificacao_a_confirmar',canal:'epc_oem',categoria:'tecnica_a_atestar',prova_aplicacao:false,homologada:false,conteudo_verificado:false}}};
+supabase.from=(tab)=>{const filtros={};const query={select:()=>query,eq:(k,v)=>{filtros[k]=v;return query},like:()=>query,order:()=>query,range:()=>query,limit:()=>query,is:()=>query,or:()=>query,in:(k,ids)=>{window.consultas.push({tab,k,ids});return query},then:(ok,err)=>{if(tab==='agente_chamadas_ferramenta')window.recibos.push(filtros);return Promise.resolve({data:tab==='produtos'?[p]:tab==='enriquecimento_tarefas'?[t]:q.has('recibo')&&tab==='produto_aplicacoes'?[aplicacao]:q.has('recibo')&&tab==='agente_chamadas_ferramenta'?[recibo]:[],count:tab==='produtos'?1:0,error:null}).then(ok,err)}};return query};
 supabase.rpc=async(fn,args)=>{window.chamadas.push({fn,args});if(fn.startsWith('mcp_contexto_dispositivo_')){const r=await fetch('https://mcp.local.invalid/contexto/'+fn,{method:'POST',body:JSON.stringify({args,usuario:q.has('outro')?'${outro}':'${usuario}'})});return {data:await r.json(),error:r.ok?null:'simulado'}}return {data:fn==='pode_administrar_loja'?true:fn==='mcp_agentes_enriquecimento'?[{agente:'${agente}',nome:'ChatGPT SIMULADO'}]:null,error:null}};
 supabase.functions.invoke=async(fn,args)=>{window.chamadas.push({fn,args});return {data:{ok:true,tarefas:[],ignoradas:[]},error:null}};
 const props={loja:{id:'${loja}',nome:'Loja SIMULADA',perfil_ramo:'autopecas'},usuarioId:q.has('outro')?'${outro}':'${usuario}'};
@@ -80,6 +83,26 @@ try{
  await mobile.getByRole('button',{name:'Enviar contexto salvo à nuvem'}).click();
  await mobile.getByRole('status').filter({hasText:'Conflito: outro dispositivo mudou a revisão'}).waitFor();assert.equal(gravacoes.length,3);
  for(const p of [page,mobile])assert.deepEqual(await p.evaluate(()=>window.chamadas.filter(x=>!['pode_administrar_loja','mcp_agentes_enriquecimento','mcp_contexto_dispositivo_ler','mcp_contexto_dispositivo_gravar'].includes(x.fn))),[]);
+ assert.deepEqual(erros,[]);
+ // Mesmo componente da fila, consulta explícita, sem aprovação ou escrita.
+ for(const [pg,largura] of [[page,1440],[mobile,390]]){
+  await pg.goto(url+'?recibo');await pg.getByRole('button',{name:/SIM-001 Peça SIMULADA/}).click();
+  const ficha=pg.getByRole('dialog',{name:'Ficha completa de aprovação'});
+  await ficha.getByRole('button',{name:'Consultar recibo documental'}).waitFor();
+  assert.deepEqual(await pg.evaluate(()=>window.recibos),[]);
+  await ficha.getByRole('button',{name:'Consultar recibo documental'}).click();
+  const recibo=ficha.getByRole('region',{name:'Recibo documental da aplicação'});
+  await recibo.getByText(/Finalidade documental:.*epc_oem.*tecnica_a_atestar/).waitFor();
+  await recibo.getByText(/Conteúdo da fonte não verificado/).waitFor();
+  assert.deepEqual(await pg.evaluate(()=>window.recibos),[{loja_id:loja,tarefa_id:tarefa,ferramenta:'conecta.aplicacao.evidencia',decisao:'permitida','saida->>aplicacao_id':'99999999-9999-9999-9999-999999999999'}]);
+  assert.equal(await recibo.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,'recibo sem overflow '+largura);
+  await ficha.getByRole('button',{name:'Fechar recibo documental'}).click();assert.equal(await recibo.count(),0);
+  await pg.goto(url+'?recibo&divergente');await pg.getByRole('button',{name:/SIM-001 Peça SIMULADA/}).click();
+  await pg.getByRole('button',{name:'Consultar recibo documental'}).click();
+  await pg.getByText('Recibo não confirmado, ausente ou divergente. Não presumir evidência.',{exact:true}).waitFor();
+  assert.equal(await pg.getByRole('region',{name:'Recibo documental da aplicação'}).count(),0);
+ }
  assert.deepEqual(erros,[]);await celular.close();
+ console.log('META recibo documental: consulta sob demanda, filtros exatos, divergência recusada em desktop e 390px. SIMULADO.');
  console.log('Contexto recuperável + nuvem: dois navegadores independentes, conflito de revisão, exclusão versionada, isolamento e nenhuma tarefa enviada. SIMULADO.');
 }finally{if(browser)await browser.close();server.kill('SIGTERM');await rm(fixture,{force:true})}

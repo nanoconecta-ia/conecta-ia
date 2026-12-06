@@ -208,4 +208,23 @@ begin
  raise notice 'ok META C2: aplicação pendente e recibo atômico no papel service_role';
 end $papel$;
 reset role;
+-- RLS real sobre os dois recibos já gerados pela RPC canônica.
+insert into public.lojas(id,nome,slug) values('fa655000-0000-0000-0000-000000000031','CI outra loja','ci-meta-655-outra');
+insert into public.usuarios_loja(loja_id,user_id,papel) values('fa655000-0000-0000-0000-000000000031','fa655000-0000-0000-0000-000000000032','lojista');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','fa655000-0000-0000-0000-000000000002',true);
+select set_config('request.jwt.claims','{"sub":"fa655000-0000-0000-0000-000000000002","role":"authenticated"}',true);
+do $rls$begin
+ if (select count(*) from public.agente_chamadas_ferramenta h where h.loja_id='fa655000-0000-0000-0000-000000000001' and h.ferramenta='conecta.aplicacao.evidencia')<>2 then raise exception 'Lojista não consegue ler recibos reais';end if;
+end $rls$;
+select set_config('request.jwt.claim.sub','fa655000-0000-0000-0000-000000000032',true);
+select set_config('request.jwt.claims','{"sub":"fa655000-0000-0000-0000-000000000032","role":"authenticated"}',true);
+do $rls$begin
+ if exists(select 1 from public.agente_chamadas_ferramenta h where h.loja_id='fa655000-0000-0000-0000-000000000001' and h.ferramenta='conecta.aplicacao.evidencia') then raise exception 'Recibo vazou entre lojas';end if;
+end $rls$;
+reset role;
+do $rls$begin
+ if has_table_privilege('anon','public.agente_chamadas_ferramenta','SELECT') or has_column_privilege('anon','public.agente_chamadas_ferramenta','entrada','SELECT') or has_column_privilege('anon','public.agente_chamadas_ferramenta','saida','SELECT') then raise exception 'Recibo exposto anon';end if;
+ raise notice 'ok META C2: recibos reais visíveis ao lojista, outra loja e anon recusados';
+end $rls$;
 rollback;
