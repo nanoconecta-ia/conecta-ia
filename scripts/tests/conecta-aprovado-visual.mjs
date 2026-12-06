@@ -30,7 +30,15 @@ async function preparar(context,autenticado=true,permitido=true){
   if(u.hostname!==REF+'.supabase.co'){await route.abort();throw Error('Rede não autorizada: '+u.hostname);}
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
   let body=[],count=null;
-  if(u.pathname==='/auth/v1/user')body=sessaoFixture.user;
+  // O SDK de autenticação pode renovar a sessão durante reloads. Só aceitar
+  // refresh da fixture local, nunca login, troca de usuário ou backend real.
+  if(u.pathname==='/auth/v1/token'){
+   assert.equal(req.method(),'POST');
+   assert.equal(u.searchParams.get('grant_type'),'refresh_token');
+   assert.equal(autenticado,true,'sessão anônima não pode renovar');
+   assert.equal(req.postDataJSON()?.refresh_token,sessaoFixture.refresh_token,'somente token sintético');
+   body={...sessaoFixture,expires_at:Math.floor(Date.now()/1000)+3600};
+  }else if(u.pathname==='/auth/v1/user')body=sessaoFixture.user;
   else if(u.pathname.endsWith('/functions/v1/assistente')){
    const a=JSON.parse(req.postData()||'{}').acao;
    assert.ok(['provedores','chat_config','chat_conversas','chat_listar','chat_mensagens'].includes(a),'Nenhuma execução automática: '+a);
