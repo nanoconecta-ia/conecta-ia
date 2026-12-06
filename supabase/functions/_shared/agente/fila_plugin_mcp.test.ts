@@ -116,3 +116,39 @@ test("clique redireciona tarefa antiga nunca iniciada, sem novo ID nem perda da 
  const a=await enfileirarPluginMcp(c,loja,[id],autorizacao);assert.equal(a.criadas,0);assert.equal(a.tarefas[0].tarefa_id,"antiga");assert.equal(rows.enriquecimento_tarefas.length,1);assert.equal(rows.enriquecimento_tarefas[0].tipo,"mcp:cadastro:bomba-oleo");
  assert.equal(rows.enriquecimento_tarefas[0].mcp_agente_autorizado,dono);
 });
+
+test("META C2: contrato vem somente da reserva, operação versionada e nenhum downgrade",async()=>{
+ const L="e8260000-0000-0000-0000-000000000001",P="e8261000-0000-0000-0000-000000000001",T="e8262000-0000-0000-0000-000000000001";
+ const D="mcp:e8263000-0000-0000-0000-000000000001";
+ let contrato:string|undefined, recusar=false;
+ const propostas:Record<string,unknown>[]=[];
+ const c={from(t:string){
+   assert.equal(t,"enriquecimento_tarefas");
+   const q={select(){return q},eq(){return q},async maybeSingle(){return {data:{id:T,produto_id:P,mcp_sku_reservado:"CI1",mcp_bling_id_reservado:"123"},error:null}}};return q;
+ },rpc:async(fn:string,a:Record<string,unknown>)=>{
+   if(fn==="mcp_reservar_tarefa_individual")return {data:recusar?{erro:"revogada"}:{ok:true,tarefa_id:T,tentativa:2,contrato_aplicacao:contrato,produto:{id:P,sku:"CI1",bling_id:"123",situacao:"A"}},error:null};
+   assert.equal(fn,"mcp_propor_reserva");propostas.push(a);
+   return {data:{ok:true,aplicacao_id:P,repetida:true,gravadas:0},error:null};
+ }};
+ const proxy=adminPropostaMcp(c,L,D,{tarefa_id:T,tentativa:2,produto_id:P,bling_id:"123",sku:"CI1",contrato_aplicacao:"meta-c2-recibo-v1"});
+ const legado={p_loja:L,p_produto:P,p_modelo:"CI",p_fonte:"manual"};
+ const novo={...legado,p_fonte_id:T,p_mercado:"BR",p_tipo_codigo:"oem",p_versao:"CI"};
+ assert.equal(proxy.contratoAplicacaoEstruturada!(),false);
+ assert.deepEqual(await proxy.resolverProdutoReservado!(L,"CI1"),{id:P});
+ assert.equal(proxy.contratoAplicacaoEstruturada!(),false);
+ assert.ok((await proxy.rpc("aplicacao_propor",novo)).error);
+ assert.equal(propostas.length,0);
+ contrato="meta-c2-recibo-v1";
+ assert.deepEqual(await proxy.resolverProdutoReservado!(L,"CI1"),{id:P});
+ assert.equal(proxy.contratoAplicacaoEstruturada!(),true);
+ assert.ok((await proxy.rpc("aplicacao_propor",legado)).error);
+ const r=await proxy.rpc("aplicacao_propor",novo);
+ assert.equal(r.error,null);assert.equal(r.data?.repetida,true);
+ assert.equal(propostas.length,1);
+ assert.equal(propostas[0].p_operacao,"aplicacao_propor_meta_c2");
+ assert.deepEqual(propostas[0].p_args,{...novo,p_bling_id:"123",p_sku:"CI1"});
+ recusar=true;assert.equal((await proxy.resolverProdutoReservado!(L,"CI1")).id,null);
+ assert.equal(proxy.contratoAplicacaoEstruturada!(),false);
+ assert.ok((await proxy.rpc("aplicacao_propor",novo)).error);
+ assert.equal(propostas.length,1);
+});
