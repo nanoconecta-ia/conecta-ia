@@ -45,3 +45,43 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+
+  # META: geração de candidatos em runner descartável, sem escrever no Git,
+  # sem secrets, sem deploy. Os checks obrigatórios acima continuam intactos.
+  gerar-artefatos-meta:
+    if: github.event.pull_request.number == 581
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Gerar e conferir os artefatos oficiais
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --experimental-vm-modules scripts/gerar-autocontido.mjs
+          node --experimental-vm-modules scripts/gerar-pair.mjs
+          node --experimental-vm-modules scripts/gerar-autocontido.mjs --check
+          node --experimental-vm-modules scripts/gerar-pair.mjs --check
+          git rev-parse HEAD > /tmp/meta-head.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: meta-autocontidos-candidatos-${{ github.event.pull_request.head.sha }}
+          path: |
+            artifacts/assistente/index.ts
+            artifacts/assistente/manifesto.json
+            artifacts/pair/index.ts
+            artifacts/pair/manifesto.json
+            artifacts/conecta-gateway/index.ts
+            artifacts/conecta-gateway/manifesto.json
+            /tmp/meta-head.txt
+          if-no-files-found: error
+          retention-days: 7
