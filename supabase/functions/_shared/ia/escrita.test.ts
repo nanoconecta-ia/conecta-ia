@@ -216,3 +216,30 @@ test("porteiro: somente ficha fisica homologada e fonte forte tornam candidatura
   assert.equal(a.chamadas.length, 1);
   assert.equal(a.chamadas[0].fn, "aplicacao_propor");
 });
+
+test("META C2: campos exatos transportados, sem fallback e resposta com id obrigatório",async()=>{
+ const fonteId="e8260000-0000-0000-0000-000000000001",aplicacaoId="e8260000-0000-0000-0000-000000000002";
+ const entrada=aplicacaoOk({fonte_id:fonteId,mercado:"BR",tipo_codigo:"oem",codigo_conferido:"CI-OEM-1",versao:"Versão CI",confianca:0.9});
+ const base=admin("p1");
+ let contrato=false,confirmar=true;
+ const a={...base,resolverProdutoReservado:async()=>({id:"p1"}),contratoAplicacaoEstruturada:()=>contrato,
+  rpc:async(fn:string,args:Record<string,unknown>)=>{
+   base.chamadas.push({fn,args});
+   return {data:confirmar?{ok:true,aplicacao_id:aplicacaoId,repetida:true}: {ok:true},error:null};
+  }};
+ assert.ok((await proporAplicacao(a,"L1",entrada) as any).erro.includes("Contrato C2"));
+ assert.equal(base.chamadas.length,0);
+ contrato=true;
+ for(const extra of [{fonte_id:undefined},{versao:undefined},{mercado:"US"},{tipo_codigo:"fabricante"},{fonte_tipo:"anuncio_marketplace"},{fonte_url:" https://fabricante.example/catalogo/80692"},{confianca:2}]){
+  assert.ok((await proporAplicacao(a,"L1",{...entrada,...extra}) as any).erro);
+ }
+ assert.equal(base.chamadas.length,0);
+ const r:any=await proporAplicacao(a,"L1",entrada);
+ assert.equal(r.ok,true);assert.equal(r.status,"a_confirmar");assert.equal(r.aplicacao_id,aplicacaoId);assert.equal(r.repetida,true);
+ assert.equal(base.chamadas.length,1);assert.equal(base.chamadas[0].fn,"aplicacao_propor");
+ assert.deepEqual(base.chamadas[0].args,{p_loja:"L1",p_produto:"p1",p_marca:"Hyundai",p_modelo:"HR",p_versao:"Versão CI",
+ p_motorizacao:"2.5 16V D4CB",p_ano_inicial:2013,p_ano_final:2017,p_em_producao:false,p_tipo_ano:"comercializacao_brasil",
+ p_regime:"importado",p_base:"versao_do_veiculo",p_mercado:"BR",p_tipo_codigo:"oem",p_codigo:"CI-OEM-1",
+ p_fonte_id:fonteId,p_fonte:"https://fabricante.example/catalogo/80692",p_fonte_data:"2026-10-30",p_confianca:0.4});
+ confirmar=false;assert.ok((await proporAplicacao(a,"L1",entrada) as any).erro.includes("não confirmado"));
+});
