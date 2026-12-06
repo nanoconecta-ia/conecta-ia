@@ -1372,6 +1372,7 @@ function adminPropostaMcp(admin, loja, dono, e, exigirReserva = false) {
     let identidade = null;
     return {
         from: (t)=>admin.from(t),
+        contratoAplicacaoEstruturada: ()=>identidade?.contratoAplicacao === true,
         async resolverProdutoReservado (l, sku) {
             identidade = null;
             if (l !== loja || !dono || typeof tarefa !== "string" || !uuid.test(tarefa) || typeof tentativa !== "number" || !Number.isInteger(tentativa) || tentativa < 1 || tentativa > 3) return falha("Proposta MCP exige tarefa e tentativa autorizadas.");
@@ -1392,7 +1393,8 @@ function adminPropostaMcp(admin, loja, dono, e, exigirReserva = false) {
                 identidade = {
                     id: p.id,
                     sku,
-                    bling: t.mcp_bling_id_reservado
+                    bling: t.mcp_bling_id_reservado,
+                    contratoAplicacao: r.data?.contrato_aplicacao === "meta-c2-recibo-v1"
                 };
                 return {
                     id: p.id
@@ -1415,12 +1417,26 @@ function adminPropostaMcp(admin, loja, dono, e, exigirReserva = false) {
                     message: "Proposta fora do fluxo MCP autorizado."
                 }
             };
+            if (fn === "aplicacao_propor") {
+                const estruturada = [
+                    "p_fonte_id",
+                    "p_mercado",
+                    "p_tipo_codigo",
+                    "p_versao"
+                ].some((k)=>Object.prototype.hasOwnProperty.call(args, k));
+                if (estruturada !== identidade.contratoAplicacao) return {
+                    data: null,
+                    error: {
+                        message: "Contrato de aplicação incompatível com a reserva; nenhuma proposta enviada."
+                    }
+                };
+            }
             const r = await admin.rpc("mcp_propor_reserva", {
                 p_loja: loja,
                 p_dono: dono,
                 p_tarefa: tarefa,
                 p_tentativa: tentativa,
-                p_operacao: fn,
+                p_operacao: fn === "aplicacao_propor" && identidade.contratoAplicacao ? "aplicacao_propor_meta_c2" : fn,
                 p_args: {
                     ...args,
                     p_bling_id: identidade.bling,
@@ -2265,6 +2281,67 @@ async function proporAplicacao(admin, lojaId, e) {
         erro: "Aplicação recusada por divergência com a configuração física aprovada do SKU.",
         bloqueios: confronto.bloqueios
     };
+    const desejaEstruturada = [
+        "fonte_id",
+        "mercado",
+        "tipo_codigo"
+    ].some((k)=>Object.prototype.hasOwnProperty.call(e, k)) || !!admin.resolverProdutoReservado && Object.prototype.hasOwnProperty.call(e, "versao");
+    const estruturada = admin.contratoAplicacaoEstruturada?.() === true;
+    if (desejaEstruturada && !estruturada) return {
+        erro: "Contrato C2 indisponível na reserva; aplicação não enviada."
+    };
+    if (estruturada) {
+        const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const exato = (x, max)=>typeof x === "string" && x.length > 0 && x === x.trim() && x.length <= max && !/[\x00-\x1f\x7f]/.test(x);
+        const localizador = fonte.url ?? fonte.documento;
+        if (typeof e.fonte_id !== "string" || !uuid.test(e.fonte_id) || e.mercado !== "BR" || e.tipo_codigo !== "oem" || !exato(e.marca_veiculo, 60) || !exato(e.modelo, 80) || !exato(e.motorizacao, 60) || !exato(e.versao, 80) || !exato(e.codigo_conferido, 80) || !v.regime || proposta.base !== "versao_do_veiculo" || ![
+            "catalogo_fabricante",
+            "manual_montadora",
+            "cruzamento_codigo_oem"
+        ].includes(fonte.tipo) || !localizador || !exato(e.fonte_data, 10) || e.fonte_url != null && !exato(e.fonte_url, 600) || e.fonte_documento != null && !exato(e.fonte_documento, 400) || e.fonte != null && !exato(e.fonte, 400) || e.fonte_url != null && e.fonte_documento != null || e.em_producao != null && typeof e.em_producao !== "boolean" || e.confianca != null && conf(e.confianca) == null) return {
+            erro: "Evidência C2 incompleta ou inválida: versão individual, OEM, fonte primária registrada e mercado BR obrigatórios."
+        };
+        const nivel = confronto.estado === "coerente" ? r.nivel : "hipotese";
+        const limite = nivel === "confirmavel" ? 0.7 : 0.4;
+        const pedida = conf(e.confianca);
+        const { data, error } = await admin.rpc("aplicacao_propor", {
+            p_loja: lojaId,
+            p_produto: produtoId,
+            p_marca: v.marca,
+            p_modelo: v.modelo,
+            p_versao: v.versao,
+            p_motorizacao: v.motor,
+            p_ano_inicial: ini,
+            p_ano_final: fim,
+            p_em_producao: v.em_producao === true,
+            p_tipo_ano: v.tipo_ano,
+            p_regime: v.regime,
+            p_base: proposta.base,
+            p_mercado: "BR",
+            p_tipo_codigo: "oem",
+            p_codigo: fonte.codigo_conferido,
+            p_fonte_id: e.fonte_id,
+            p_fonte: localizador,
+            p_fonte_data: fonte.data,
+            p_confianca: pedida == null ? limite : Math.min(pedida, limite)
+        });
+        if (error || data?.ok !== true || typeof data.aplicacao_id !== "string" || !uuid.test(data.aplicacao_id)) return {
+            erro: "Registro C2 não confirmado; consulte o histórico da tarefa."
+        };
+        return {
+            ok: true,
+            status: "a_confirmar",
+            aplicacao_id: data.aplicacao_id,
+            repetida: data.repetida === true,
+            nivel,
+            avisos: [
+                ...r.avisos,
+                ...confronto.estado === "indeterminado" ? [
+                    "Confronto físico pendente: " + confronto.ausencias.join(", ")
+                ] : []
+            ]
+        };
+    }
     const resumoFonte = [
         fonte.tipo,
         fonte.url ?? fonte.documento,
@@ -3746,10 +3823,11 @@ const FERRAMENTAS_CONECTOR = [
         estado: "ativa",
         exposicao: somenteMcp
     }),
-    proposta("conecta.aplicacao.propor", "engenharia", "Propõe a aplicação de UMA versão de veículo (marca, modelo, motor, anos com tipo_ano) com base e fonte (tipo, URL ou documento, data). Só o motor ou só o modelo é recusado; só uma pessoa aprova.", obj({
+    proposta("conecta.aplicacao.propor", "engenharia", "Propõe a aplicação de UMA versão de veículo (marca, modelo, motor, anos com tipo_ano) com base e fonte (tipo, URL ou documento, data). Só o motor ou só o modelo é recusado; só uma pessoa aprova. No contrato C2 da reserva, informe versão, fonte_id registrada, mercado BR, tipo_codigo OEM e código conferido, além dos demais campos; sem contrato C2 o novo formato é recusado.", obj({
         ...reservaProposta,
         marca_veiculo: txt(),
         modelo: txt(),
+        versao: txt("Versão individual do veículo", 80),
         motorizacao: txt(),
         ano_inicial: {
             type: "integer"
@@ -3776,6 +3854,19 @@ const FERRAMENTAS_CONECTOR = [
             type: "string",
             enum: [
                 ...BASES
+            ]
+        },
+        fonte_id: uuid,
+        mercado: {
+            type: "string",
+            enum: [
+                "BR"
+            ]
+        },
+        tipo_codigo: {
+            type: "string",
+            enum: [
+                "oem"
             ]
         },
         fonte_tipo: {
