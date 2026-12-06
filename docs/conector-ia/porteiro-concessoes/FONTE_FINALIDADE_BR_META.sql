@@ -47,6 +47,19 @@ begin
  when p_canal='recall' and f.tipo in ('outra','boletim_servico') and v_host in ('www.gov.br','dados.transportes.gov.br','portaliq.mdic.gov.br')
   and (v_host<>'www.gov.br' or f.url like 'https://www.gov.br/pt-br/servicos/realizar-consulta-sobre-recall-de-veiculos%' or f.url like 'https://www.gov.br/transportes/%')
   and p_fato='campanha_seguranca' then 'alerta_seguranca_a_conferir'
+ -- Demanda, identificadores externos e dados licenciados não provam BOM.
+ when p_canal='fenabrave' and f.tipo='outra' and v_host in ('www.fenabrave.org.br','fenabrave.org.br')
+  and p_fato='estatistica_emplacamentos' then 'estatistica_agregada'
+ when p_canal='fipe' and f.tipo='outra' and v_host in ('fipe.org.br','www.fipe.org.br','veiculos.fipe.org.br')
+  and p_fato in ('identificador_comercial_veiculo','ano_modelo') then 'identidade_veicular_a_conferir'
+ when p_canal='tecdoc' and f.tipo='base_licenciada' and f.licenciada
+  and p_fato in ('identificador_veicular_externo','aplicacao_peca','referencia_cruzada') then 'base_tecnica_licenciada_a_atestar'
+ when p_canal='aces' and f.tipo='base_licenciada' and f.licenciada
+  and p_fato in ('identificador_veicular_externo','aplicacao_peca') then 'base_tecnica_licenciada_a_atestar'
+ when p_canal='pies' and f.tipo='base_licenciada' and f.licenciada
+  and p_fato in ('identidade_gtin','codigo_fabricante','especificacao_peca','classificacao_produto') then 'dados_produto_licenciados_a_conferir'
+ when p_canal in ('jato','molicar','kbb') and f.tipo='base_licenciada' and f.licenciada
+  and p_fato in ('identificador_comercial_veiculo','ficha_tecnica','ano_modelo') then 'identidade_veicular_licenciada_a_conferir'
  when p_canal='imprensa' and f.tipo='outra' and p_fato in ('cronologia_comercial','ficha_tecnica','configuracao_testada') then 'corroboracao_editorial'
  when p_canal='epc_oem' and f.tipo in ('epc','catalogo_montadora','boletim_servico') and p_fato in ('referencia_oem','aplicacao_peca') then 'tecnica_a_atestar'
  when p_canal='fabricante' and f.tipo='doc_fabricante_componente' and p_fato in ('codigo_fabricante','aplicacao_peca','especificacao_peca') then 'tecnica_a_atestar'
