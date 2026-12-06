@@ -244,6 +244,42 @@ try{
  // Fixture explícita: não copiar campos do candidato na rotina produtiva.
  admin("update public.produto_aplicacoes set nano_geracao_veicular='G1',nano_emissao='Euro 5',nano_mercado='BR',nano_tipo_ano='ano_modelo_crlv' where id in ('"+app124+"','"+app124b+"');");
 
+ // META: mesma aplicação e fatos atestados, duas fontes usadas nas cinco relações.
+ // Fixture alternativa em transação revertida, sem alterar arestas aprovadas existentes.
+ admin(readFileSync("docs/conector-ia/porteiro-concessoes/GRAFO_MULTIEVIDENCIA_META.sql","utf8"));
+ const gm=Object.fromEntries(["montadora","modelo","geracao","versao","familia","motor","peca","ponte","aresta"].map((x,i)=>[x,"fb657000-0000-0000-0000-00000000000"+(i+1)]));
+ const mq=x=>"'"+String(x).replaceAll("'","''")+"'";
+ const mcall=(app=app124,es=[e2,e3],loja=L)=>"select nano_lifecycle_interno.meta_conferir_grafo_duas_fontes("+[loja,I,X,1,1,app,JSON.stringify(es)].map(mq).join(",")+")::text;";
+ const audMeta=sql=>"set local session authorization nano_e2e_auditor; set local role nano_lifecycle_auditoria;\n"+sql+"\nreset role; reset session authorization;\n";
+ const metaFixture=[
+ "insert into public.montadoras(id,nome) values ("+[gm.montadora,"Marca teste"].map(mq).join(",")+");",
+ "insert into public.modelos(id,montadora_id,nome,categoria) values ("+[gm.modelo,gm.montadora,"Modelo teste","utilitario"].map(mq).join(",")+");",
+ "insert into public.geracoes(id,modelo_id,ordem,codigo_interno) values ("+[gm.geracao,gm.modelo,1,"G1"].map(mq).join(",")+");",
+ "insert into public.versoes(id,geracao_id,mercado,nome_comercial) values ("+[gm.versao,gm.geracao,"BR","Versão META"].map(mq).join(",")+");",
+ "insert into public.familias_motor(id,nome) values ("+[gm.familia,"Família META"].map(mq).join(",")+");",
+ "insert into public.motores(id,familia_id,codigo,sistema_emissoes,fonte_id,status) values ("+[gm.motor,gm.familia,"M1","Euro 5",fonteGlobal2,"aprovado"].map(mq).join(",")+");",
+ "insert into public.versao_motor(versao_id,motor_id,periodo_inicio,periodo_fim,fonte_id,status) values ("+[gm.versao,gm.motor,2014,2016,fonteGlobal2,"aprovado"].map(mq).join(",")+");",
+ "insert into public.pecas_ref(id,classe,montadora_id,codigo,fonte_id,verificado_em,status) values ("+[gm.peca,"genuina",gm.montadora,fato.oem,fonteGlobal2].map(mq).join(",")+",now(),'aprovado');",
+ "insert into public.produto_pecas_ref(id,loja_id,produto_id,peca_id,relacao,fonte_id,verificado_em,status) values ("+[gm.ponte,L,P,gm.peca,"e_esta_peca",fonteGlobal3].map(mq).join(",")+",now(),'aprovado');",
+ "insert into public.pecas_aplicacoes_tecnicas(id,peca_id,versao_id,motor_id,mercado,periodo_inicio,periodo_fim,fonte_id,verificado_em,status) values ("+[gm.aresta,gm.peca,gm.versao,gm.motor,"BR",2014,2016,fonteGlobal2].map(mq).join(",")+",now(),'aprovado');",
+ "update public.produto_aplicacoes set nano_versao_id="+mq(gm.versao)+",nano_motor_id="+mq(gm.motor)+",nano_produto_peca_ref_id="+mq(gm.ponte)+",nano_peca_aplicacao_id="+mq(gm.aresta)+" where id in ("+mq(app124)+","+mq(app124b)+");"
+ ].join("\n");
+ const metaResults=admin("begin;\n"+metaFixture+"\n"+
+ audMeta(mcall()+mcall(app124,[e3,e2])+mcall(app124b)+mcall(app124,[e1,e2])+mcall(app124,[e2,e3],"00000000-0000-0000-0000-000000000001"))+
+ "update public.produto_pecas_ref set fonte_id="+mq(fonteGlobal2)+" where id="+mq(gm.ponte)+";\n"+audMeta(mcall())+
+ "update public.produto_pecas_ref set fonte_id="+mq(fonteGlobal3)+" where id="+mq(gm.ponte)+";\n"+
+ "update public.fontes set nano_documento_sha256='"+hash2+"' where id="+mq(fonteGlobal3)+";\n"+audMeta(mcall())+
+ "update public.fontes set nano_documento_sha256='"+hash3+"' where id="+mq(fonteGlobal3)+";\n"+
+ "update nano_lifecycle_interno.fontes_documentais set autorizada=false where loja_id="+mq(L)+" and id="+mq(fonteGlobal3)+";\n"+audMeta(mcall())+
+ "update nano_lifecycle_interno.fontes_documentais set autorizada=true where loja_id="+mq(L)+" and id="+mq(fonteGlobal3)+";\n"+audMeta(mcall())+
+ "rollback;").split("\n").map(JSON.parse);
+ assert.deepEqual(metaResults.map(x=>x.estado),["cobertura_documental_conferida","cobertura_documental_conferida","retida","retida","retida","retida","retida","retida","cobertura_documental_conferida"]);
+ assert.ok(metaResults.every(x=>x.homologada===false));
+ assert.equal(admin("select count(*) from public.pecas_ref where id="+mq(gm.peca)+";"),"0");
+ assert.equal(admin("select count(*) from nano_lifecycle_interno.conferencias_gate where loja_id="+mq(L)+";"),"1");
+ for(const sig of ["meta_snapshot_arestas(uuid,uuid,jsonb,jsonb)","meta_cobertura_arestas(uuid,uuid,uuid,bigint,integer,uuid,jsonb)","meta_conferir_grafo_duas_fontes(uuid,uuid,uuid,bigint,integer,uuid,jsonb)"])
+  for(const papel of ["anon","authenticated","service_role","nano_lifecycle_produtor"])assert.equal(admin("select has_function_privilege("+mq(papel)+","+mq("nano_lifecycle_interno."+sig)+",'execute');"),"f");
+ console.log("ok: META grafo multievidência: cinco relações, dois UUIDs atestados, aplicação divergente, fonte ausente/revogada, rollback e nenhuma homologação");
  // Grafo global sintético do CI, com IDs explícitos.
  const g126=Object.fromEntries(["fonte","montadora","modelo","geracao","versao","familia","motor"].map((x,i)=>[x,"fb126000-0000-0000-0000-00000000000"+(i+1)]));
  admin("begin; insert into public.fontes(id,tipo,titulo,documento,mercado,nano_documento_sha256) values ('"+g126.fonte+"','catalogo_montadora','Fixture CAT-126','Documento sintético CI','BR','"+hash+"'); insert into public.montadoras(id,nome) values ('"+g126.montadora+"','Marca teste'); insert into public.modelos(id,montadora_id,nome,categoria) values ('"+g126.modelo+"','"+g126.montadora+"','Modelo teste','utilitario'); insert into public.geracoes(id,modelo_id,ordem,codigo_interno) values ('"+g126.geracao+"','"+g126.modelo+"',1,'G1'); insert into public.versoes(id,geracao_id,mercado,nome_comercial) values ('"+g126.versao+"','"+g126.geracao+"','BR','Versão CI 126'); insert into public.familias_motor(id,nome) values ('"+g126.familia+"','Família CI 126'); insert into public.motores(id,familia_id,codigo,sistema_emissoes,fonte_id,status) values ('"+g126.motor+"','"+g126.familia+"','M1','Euro 5','"+g126.fonte+"','aprovado'); insert into public.versao_motor(versao_id,motor_id,periodo_inicio,periodo_fim,fonte_id,status) values ('"+g126.versao+"','"+g126.motor+"',2014,2016,'"+g126.fonte+"','aprovado'); update public.produto_aplicacoes set nano_versao_id='"+g126.versao+"',nano_motor_id='"+g126.motor+"' where id in ('"+app124+"','"+app124b+"'); commit;");
