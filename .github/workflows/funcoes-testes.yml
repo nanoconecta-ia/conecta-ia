@@ -54,6 +54,14 @@ jobs:
           bash supabase/tests/mcp_reserva_individual_concorrencia.sh
       - name: Aplicar todas as migrations e executar suite SQL efetiva
         run: bash supabase/tests/rodar_local.sh
+      - name: Provar manifesto tipografico auditavel exclusivamente no CI
+        env:
+          PGDATABASE: conecta_teste
+        run: |
+          set -euo pipefail
+          test "$GITHUB_ACTIONS" = true
+          test "$PGHOST" = localhost
+          psql -Xq -v ON_ERROR_STOP=1 -f docs/conector-ia/porteiro-concessoes/META_TIPOGRAFIA_MANIFESTO_CI.sql
       - name: Provar reversao e reaplicacao da identidade Bling em banco descartavel
         env:
           PGDATABASE: conecta_teste
