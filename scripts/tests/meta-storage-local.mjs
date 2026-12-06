@@ -25,7 +25,7 @@ const bucket="agente-anexos";
 const bytes=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lP0AAAAASUVORK5CYII=","base64");
 const sha=createHash("sha256").update(bytes).digest("hex");
 const info={sha256:sha,bytes:bytes.length,mime:"image/png",largura_px:1,altura_px:1,url_final:"https://example.invalid/original.png",avisos:[]};
-let fase="inicio", limpeza=[];
+let fase="inicio", limpeza=[], preservarHistorico=false;
 async function usuario(papel,loja){
  const email="meta-"+randomUUID()+"@example.test",password=randomUUID()+"A1!";
  const u=ok(await admin.auth.admin.createUser({email,password,email_confirm:true}),"criar usuário sintético").user.id;
@@ -48,7 +48,25 @@ try{
  ok(await admin.from("produtos").insert([{id:p,loja_id:l,bling_id:"META-STORAGE-ATIVO",sku,nome:"Fixture",situacao:"A",publicado:false},{id:hist,loja_id:l,bling_id:"META-STORAGE-HIST",sku,nome:"Histórico",situacao:"E",publicado:false}]),"identidade e histórico");
  ok(await admin.from("loja_mcp_chaves").insert({id:k,loja_id:l,nome:"Fixture local",hash_chave:createHash("sha256").update(k).digest("hex"),escopos:["propor"],criada_por:owner.u,expira_em:new Date(Date.now()+3600000).toISOString()}),"credencial local");
  ok(await admin.from("enriquecimento_tarefas").insert({id:t,loja_id:l,produto_id:p,tipo:"mcp:cadastro",mcp_agente_autorizado:dono,mcp_autorizado_por:owner.u,mcp_autorizado_em:new Date().toISOString()}),"tarefa local");
- const reserva=ok(await admin.rpc("mcp_reservar_tarefa_individual",{p_loja:l,p_dono:dono,p_tarefa:t,p_produto:p,p_sku:sku}),"reserva local");
+ // A tarefa legada é insuficiente depois do P2. Provar recusa antes do consentimento.
+ const argsReserva={p_loja:l,p_dono:dono,p_tarefa:t,p_produto:p,p_sku:sku};
+ const legado=ok(await admin.rpc("mcp_reservar_tarefa_individual",argsReserva),"contraprova sem concessão");
+ assert.equal(legado.ok,undefined);
+ assert.match(legado.erro,/Concessão específica ausente/);
+ const previa=ok(await admin.rpc("mcp_concessao_previa",{p_loja:l,p_usuario:owner.u,p_agente:dono,p_produtos:[p]}),"prévia real P2");
+ assert.equal(previa.ok,true);assert.equal(previa.tarefas.length,1);assert.equal(previa.ignoradas.length,0);
+ assert.equal(previa.tarefas[0].tarefa_id,t);assert.equal(previa.tarefas[0].produto_id,p);
+ // RPCs de concessão não são uma superfície diretamente acessível ao navegador.
+ for(const cliente of [anon,outsider.cliente,editor.cliente,owner.cliente]){
+  const negada=await cliente.rpc("mcp_concessao_confirmar",{p_loja:l,p_usuario:owner.u,p_agente:dono,p_prev:previa.tarefas,p_campos:["midia:foto","midia:banner"],p_limite:1,p_minutos:15});
+  assert.ok(negada.error,"concessão direta sem service_role deve ser recusada");
+ }
+ // A partir da confirmação, inclusive se a resposta se perder, o histórico
+ // fica no stack descartável. Não apagar concessões/lojas para satisfazer cleanup.
+ preservarHistorico=true;
+ const concessao=ok(await admin.rpc("mcp_concessao_confirmar",{p_loja:l,p_usuario:owner.u,p_agente:dono,p_prev:previa.tarefas,p_campos:["midia:foto","midia:banner"],p_limite:1,p_minutos:15}),"concessão explícita de mídia");
+ assert.equal(concessao.ok,true);assert.ok(concessao.concessao_id);
+ const reserva=ok(await admin.rpc("mcp_reservar_tarefa_individual",argsReserva),"reserva local com concessão");
  assert.equal(reserva.ok,true);assert.equal(reserva.tentativa,1);
  const e={sku,produto_id:p,bling_id:"META-STORAGE-ATIVO",tarefa_id:t,tentativa:1,origem:"Fixture sintética",file:{download_url:"https://example.invalid/fixture?sig=nao-registrar",file_id:"file_fixture",mime_type:"image/png"}};
  let pausar=false;
@@ -94,10 +112,16 @@ try{
  console.log("ok META Storage: conclusão conta exatamente dois rascunhos, sem homologar cadastro");
 }catch(e){console.error("FALHOU META Storage na fase "+fase);throw e}
 finally{
- // Limpar apenas IDs/caminhos sintéticos desta execução. O job sempre descarta o stack.
+ // O workflow sempre descarta o stack local com stop --no-backup.
+ // Preservar íntegro o histórico autorizado; não contornar RESTRICT.
+ if(preservarHistorico){
+  console.log("META Storage: histórico preservado até descarte integral do stack local");
+ }else{
+  // Limpar apenas IDs/caminhos sintéticos desta execução. O job sempre descarta o stack.
  if(caminhos.size){const r=await admin.storage.from(bucket).remove([...caminhos]);if(r.error)limpeza.push("objetos")}
  const r=await admin.from("conecta_midia_pendentes").delete().eq("loja_id",l);if(r.error)limpeza.push("midia");
  const lojas=await admin.from("lojas").delete().in("id",[l,outra]);if(lojas.error)limpeza.push("lojas");
  for(const u of usuarios){const r=await admin.auth.admin.deleteUser(u);if(r.error)limpeza.push("usuarios")}
  if(limpeza.length)throw Error("Limpeza local não confirmada: "+limpeza.join(","));
+ }
 }
