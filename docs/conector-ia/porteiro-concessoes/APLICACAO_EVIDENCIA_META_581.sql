@@ -28,6 +28,9 @@ begin
  or ((p_args->>'p_fonte') is distinct from f.url and (p_args->>'p_fonte') is distinct from f.documento) then
   return jsonb_build_object('erro','fonte_primaria_br_invalida');
  end if;
+ if p_args ? 'p_em_producao' and jsonb_typeof(p_args->'p_em_producao') is distinct from 'boolean' then
+  return jsonb_build_object('erro','anos_data_ou_confianca_invalidos');
+ end if;
  if jsonb_typeof(p_args->'p_ano_inicial') is distinct from 'number' or (p_args->>'p_ano_inicial') !~ '^[0-9]{4}$'
  or (p_args->>'p_ano_final' is not null and (jsonb_typeof(p_args->'p_ano_final') is distinct from 'number' or (p_args->>'p_ano_final') !~ '^[0-9]{4}$'))
  or (p_args->>'p_ano_final' is null and p_args->'p_em_producao' is distinct from 'true'::jsonb)
