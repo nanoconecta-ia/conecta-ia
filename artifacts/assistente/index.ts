@@ -10915,6 +10915,7 @@ const { CONSULTAR_PRODUTO: CONSULTAR_PRODUTO, consultarProduto: consultarProduto
 const { gerarFichaSemLLM: gerarFichaSemLLM } = __m65;
 const { planejarComandoEngenharia: planejarComandoEngenharia, ferramentasComando: ferramentasComando, instrucaoComando: instrucaoComando } = __m71;
 const { executarFerramenta: executarFerramenta, FERRAMENTAS: FERRAMENTAS, SISTEMA: SISTEMA } = __m13;
+const { ALIASES_ASSISTENTE: ALIASES_ASSISTENTE, politicaDoAssistente: politicaDoAssistente } = __m49;
 const { configSearxngOuNulo: configSearxngOuNulo } = __m7;
 const { configFirecrawlDaLoja: configFirecrawlDaLoja } = __m4;
 const { dadosSupabase: dadosSupabase } = __m50;
@@ -11496,6 +11497,10 @@ async function atenderChat(c, ctx) {
             executar: async (nome, entrada)=>{
                 const t0 = Date.now();
                 try {
+                    {
+                        const polChat = politicaDoAssistente(nome);
+                        if (nome in ALIASES_ASSISTENTE && polChat.decisao !== "permitida") throw new Error(`Ferramenta indisponível agora (${polChat.motivo}).`);
+                    }
                     if (permitidasEngenharia && !permitidasEngenharia.includes(nome)) throw new Error("Ferramenta fora do escopo de engenharia.");
                     if (!permitidasEngenharia && (!ativo("chat_consulta_bling") || prov === PROVEDOR_FREE && !FERRAMENTAS_FREE.includes(nome) || nome !== CONSULTAR_PRODUTO.name && !FERRAMENTAS_PROPOSTA_BLING.includes(nome) && !FERRAMENTAS_PESQUISA.includes(nome) && !FERRAMENTAS_CATALOGO.includes(nome))) throw new Error("Ferramenta não permitida.");
                     if (nome !== CONSULTAR_PRODUTO.name) {
