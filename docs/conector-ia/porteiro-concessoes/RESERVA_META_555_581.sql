@@ -31,6 +31,7 @@ declare
  instante timestamptz;
  concessao uuid;
  limite_concessao timestamptz;
+ limite_credencial timestamptz;
  prazo timestamptz;
  cred_id uuid;
  usuario uuid;
@@ -71,12 +72,12 @@ begin
  perform 1 from public.lojas where id=p_loja and ativa for share;
  if not found then return jsonb_build_object('erro','Loja indisponível.'); end if;
  if split_part(p_dono,':',1)='mcp' then
-  select criada_por into usuario from public.loja_mcp_chaves
+  select criada_por, expira_em into usuario, limite_credencial from public.loja_mcp_chaves
    where id=cred_id and loja_id=p_loja and revogada_em is null
      and expira_em>clock_timestamp() and 'propor'=any(escopos) for share;
   if not found then return jsonb_build_object('erro','Credencial MCP inválida ou revogada.'); end if;
  else
-  select usuario_id,dispositivo_id into usuario,dispositivo from public.pair_sessoes
+  select usuario_id,dispositivo_id,least(expira_em,limite_ate) into usuario,dispositivo,limite_credencial from public.pair_sessoes
    where id=cred_id and loja_id=p_loja and recurso='conector-mcp'
      and oauth_cliente_hash is not null and revogado_em is null
      and expira_em>clock_timestamp() and limite_ate>clock_timestamp()
@@ -92,20 +93,21 @@ begin
  concessao:=private.mcp_concessao_vigente(p_loja,p_dono,p_tarefa,p_produto,null);
  if concessao is null then return jsonb_build_object('erro','Concessão específica ausente, expirada ou revogada.'); end if;
  if exists(select 1 from public.produtos q where q.loja_id=p_loja and q.id<>p_produto and
- (q.bling_id=p.bling_id or (q.situacao='A' and (upper(btrim(q.sku))=upper(btrim(p.sku)) or (private.mcp_gtin_valido(p.gtin) and btrim(q.gtin)=btrim(p.gtin)))))) then
+ (q.bling_id=p.bling_id or (q.situacao='A' and (upper(btrim(q.sku))=upper(btrim(p.sku)) or (private.mcp_gtin_valido(p.gtin) and private.mcp_gtin_valido(q.gtin) and lpad(btrim(q.gtin),14,'0')=lpad(btrim(p.gtin),14,'0')))))) then
   return jsonb_build_object('erro','Identidade física duplicada no espelho.'); end if;
  select valido_ate into limite_concessao from private.mcp_concessoes where id=concessao;
  instante:=clock_timestamp();
  if limite_concessao is null or limite_concessao<=instante then return jsonb_build_object('erro','Concessão expirada.'); end if;
+ if limite_credencial is null or limite_credencial<=instante then return jsonb_build_object('erro','Credencial expirada.'); end if;
  if p_tentativa is null and not private.mcp_concessao_cota(concessao,p_produto) then return jsonb_build_object('erro','Limite diário atingido.'); end if;
  if exists(select 1 from public.enriquecimento_tarefas where loja_id=p_loja and id<>p_tarefa and status='reivindicada' and (lease_ate is null or lease_ate>instante) and (tipo='mcp:cadastro' or tipo like 'mcp:cadastro:%')) then
   return jsonb_build_object('erro','Loja possui outra reserva MCP vigente; aguarde encerramento.');
  end if;
  if t.status='reivindicada' and t.lease_por=p_dono and t.lease_ate>instante then
-  if t.lease_ate>limite_concessao then return jsonb_build_object('erro','Reserva excede concessão vigente.'); end if;
+  if t.lease_ate>least(limite_concessao,limite_credencial) then return jsonb_build_object('erro','Reserva excede concessão ou credencial vigente.'); end if;
   prazo:=t.lease_ate;
  elsif p_tentativa is null and t.tentativas<3 and (t.status='na_fila' or (t.status='reivindicada' and t.lease_ate<=instante)) then
-  prazo:=least(instante+interval '30 minutes',limite_concessao);
+  prazo:=least(instante+interval '30 minutes',limite_concessao,limite_credencial);
   update public.enriquecimento_tarefas set status='reivindicada',lease_por=p_dono,lease_ate=prazo,tentativas=tentativas+1,mcp_sku_reservado=p.sku,mcp_bling_id_reservado=p.bling_id::text
   where id=t.id and loja_id=p_loja and produto_id=p_produto returning * into t;
  else
