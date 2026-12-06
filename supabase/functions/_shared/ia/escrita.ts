@@ -146,7 +146,7 @@ export async function proporAplicacao(admin: AdminRpc, lojaId: string, e: Record
   };
   // Contrato C2 só é negociado pelo adaptador após confirmar a reserva no banco.
   // Campos adicionais nunca são descartados silenciosamente no contrato legado.
-  const desejaEstruturada=["fonte_id","mercado","tipo_codigo"].some(k=>Object.hasOwn(e,k));
+  const desejaEstruturada=["fonte_id","mercado","tipo_codigo"].some(k=>Object.prototype.hasOwnProperty.call(e,k));
   const estruturada=admin.contratoAplicacaoEstruturada?.()===true;
   if(desejaEstruturada&&!estruturada)return {erro:"Contrato C2 indisponível na reserva; aplicação não enviada."};
   if(estruturada){
@@ -176,7 +176,7 @@ export async function proporAplicacao(admin: AdminRpc, lojaId: string, e: Record
     });
     if(error||data?.ok!==true||typeof data.aplicacao_id!=="string"||!uuid.test(data.aplicacao_id))
       return {erro:"Registro C2 não confirmado; consulte o histórico da tarefa."};
-    return {ok:true,status:"a_confirmar",aplicacao_id:data.aplicacao_id,repetida:data.repetida===true,nivel,avisos:r.avisos};
+    return {ok:true,status:"a_confirmar",aplicacao_id:data.aplicacao_id,repetida:data.repetida===true,nivel,avisos:[...r.avisos,...(confronto.estado==="indeterminado"?["Confronto físico pendente: "+confronto.ausencias.join(", ")]:[])]};
   }
   const resumoFonte = [fonte.tipo, fonte.url ?? fonte.documento, fonte.data, `ano=${v.tipo_ano}`, `marca=${v.marca}`, v.regime ? `regime=${v.regime}` : null, fonte.codigo_conferido ? `codigo=${fonte.codigo_conferido}` : null, `base=${proposta.base}`].filter(Boolean).join(" | ").slice(0, 400);
   // Fonte forte sem confronto fisico completo ainda e hipotese: aguarda prova do SKU.
