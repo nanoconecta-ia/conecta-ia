@@ -1,0 +1,33 @@
+name: META - Sanitizador tipografico descartavel
+on:
+  push:
+    branches: [gpt/meta-concessao-testes-reconciliacao-20261206]
+  pull_request:
+    paths: ['scripts/tests/meta-fontes-sanitizador-ci.mjs', 'supabase/functions/_shared/fontes_web_preflight*', '.github/workflows/meta-fontes-sanitizador.yml']
+permissions:
+  contents: read
+jobs:
+  ots:
+    if: github.event.pull_request.number == 581 || (github.event_name == 'push' && github.ref == 'refs/heads/gpt/meta-concessao-testes-reconciliacao-20261206')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Instalar ferramentas de teste com versao fixada
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends opentype-sanitizer=8.2.1+dfsg-2 woff2=1.0.2-2build1 fonts-dejavu-core=2.37-8
+          dpkg-query -W opentype-sanitizer woff2 fonts-dejavu-core
+          test -x /usr/bin/ots-sanitize
+          test -x /usr/bin/woff2_compress
+          test -x /usr/bin/fc-query
+          test -f /usr/share/doc/fonts-dejavu-core/copyright
+      - name: Executar prova OTS sem credenciais ou arquivos do lojista
+        env:
+          META_FONTES_CI: '1'
+        run: node --experimental-strip-types scripts/tests/meta-fontes-sanitizador-ci.mjs
