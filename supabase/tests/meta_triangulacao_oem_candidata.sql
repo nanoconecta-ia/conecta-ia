@@ -65,5 +65,25 @@ begin
  if exists(select 1 from public.ref_cruzada where origem_peca_id=a or destino_peca_id=b) then raise exception 'Grafo alterado';end if;
  if has_function_privilege('anon','private.meta_dossie_triangular_oem(uuid,uuid,jsonb)','execute') or has_function_privilege('authenticated','private.meta_dossie_triangular_oem(uuid,uuid,jsonb)','execute') then raise exception 'Função exposta';end if;
  raise notice 'ok META triangulação: grafo não gravado e acesso direto negado';
+ -- Dossiê agora precisa corresponder a uma aresta realmente registrada e
+ -- ao fabricante exato, sem transferir aplicação nem homologar equivalência.
+ update public.pecas_ref set fonte_id='fa656000-0000-0000-0000-000000000011' where id=a;
+ update public.pecas_ref set fonte_id='fa656000-0000-0000-0000-000000000012' where id in (b,c);
+ insert into public.ref_cruzada(id,origem_peca_id,destino_peca_id,tipo,mercado,fonte_id) values
+ ('fa656000-0000-0000-0000-000000000021',a,b,'referencia_cruzada','BR','fa656000-0000-0000-0000-000000000012'),
+ ('fa656000-0000-0000-0000-000000000022',b,c,'referencia_cruzada','BR','fa656000-0000-0000-0000-000000000012');
+ r:=private.meta_referencia_direta_dossie('fa656000-0000-0000-0000-000000000021',a,b,f,ev);
+ if r->>'estado' is distinct from 'referencia_direta_a_confirmar' or r->>'fabricante_id' is distinct from f::text
+ or r->>'equivalencia_comprovada' is distinct from 'false' or r->>'aplicacao_transferida' is distinct from 'false'
+ or r->>'aprovacao_automatica' is distinct from 'false' then raise exception 'Vínculo direto inesperado: %',r;end if;
+ if private.meta_referencia_direta_dossie('fa656000-0000-0000-0000-000000000021',a,b,m,ev)->>'estado' is distinct from 'fabricante_ou_peca_nao_conferido' then raise exception 'Fabricante alheio aceito';end if;
+ if private.meta_referencia_direta_dossie('fa656000-0000-0000-0000-000000000022',a,c,f,ev)->>'estado' is distinct from 'aresta_direta_nao_conferida' then raise exception 'Transitividade aceita';end if;
+ if private.meta_referencia_direta_dossie('fa656000-0000-0000-0000-000000000021',a,b,f,conflito)->>'estado' is distinct from 'evidencia_da_aresta_incompleta' then raise exception 'Conflito aceito';end if;
+ update public.ref_cruzada set fonte_id='fa656000-0000-0000-0000-000000000013' where id='fa656000-0000-0000-0000-000000000021';
+ if private.meta_referencia_direta_dossie('fa656000-0000-0000-0000-000000000021',a,b,f,ev)->>'estado' is distinct from 'evidencia_da_aresta_incompleta' then raise exception 'Fonte comercial virou prova da aresta';end if;
+ if (select count(*) from public.ref_cruzada where origem_peca_id in (a,b) and status='a_confirmar')<>2 then raise exception 'Arestas alteradas pela conferência';end if;
+ if has_function_privilege('anon','private.meta_referencia_direta_dossie(uuid,uuid,uuid,uuid,jsonb)','execute') or has_function_privilege('authenticated','private.meta_referencia_direta_dossie(uuid,uuid,uuid,uuid,jsonb)','execute') then raise exception 'Função exposta';end if;
+ raise notice 'ok META referência direta: aresta real, fabricante exato, fonte técnica, sem transitividade ou homologação';
+
 end $teste$;
 rollback;
