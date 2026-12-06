@@ -1,7 +1,22 @@
 \set ON_ERROR_STOP on
 do $$begin if current_database() not in ('conecta_teste','ci_tudo') then raise exception 'Banco descartável obrigatório';end if;end$$;
 begin;
-\ir ../../docs/conector-ia/porteiro-concessoes/TRIANGULACAO_OEM_META.sql
+-- META P1: funções EFETIVAS no schema por 20261206100000_meta_p1_inteligencia_automotiva_efetiva.sql.
+do $efetiva$
+declare f text;
+begin
+ foreach f in array array[
+  'private.meta_dossie_triangular_oem(uuid,uuid,jsonb)',
+  'private.meta_referencia_direta_dossie(uuid,uuid,uuid,uuid,jsonb)'
+ ] loop
+  if to_regprocedure(f) is null then
+   raise exception 'FALHOU: % não está efetiva no schema (migration P1 ausente)', f;
+  end if;
+  if has_function_privilege('anon',f,'EXECUTE') or has_function_privilege('authenticated',f,'EXECUTE') then
+   raise exception 'FALHOU: % exposta a anon/authenticated', f;
+  end if;
+ end loop;
+end$efetiva$;
 do $teste$
 declare
  a uuid:='fa656000-0000-0000-0000-000000000001'; b uuid:='fa656000-0000-0000-0000-000000000002'; c uuid:='fa656000-0000-0000-0000-000000000003';

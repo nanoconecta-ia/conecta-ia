@@ -1,7 +1,16 @@
 \set ON_ERROR_STOP on
 do $$begin if current_database() not in ('conecta_teste','ci_tudo') then raise exception 'Banco descartável obrigatório';end if;end$$;
 begin;
-\ir ../../docs/conector-ia/porteiro-concessoes/CONTEXTO_VEICULAR_BR_META.sql
+-- META P1: função EFETIVA no schema por 20261206100000_meta_p1_inteligencia_automotiva_efetiva.sql.
+do $efetiva$begin
+ if to_regprocedure('private.meta_contexto_veicular_br(uuid,uuid,uuid,uuid,jsonb)') is null then
+  raise exception 'FALHOU: private.meta_contexto_veicular_br não está efetiva no schema (migration P1 ausente)';
+ end if;
+ if has_function_privilege('anon','private.meta_contexto_veicular_br(uuid,uuid,uuid,uuid,jsonb)','EXECUTE')
+ or has_function_privilege('authenticated','private.meta_contexto_veicular_br(uuid,uuid,uuid,uuid,jsonb)','EXECUTE') then
+  raise exception 'FALHOU: genealogia veicular exposta a anon/authenticated';
+ end if;
+end$efetiva$;
 -- Fixtures inteiramente sintéticas: não são dados VW/Fiat/GM/CAOA reais.
 do $teste$
 declare

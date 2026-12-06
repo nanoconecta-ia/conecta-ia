@@ -1,3 +1,8 @@
+-- [PROMOVIDA EM 2026-12-06 — META P1] Este arquivo deixou de ser minuta aplicável.
+-- A fonte viva passou a ser supabase/migrations/20261206100000_meta_p1_inteligencia_automotiva_efetiva.sql,
+-- que contem esta copia verbatim. NAO aplicar este arquivo diretamente: colide com a funcao ja efetiva.
+-- Mantido como registro historico e rastreabilidade da decisao.
+
 -- Nano EPC Multimarcas — contrato candidato de dossiê de triangulação.
 -- CI descartável exclusivamente; não é migration nem autorização para propor.
 -- Reusa public.fontes e public.pecas_ref; não grava grafo, não aprova.

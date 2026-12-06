@@ -1,7 +1,18 @@
 \set ON_ERROR_STOP on
 do $$begin if current_database() not in ('conecta_teste','ci_tudo') then raise exception 'Banco descartável obrigatório';end if;end$$;
 begin;
-\ir ../../docs/conector-ia/porteiro-concessoes/FONTE_FINALIDADE_BR_META.sql
+-- META P1: a função deixou de ser criada aqui. Ela é EFETIVA no schema, aplicada por
+-- 20261206100000_meta_p1_inteligencia_automotiva_efetiva.sql. Exigir sua presença é uma
+-- afirmação mais forte que criá-la na transação do teste: prova integração, não só lógica.
+do $efetiva$begin
+ if to_regprocedure('private.meta_fonte_finalidade_br(uuid,text,text,text)') is null then
+  raise exception 'FALHOU: private.meta_fonte_finalidade_br não está efetiva no schema (migration P1 ausente)';
+ end if;
+ if has_function_privilege('anon','private.meta_fonte_finalidade_br(uuid,text,text,text)','EXECUTE')
+ or has_function_privilege('authenticated','private.meta_fonte_finalidade_br(uuid,text,text,text)','EXECUTE') then
+  raise exception 'FALHOU: classificador de fontes exposto a anon/authenticated';
+ end if;
+end$efetiva$;
 -- Somente fontes sintéticas. Nenhum certificado real declarado.
 do $teste$
 declare x record; id_f uuid; r jsonb;

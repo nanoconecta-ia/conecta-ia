@@ -1,3 +1,8 @@
+-- [PROMOVIDA EM 2026-12-06 — META P1] Este arquivo deixou de ser minuta aplicável.
+-- A fonte viva passou a ser supabase/migrations/20261206100000_meta_p1_inteligencia_automotiva_efetiva.sql,
+-- que contem esta copia verbatim. NAO aplicar este arquivo diretamente: colide com a funcao ja efetiva.
+-- Mantido como registro historico e rastreabilidade da decisao.
+
 -- META: finalidade da evidência brasileira, não autorização de aplicação.
 -- Candidato de leitura exclusivamente CI descartável. Reusa public.fontes.
 -- A classe é declaração a conferir: URL, tipo e escopo não autenticam documento.
