@@ -48,6 +48,7 @@ begin
  if public.mcp_reservar_tarefa_individual(l,b,t,p,'CI-655-A')->>'ok'='true' then raise exception 'Agente indevido';end if;
  r:=public.mcp_reservar_tarefa_individual(l,a,t,p,'CI-655-A');
  if r->>'ok' is distinct from 'true' then raise exception 'Reserva autorizada recusada: %',r;end if;
+ if r->>'contrato_aplicacao' is distinct from 'meta-c2-recibo-v1' then raise exception 'C2 contrato não anunciado';end if;
  prazo:=(r->>'prazo_em')::timestamptz;
  if prazo is distinct from (select valido_ate from private.mcp_concessoes where id=g) then raise exception 'Lease excede concessão';end if;
  if public.mcp_reservar_tarefa_individual(l,b,tq,q,'CI-655-B')->>'erro' is distinct from 'Loja possui outra reserva MCP vigente; aguarde encerramento.' then raise exception 'Executor perdeu exclusividade';end if;
@@ -99,23 +100,23 @@ begin
  if not private.meta_descricao_fiel(l,p,'descricao_curta','Peso: 2.5 kg.','Manual técnico sintético p. 9') then raise exception 'C4 peso aprovado recusado';end if;
  if private.meta_descricao_fiel(l,p,'descricao_longa','Peso: 2.5 kg.','Manual técnico sintético p. 10') or private.meta_descricao_fiel(l,q,'descricao_curta','Peso: 2.5 kg.','Manual técnico sintético p. 9') or private.meta_descricao_fiel(l,p,'descricao_curta','Peça original e genuína.','Manual técnico sintético p. 9') or private.meta_descricao_fiel(l,p,'descricao_curta','Compatível com qualquer HR.','Manual técnico sintético p. 9') then raise exception 'C4 alegação não comprovada aceita';end if;
   -- Proposta e recibo devem nascer juntos; nenhuma marca é criada automaticamente.
- if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic)->>'ok'='true' then raise exception 'C2 marca não aprovada aceita';end if;
+ if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor_meta_c2',aplic)->>'ok'='true' then raise exception 'C2 marca não aprovada aceita';end if;
  insert into public.marcas(loja_id,nome,tipo,status) values(l,'Montadora CI','veiculo','aprovado');
- r:=public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic);
+ r:=public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor_meta_c2',aplic);
  if r->>'ok' is distinct from 'true' or r->>'aplicacao_id' is null then raise exception 'C2 persistência candidata recusada: %',r;end if;
  if not exists(select 1 from public.produto_aplicacoes x where x.id=(r->>'aplicacao_id')::uuid and x.loja_id=l and x.produto_id=p and x.mcp_tarefa_id=t and x.mcp_tentativa=1 and x.mcp_agente=a and x.status='a_confirmar' and x.codigo_oem='CI-META-OEM' and x.confianca=0.7 and x.pagina_indexavel=false) then raise exception 'C2 aplicação sem identidade pendente';end if;
  if not exists(select 1 from public.agente_chamadas_ferramenta h where h.loja_id=l and h.tarefa_id=t and h.ferramenta='conecta.aplicacao.evidencia' and h.entrada->>'tentativa'='1' and h.entrada->>'produto_id'=p::text and h.entrada->>'versao'='Versão CI' and h.entrada->>'fonte_id'='fa655000-0000-0000-0000-000000000021' and h.saida->>'aplicacao_id'=(r->>'aplicacao_id') and h.saida->>'aprovacao_automatica'='false') then raise exception 'C2 recibo ausente';end if;
  if has_table_privilege('anon','public.agente_chamadas_ferramenta','select') then raise exception 'C2 histórico exposto a anon';end if;
  raise notice 'ok META C2: proposta pendente e recibo estruturado no histórico existente';
  v_aplicacao:=(r->>'aplicacao_id')::uuid;
- r:=public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic);
+ r:=public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor_meta_c2',aplic);
  if r->>'ok' is distinct from 'true' or r->>'repetida' is distinct from 'true' or r->>'gravadas' is distinct from '0' or r->>'aplicacao_id' is distinct from v_aplicacao::text then raise exception 'C2 replay não idempotente: %',r;end if;
  if (select count(*) from public.produto_aplicacoes x where x.loja_id=l and x.produto_id=p)<>1 or (select count(*) from public.agente_chamadas_ferramenta h where h.loja_id=l and h.tarefa_id=t and h.ferramenta='conecta.aplicacao.evidencia')<>1 then raise exception 'C2 replay duplicou aplicação ou recibo';end if;
- if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic||'{"p_versao":"Outra versão CI"}')->>'erro' is distinct from 'aplicacao_existente_revisao_de_evidencia' then raise exception 'C2 versão divergente duplicou projeção';end if;
- if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic||'{"p_confianca":0.8}')->>'erro' is distinct from 'aplicacao_existente_revisao_de_evidencia' then raise exception 'C2 confiança divergente duplicou projeção';end if;
+ if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor_meta_c2',aplic||'{"p_versao":"Outra versão CI"}')->>'erro' is distinct from 'aplicacao_existente_revisao_de_evidencia' then raise exception 'C2 versão divergente duplicou projeção';end if;
+ if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor_meta_c2',aplic||'{"p_confianca":0.8}')->>'erro' is distinct from 'aplicacao_existente_revisao_de_evidencia' then raise exception 'C2 confiança divergente duplicou projeção';end if;
  raise notice 'ok META C2: replay idempotente e alteração de evidência recusada sem duplicar';
  begin
-  perform public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic||'{"p_versao":"Falha recibo CI","p_ano_inicial":2015}');
+  perform public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor_meta_c2',aplic||'{"p_versao":"Falha recibo CI","p_ano_inicial":2015}');
   raise exception 'C2 falha do recibo não propagada';
  exception when sqlstate 'PZ002' then
   if sqlerrm is distinct from 'Falha sintética do recibo' then raise;end if;
@@ -130,13 +131,13 @@ begin
  if private.meta_descricao_fiel(l,p,'descricao_curta','Peso: 2.5 kg.','Manual técnico sintético p. 9') then raise exception 'C4 contraindicação ignorada';end if;
  raise notice 'ok META C4: somente fato aprovado e fonte exata, sem originalidade ou aplicação inferida';
  if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic)->>'erro' is distinct from 'contraindicacao_revisao' then raise exception 'C3 contraindicação ignorada';end if;
- if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic)->>'ok'='true' or (select count(*) from public.produto_aplicacoes where loja_id=l and produto_id=p)<>1 then raise exception 'C2 persistência após contraindicação';end if;
+ if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor_meta_c2',aplic)->>'ok'='true' or (select count(*) from public.produto_aplicacoes where loja_id=l and produto_id=p)<>1 then raise exception 'C2 persistência após contraindicação';end if;
  raise notice 'ok META C3: 16V Euro5, divergência, ausência, ambiguidade, contraindicação e persistência bloqueada';
  r:=public.mcp_concessao_revogar(l,u,g);
  if r->>'ok' is distinct from 'true' then raise exception 'Revogação falhou';end if;
  if public.mcp_propor_reserva(l,a,t,1,'codigo_propor',args||'{"p_valor":"CI-APOS-REVOGACAO"}')->>'ok'='true' then raise exception 'Proposta após revogação';end if;
  if public.mcp_concluir_reserva(l,a,t,1,'propostas')->>'ok'='true' then raise exception 'Conclusão após revogação';end if;
- if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic)->>'ok'='true' then raise exception 'C2 replay após revogação aceito';end if;
+ if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor_meta_c2',aplic)->>'ok'='true' then raise exception 'C2 replay após revogação aceito';end if;
  if (select count(*) from public.produto_aplicacoes x where x.loja_id=l and x.produto_id=p)<>1 or (select count(*) from public.agente_chamadas_ferramenta h where h.loja_id=l and h.tarefa_id=t and h.ferramenta='conecta.aplicacao.evidencia')<>1 then raise exception 'C2 revogação alterou evidência';end if;
  raise notice 'ok META C2: replay revogado recusado e evidência preservada';
  if (select count(*) from public.produto_codigos where loja_id=l and produto_id=p)<>2 then raise exception 'Evidências alteradas';end if;
@@ -178,7 +179,7 @@ begin
  if private.meta_descricao_fiel(l,z,'descricao_curta','Código OEM: CI-SERVICE-OEM.','Manual técnico sintético p. 10') then raise exception 'C4 service_role aceita pendência';end if;
  if has_function_privilege('anon','private.meta_aplicacao_evidencia(uuid,uuid,uuid,int,text,jsonb)','execute') or has_function_privilege('authenticated','private.meta_descricao_fiel(uuid,uuid,text,text,text)','execute') then raise exception 'Validador exposto';end if;
  raise notice 'ok META C2/C4: execução no papel service_role, sem autorização pública';
- r:=public.mcp_propor_reserva(l,b,t,1,'aplicacao_propor',aplic);
+ r:=public.mcp_propor_reserva(l,b,t,1,'aplicacao_propor_meta_c2',aplic);
  if r->>'ok' is distinct from 'true' or r->>'aplicacao_id' is null then raise exception 'C2 service_role persistência recusada: %',r;end if;
  if not exists(select 1 from public.produto_aplicacoes x where x.id=(r->>'aplicacao_id')::uuid and x.loja_id=l and x.produto_id=z and x.status='a_confirmar' and x.confianca=0.4 and x.mcp_tarefa_id=t and x.mcp_tentativa=1 and x.mcp_agente=b) then raise exception 'C2 service_role sem atribuição';end if;
  if not exists(select 1 from public.agente_chamadas_ferramenta h where h.loja_id=l and h.tarefa_id=t and h.ferramenta='conecta.aplicacao.evidencia' and h.saida->>'aplicacao_id'=(r->>'aplicacao_id')) then raise exception 'C2 service_role recibo ausente';end if;
