@@ -678,7 +678,9 @@ try{
  // Escrita efetiva pela RPC do parecerista, mantida aberta até rollback.
  await testarEscritor("nano_lifecycle_interno.leituras_documentais",atestarConcorrente(v),"ocupada","nano_e2e_parecer","registrado");
  await testarEscritor("nano_lifecycle_interno.leituras_documentais",atestarConcorrente(v2),"ja_registrada","nano_e2e_parecer","registrado");
- assert.equal(admin("select count(*) from nano_lifecycle_interno.leituras_documentais where loja_id in ('"+L+"','"+outra+"');"),"1");
+ // A segunda leitura META é histórica e imutável. Exigir os dois IDs exatos,
+ // inclusive após os testes de concorrência: nenhum parecer órfão ou extra.
+ assert.deepEqual(JSON.parse(admin("select coalesce(jsonb_agg(id::text order by id::text),'[]') from nano_lifecycle_interno.leituras_documentais where "+"loja_id in ('"+L+"','"+outra+"')"+";")),[r.id,r2.id].sort());
  const leituraHistorica=" where id='"+r.id+"';";
  for(const prefixo of ["","begin; set local session_replication_role=replica; "]){
   assert.throws(()=>admin(prefixo+"update nano_lifecycle_interno.leituras_documentais set resultado='diverge'"+leituraHistorica),e=>e.stderr?.includes("documento técnico histórico imutável")===true);
@@ -1033,7 +1035,9 @@ try{
 
  admin("update nano_lifecycle_interno.auditoria_escopos set habilitado=false where login_db='nano_e2e_parecer' and loja_id='"+L+"';");
  assert.equal((await conferir(candidato)).motivo,"verificador_nao_autorizado");
- assert.equal(admin("select count(*) from nano_lifecycle_interno.leituras_documentais where loja_id='"+L+"';"),"1");
+ // A segunda leitura META é histórica e imutável. Exigir os dois IDs exatos,
+ // inclusive após os testes de concorrência: nenhum parecer órfão ou extra.
+ assert.deepEqual(JSON.parse(admin("select coalesce(jsonb_agg(id::text order by id::text),'[]') from nano_lifecycle_interno.leituras_documentais where "+"loja_id='"+L+"'"+";")),[r.id,r2.id].sort());
  assert.equal(admin("select count(*) from public.pipeline_custos where loja_id='"+L+"';"),"0");
  assert.equal(admin("select estado||':'||versao||':'||resultado::text from public.pipeline_itens where id='"+I+"';"),"entrada:1:{}");
  console.log("ok: produtor, parecerista e auditor com sessões reais; integridade, revogação, zero transições e custos");
