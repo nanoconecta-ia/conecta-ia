@@ -4,7 +4,7 @@
 -- O chamador futuro deve validar a reserva e escopo canônicos e revalidar antes de persistir.
 create function private.meta_aplicacao_evidencia(p_loja uuid,p_produto uuid,p_tarefa uuid,p_tentativa int,p_agente text,p_args jsonb)
 returns jsonb language plpgsql stable security invoker set search_path='' as $$
-declare f public.fontes%rowtype; ini int; fim int; data_fonte date; codigo text; v_tipo_codigo text;
+declare f public.fontes%rowtype; ini int; fim int; data_fonte date; v_codigo text; v_tipo_codigo text;
  motor text; atributo record; esperado text; lido text; leituras text[]; campos_conferidos text[]:='{}'; conf numeric; marca_id uuid;
 begin
  if jsonb_typeof(p_args) is distinct from 'object' or p_loja is null or p_produto is null or p_tarefa is null or p_tentativa is null or p_tentativa not between 1 and 3 or p_agente is null
@@ -46,9 +46,9 @@ begin
  or (fim is not null and fim not between ini and least(2100,extract(year from current_date)::int+1))
  or data_fonte>current_date or (f.publicada_em is not null and data_fonte<f.publicada_em)
  or conf not between 0 and 1 then return jsonb_build_object('erro','anos_data_ou_confianca_invalidos');end if;
- codigo:=btrim(p_args->>'p_codigo'); v_tipo_codigo:=p_args->>'p_tipo_codigo';
+ v_codigo:=btrim(p_args->>'p_codigo'); v_tipo_codigo:=p_args->>'p_tipo_codigo';
  if not exists(select 1 from public.produto_codigos c where c.loja_id=p_loja and c.produto_id=p_produto and c.tipo=v_tipo_codigo
-  and upper(btrim(c.valor))=upper(codigo) and private.mcp_fonte_valida(c.fonte)
+  and upper(btrim(c.valor))=upper(v_codigo) and private.mcp_fonte_valida(c.fonte)
   and (c.status='aprovado' or (c.status='a_confirmar' and c.mcp_tarefa_id=p_tarefa and c.mcp_tentativa=p_tentativa and c.mcp_agente=p_agente))) then
   return jsonb_build_object('erro','sem_codigo_conferido');
  end if;
@@ -58,7 +58,7 @@ begin
  or exists(select 1 from public.peca_contraindicacoes c join public.pecas_ref r on r.id=c.peca_id
    where c.status='aprovado' and r.status='aprovado' and (
    exists(select 1 from public.produto_pecas_ref pp where pp.loja_id=p_loja and pp.produto_id=p_produto and pp.peca_id=r.id and pp.status='aprovado')
-   or (upper(btrim(r.codigo))=upper(codigo))
+   or (upper(btrim(r.codigo))=upper(v_codigo))
    or exists(select 1 from public.produto_codigos k where k.loja_id=p_loja and k.produto_id=p_produto and k.status='aprovado' and k.tipo in ('oem','fabricante') and upper(btrim(k.valor))=upper(btrim(r.codigo))))) then
   return jsonb_build_object('erro','contraindicacao_revisao');
  end if;
@@ -78,7 +78,7 @@ begin
  end loop;
  select b.id into marca_id from public.marcas b where b.loja_id=p_loja and b.tipo='veiculo' and b.status='aprovado' and lower(btrim(b.nome))=lower(btrim(p_args->>'p_marca')) limit 1;
  -- Marca ausente fica em revisão; não criar marca nem nova aplicação automaticamente.
- return jsonb_build_object('estado','evidencia_estruturada_a_confirmar','fonte_id',f.id,'marca_id',marca_id,'mercado','BR','codigo',codigo,
+ return jsonb_build_object('estado','evidencia_estruturada_a_confirmar','fonte_id',f.id,'marca_id',marca_id,'mercado','BR','codigo',v_codigo,
   'confronto_fisico',case when cardinality(campos_conferidos)=3 then 'coerente_nos_atributos' else 'indeterminado' end,
   'confianca_maxima',least(conf,case when cardinality(campos_conferidos)=3 then 0.7 else 0.4 end),
   'fonte_conteudo_verificado',false,'aprovacao_automatica',false,'persistencia_autorizada',false);
