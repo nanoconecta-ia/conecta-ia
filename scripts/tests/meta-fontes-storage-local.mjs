@@ -245,4 +245,88 @@ try{
 }
 console.log("ok META concorrência inversa: rollback sem recibo/bytes; autorização primeiro, revogação aguardou a mesma conexão; resposta após commit e nova tentativa recusada. SEM GARANTIA DE RECUPERAR BYTES JÁ ENTREGUES.");
 
+
+// Upload administrativo: GoTrue, Storage e SQL reais, apenas licenças/bytes sintéticos.
+// A conexão privilegiada é uma fixture de CI; nenhum writer é concedido à aplicação.
+const {receberOriginalFonte}=await import("../../supabase/functions/_shared/fontes_upload_admin.ts");
+const uploadDDL=await readFile(new URL("../../docs/conector-ia/porteiro-concessoes/META_TIPOGRAFIA_UPLOAD_CI.sql",import.meta.url),"utf8");
+await sql("set meta.fontes_ci='descartavel'; "+uploadDDL);
+const licU=randomUUID(),licR=randomUUID(),licN=randomUUID(),docU=sha(Buffer.from("DOCUMENTO SINTETICO CI"));
+await sql("insert into private.meta_fonte_recebimento_licenca(loja_id,id,documento_sha256,receber_original,registrado_por) values "+[[licU,true],[licR,true],[licN,false]].map(([l,v])=>"("+[A,l,docU].map(quote).join(",")+","+v+","+quote(uid)+")").join(","));
+const revogarU=lic=>"insert into private.meta_fonte_recebimento_revogacao(loja_id,licenca_id,revogado_por) values("+[A,lic,uid].map(quote).join(",")+")";
+const bytesU=n=>{const b=Buffer.alloc(32);b.writeUInt32BE(0x00010000);b.writeUInt16BE(1,4);b[31]=n;return b;};
+const corpoU=b=>new ReadableStream({start(c){c.enqueue(new Uint8Array(b));c.close();}});
+const argsU=r=>[r.userId,r.lojaId,r.ativoId,r.licencaId,r.documentoSha256,r.sha256].map(quote).join(",")+","+r.bytes+","+quote(r.formato);
+const filtroU=b=>"loja_id="+quote(A)+" and original_sha256="+quote(sha(b));
+const estadoU=async b=>JSON.parse(await sql("select jsonb_build_object('reservas',(select count(*) from private.meta_fonte_upload_reserva r where "+filtroU(b)+"),'quarentena',(select count(*) from private.meta_fonte_upload_quarentena q join private.meta_fonte_upload_reserva r using(loja_id,ativo_id) where r.loja_id="+quote(A)+" and r.original_sha256="+quote(sha(b))+"),'recibos',(select count(*) from public.auditoria where loja_id="+quote(A)+" and acao in ('fonte_visual.upload_reservado','fonte_visual.upload_quarentena') and depois->>'sha256'="+quote(sha(b))+"))"));
+let escritasU=0;
+function portasU(cliente,{aposGuardar=async()=>{},antesConfirmar=async()=>{},guardar=true}={}){
+ let ultimo=null;
+ const p={
+  sessao:async()=>{const r=await cliente.auth.getUser();return r.error||!r.data?.user?null:{userId:r.data.user.id};},
+  acesso:async(u,l,i)=>{
+   const r=await sql("select jsonb_build_object('lojaId',x.loja_id,'lojaAtiva',lo.ativa,'lojista',ul.papel='lojista','licencaId',x.id,'documentoSha256',x.documento_sha256,'receberOriginal',x.receber_original,'revogada',exists(select 1 from private.meta_fonte_recebimento_revogacao rr where rr.loja_id=x.loja_id and rr.licenca_id=x.id)) from private.meta_fonte_recebimento_licenca x join public.lojas lo on lo.id=x.loja_id join public.usuarios_loja ul on ul.loja_id=x.loja_id and ul.user_id="+quote(u)+" where x.loja_id="+quote(l)+" and x.id="+quote(i));
+   return r?JSON.parse(r):null;
+  },
+  reservar:async r=>{ultimo=r;return sql("select private.meta_fonte_upload_reservar("+argsU(r)+")");},
+  guardarOriginal:async(r,b)=>{
+   assert.equal(await sql("select count(*) from private.meta_fonte_upload_reserva where loja_id="+quote(r.lojaId)+" and ativo_id="+quote(r.ativoId)),"1","reserva não confirmada");
+   if(!guardar)return false;
+   escritasU++;
+   const up=await admin.storage.from(original).upload(r.path,b,{contentType:"application/octet-stream",upsert:false});
+   if(up.error)return false;
+   await aposGuardar(r);
+   return true;
+  },
+  verificarOriginal:async r=>{const b=await portas(cliente).lerOriginal(r.path,r.bytes);return b instanceof Uint8Array&&b.length===r.bytes&&sha(b)===r.sha256;},
+  confirmarQuarentena:async r=>{await antesConfirmar(r);return await sql("select private.meta_fonte_upload_confirmar("+argsU(r)+")")==="t";}
+ };
+ return {p,ultimo:()=>ultimo};
+}
+async function uploadU(cliente,lic,b,opcoes){
+ const f=portasU(cliente,opcoes);
+ const r=await receberOriginalFonte(A,lic,b.length,corpoU(b),f.p);
+ return {r,ultimo:f.ultimo()};
+}
+for(const [cliente,lic,status] of [[anon,licU,401],[other,licU,404],[editor,licU,404],[owner,licN,404]]){
+ const b=bytesU(1),{r}=await uploadU(cliente,lic,b);
+ assert.equal(r.status,status);assert.equal((await r.arrayBuffer()).byteLength,0);
+ assert.deepEqual(await estadoU(b),{reservas:0,quarentena:0,recibos:0});
+}
+assert.equal(escritasU,0);
+const bu=bytesU(2),su=await uploadU(owner,licU,bu);
+assert.equal(su.r.status,202);const ju=await su.r.json();
+assert.equal(ju.estado,"quarentena");assert.equal(ju.sha256,sha(bu));assert.equal(ju.ativoId,su.ultimo.ativoId);
+assert.deepEqual(await estadoU(bu),{reservas:1,quarentena:1,recibos:2});
+assert.equal(await sql("select count(*) from private.meta_fonte_visual_ativo where loja_id="+quote(A)+" and id="+quote(ju.ativoId)),"0","quarentena não pode virar ativo aprovado");
+assert.equal((await owner.storage.from(original).download(su.ultimo.path)).data,null);
+assert.equal((await uploadU(owner,licU,bu)).r.status,409);assert.equal(escritasU,1);
+// Interrupção antes do Storage deixa intenção persistente, sem confirmação.
+const bi=bytesU(3),si=await uploadU(owner,licU,bi,{guardar:false});
+assert.equal(si.r.status,503);assert.deepEqual(await estadoU(bi),{reservas:1,quarentena:0,recibos:1});
+assert.equal((await admin.storage.from(original).download(si.ultimo.path)).data,null);
+assert.equal((await uploadU(owner,licU,bi)).r.status,409);
+// Revogação entre upload e confirmação: preservar original privado para reconciliação.
+const br=bytesU(4),sr=await uploadU(owner,licR,br,{aposGuardar:async()=>{await sql(revogarU(licR));}});
+assert.equal(sr.r.status,503);assert.deepEqual(await estadoU(br),{reservas:1,quarentena:0,recibos:1});
+assert.equal(sha(Buffer.from(await ok(await admin.storage.from(original).download(sr.ultimo.path),"original revogado").arrayBuffer())),sha(br));
+// Falha SQL real de auditoria: reserva e confirmação são transações independentes.
+const bf=bytesU(5),bc=bytesU(6);
+await sql("create function private.meta_ci_falha_upload() returns trigger language plpgsql set search_path='' as $ begin if new.loja_id="+quote(A)+"::uuid and ((new.acao='fonte_visual.upload_reservado' and new.depois->>'sha256'="+quote(sha(bf))+") or (new.acao='fonte_visual.upload_quarentena' and new.depois->>'sha256'="+quote(sha(bc))+")) then raise exception 'falha auditoria upload CI';end if;return new;end $;create trigger meta_ci_falha_upload before insert on public.auditoria for each row execute function private.meta_ci_falha_upload()");
+try{
+ const n=escritasU;
+ const sf=await uploadU(owner,licU,bf);assert.equal(sf.r.status,503);assert.equal(escritasU,n);assert.deepEqual(await estadoU(bf),{reservas:0,quarentena:0,recibos:0});
+ const sc=await uploadU(owner,licU,bc);assert.equal(sc.r.status,503);assert.deepEqual(await estadoU(bc),{reservas:1,quarentena:0,recibos:1});
+ assert.equal(sha(Buffer.from(await ok(await admin.storage.from(original).download(sc.ultimo.path),"original pendente").arrayBuffer())),sha(bc));
+}finally{await sql("drop trigger meta_ci_falha_upload on public.auditoria;drop function private.meta_ci_falha_upload()");}
+// ACL: nenhum escritor/leitor novo de tabela ou RPC foi concedido aos clientes.
+for(const role of ["anon","authenticated","service_role"]){
+ for(const t of ["meta_fonte_recebimento_licenca","meta_fonte_recebimento_revogacao","meta_fonte_upload_reserva","meta_fonte_upload_quarentena"]){
+  assert.equal(await sql("select has_table_privilege("+quote(role)+","+quote("private."+t)+",'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')"),"f");
+ }
+ assert.equal(await sql("select has_function_privilege("+quote(role)+",'private.meta_fonte_upload_reservar(uuid,uuid,uuid,uuid,text,text,integer,text)','EXECUTE')"),"f");
+ assert.equal(await sql("select has_function_privilege("+quote(role)+",'private.meta_fonte_upload_confirmar(uuid,uuid,uuid,uuid,text,text,integer,text)','EXECUTE')"),"f");
+}
+console.log("ok META upload integrado: GoTrue, Storage privado, licença SQL, reserva/quarentena persistentes, duplicidade, interrupção, revogação tardia e falhas reais de auditoria; sem ativo aprovado ou novas permissões. FIXTURES SINTÉTICAS.");
+
 // O stack inteiro é descartado pelo workflow; nenhum DDL chega à produção.
