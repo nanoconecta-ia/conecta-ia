@@ -5,7 +5,7 @@ import { FERRAMENTAS as FERRAMENTAS_BLING, type Risco } from "../bling_ferrament
 
 export type Escopo = "admin" | "publico";
 export type Operacao = "leitura" | "proposta" | "escrita_erp" | "externa";
-export type Estado = "implementada" | "planejada";
+export type Estado = "implementada" | "planejada" | "suspensa_reserva";
 
 export interface Contrato {
   nome: string;
@@ -50,12 +50,12 @@ export const CONTRATOS: readonly Contrato[] = [
   L("status_bling", "Estado da conexão e da última sincronização (não consulta o Bling).", ["bling_conexoes (status, ultimo_sync_ok_em, ultimo_erro)"]),
   L("listar_plugins", "Plugins ativos da loja.", ["loja_plugins"]),
   L("chamar_plugin", "Chama plugin tipo api, ativo, capacidade declarada, risco LOW. Retorno é dado a conferir.", ["loja_plugins"], { operacao: "externa", obrigatorios: ["plugin", "capacidade"] }),
-  P("propor_enriquecimento", "Propõe valor de campo de enriquecimento.", ["rpc enriquecimento_propor → produto_enriquecimento"], ["sku", "campo", "valor", "fonte"]),
-  P("propor_codigo", "Propõe código de referência (nunca sku).", ["rpc codigo_propor → produto_codigos"], ["sku", "tipo", "valor", "fonte"]),
-  P("propor_aplicacao", "Propõe aplicação veicular de uma versão de veículo, validada por aplicacoes/regras_aplicacao.ts.", ["rpc aplicacao_propor → produto_aplicacoes"], ["sku", "marca_veiculo", "modelo", "motorizacao", "tipo_ano", "base", "fonte_tipo", "fonte_data"]),
+  { ...P("propor_enriquecimento", "Propõe valor de campo de enriquecimento.", ["rpc enriquecimento_propor → produto_enriquecimento"], ["sku", "campo", "valor", "fonte"]), estado:"suspensa_reserva" },
+  { ...P("propor_codigo", "Propõe código de referência (nunca sku).", ["rpc codigo_propor → produto_codigos"], ["sku", "tipo", "valor", "fonte"]), estado:"suspensa_reserva" },
+  { ...P("propor_aplicacao", "Propõe aplicação veicular de uma versão de veículo, validada por aplicacoes/regras_aplicacao.ts.", ["rpc aplicacao_propor → produto_aplicacoes"], ["sku", "marca_veiculo", "modelo", "motorizacao", "tipo_ano", "base", "fonte_tipo", "fonte_data"]), estado:"suspensa_reserva" },
   L("buscar_dados_tecnicos_web", "Pesquisa textual pública com links e resumos candidatos, sem validar automaticamente especificações.", [], { operacao: "externa", obrigatorios: ["consulta"] }),
   L("buscar_imagem_web", "Busca imagens candidatas (não grava).", [], { operacao: "externa", obrigatorios: ["consulta"] }),
-  P("propor_imagem", "Propõe imagem https; nasce aprovada=false.", ["rpc imagem_propor → produto_imagens"], ["sku", "url"]),
+  { ...P("propor_imagem", "Propõe imagem https; nasce aprovada=false.", ["rpc imagem_propor → produto_imagens"], ["sku", "url"]), estado:"suspensa_reserva" },
   L("bling_categorias", "Lista as categorias do Bling agora (leitura em tempo real; não grava).", ["Bling (categorias, leitura)"], { operacao: "externa" }),
   { ...P("bling_propor_categoria", "Prepara a PROPOSTA de criar categoria no Bling (confere duplicidade e pai); o Bling só é tocado pelo executor, depois da aprovação.", ["rpc agente_proposta_criar → agente_propostas (versão exata, aprovação humana)"], ["nome"]), risco: "MEDIUM", ferramentaBling: "bling.categorias.criar" },
   { ...P("bling_propor_reativar_produto", "Prepara a PROPOSTA de reativar produto excluído/inativo no Bling (confere que não há outro ativo com o mesmo código/GTIN); só o executor grava, depois da aprovação.", ["rpc agente_proposta_criar → agente_propostas (versão exata, aprovação humana)"], ["bling_id"]), risco: "MEDIUM", ferramentaBling: "bling.produtos.alterar" },
