@@ -65,3 +65,38 @@ begin
 end $$;
 revoke all on function private.meta_dossie_triangular_oem(uuid,uuid,jsonb) from public,anon,authenticated;
 grant execute on function private.meta_dossie_triangular_oem(uuid,uuid,jsonb) to service_role;
+
+-- META: correlacionar dossiê estrutural com uma aresta DIRETA já existente,
+-- OEM e fabricante qualificados por IDs. Não prova intercambialidade física,
+-- nem substitui a atestação CAT (que ainda não atesta fatos de cross-reference).
+create function private.meta_referencia_direta_dossie(
+ p_aresta uuid,p_origem uuid,p_destino uuid,p_fabricante uuid,p_evidencias jsonb)
+returns jsonb language plpgsql stable security invoker set search_path='' as $meta$
+declare d jsonb; a public.ref_cruzada%rowtype; o public.pecas_ref%rowtype; t public.pecas_ref%rowtype;
+begin
+ select * into a from public.ref_cruzada r where r.id=p_aresta and r.origem_peca_id=p_origem and r.destino_peca_id=p_destino
+  and r.mercado='BR' and r.tipo='referencia_cruzada' and r.restricoes is null and r.fonte_id is not null
+  and r.status in ('a_confirmar','aprovado');
+ if not found then return jsonb_build_object('estado','aresta_direta_nao_conferida','aprovacao_automatica',false);end if;
+ select * into o from public.pecas_ref r where r.id=p_origem and r.classe='genuina' and r.montadora_id is not null and r.fonte_id is not null and r.status in ('a_confirmar','aprovado');
+ if not found then return jsonb_build_object('estado','origem_oem_nao_conferida','aprovacao_automatica',false);end if;
+ select * into t from public.pecas_ref r where r.id=p_destino and r.fabricante_id=p_fabricante and r.classe='aftermarket_equivalente'
+  and r.fonte_id is not null and r.status in ('a_confirmar','aprovado')
+  and exists(select 1 from public.fabricantes_peca f where f.id=p_fabricante);
+ if not found then return jsonb_build_object('estado','fabricante_ou_peca_nao_conferido','aprovacao_automatica',false);end if;
+ d:=private.meta_dossie_triangular_oem(p_origem,p_destino,p_evidencias);
+ if d->>'estado' not in ('base_tecnica_a_confirmar','triangulo_estruturado_a_confirmar')
+ or not exists(select 1 from jsonb_array_elements(p_evidencias) e where e->>'fonte_id'=o.fonte_id::text and e->>'canal'='epc_oem' and e->>'sentido'='corrobora')
+ or not exists(select 1 from jsonb_array_elements(p_evidencias) e where e->>'fonte_id'=t.fonte_id::text and e->>'canal'='fabricante' and e->>'sentido'='corrobora')
+ or not exists(select 1 from jsonb_array_elements(p_evidencias) e join public.fontes f on f.id::text=e->>'fonte_id'
+  where f.id=a.fonte_id and f.mercado='BR' and e->>'canal' in ('epc_oem','fabricante') and e->>'sentido'='corrobora') then
+  return jsonb_build_object('estado','evidencia_da_aresta_incompleta','aprovacao_automatica',false);
+ end if;
+ return jsonb_build_object('estado','referencia_direta_a_confirmar','aresta_id',a.id,'origem_peca_id',o.id,
+ 'destino_peca_id',t.id,'fabricante_id',t.fabricante_id,'oem',o.codigo,'codigo_fabricante',t.codigo,
+ 'fonte_oem_id',o.fonte_id,'fonte_fabricante_id',t.fonte_id,'fonte_aresta_id',a.fonte_id,
+ 'periodo_inicio',a.periodo_inicio,'periodo_fim',a.periodo_fim,'mercado','BR',
+ 'dossie',d,'equivalencia_comprovada',false,'aplicacao_transferida',false,'aprovacao_automatica',false);
+end $meta$;
+revoke all on function private.meta_referencia_direta_dossie(uuid,uuid,uuid,uuid,jsonb) from public,anon,authenticated;
+grant execute on function private.meta_referencia_direta_dossie(uuid,uuid,uuid,uuid,jsonb) to service_role;
