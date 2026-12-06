@@ -121,7 +121,7 @@ end $$;
 
 create or replace function public.mcp_propor_reserva(p_loja uuid,p_dono text,p_tarefa uuid,p_tentativa int,p_operacao text,p_args jsonb)
 returns jsonb language plpgsql security invoker set search_path='' set lock_timeout='3s' as $$
-declare produto uuid; sku_atual text; reserva jsonb; n int; resultado jsonb; midia uuid; autor uuid; caminho text; campo_concessao text; evidencia jsonb; aplicacao_id uuid; valor_descricao jsonb; consentidor uuid;
+declare produto uuid; sku_atual text; reserva jsonb; n int; resultado jsonb; midia uuid; autor uuid; caminho text; campo_concessao text; evidencia jsonb; aplicacao_id uuid; valor_descricao jsonb; consentidor uuid; v_recibo jsonb; v_recibos int; v_id_anterior uuid;
 begin
  produto:=(p_args->>'p_produto')::uuid;
  if produto is null or p_dono is null or p_args->>'p_loja' is distinct from p_loja::text then
@@ -196,6 +196,43 @@ begin
  if private.mcp_concessao_vigente(p_loja,p_dono,p_tarefa,produto,campo_concessao) is null then
   return jsonb_build_object('erro','Concessão expirou ou foi revogada.');
  end if;
+ -- Idempotência C2: compara recibo canônico, não hash fornecido pelo agente.
+ -- Revalidação de concessão, evidência e identidade já ocorreu acima.
+ if p_operacao='aplicacao_propor' then
+  v_recibo:=jsonb_build_object('produto_id',produto,'tentativa',p_tentativa,'agente',p_dono,'fonte_id',evidencia->'fonte_id',
+    'marca',p_args->'p_marca','modelo',p_args->'p_modelo','versao',p_args->'p_versao','motor',p_args->'p_motorizacao',
+    'tipo_ano',p_args->'p_tipo_ano','ano_inicial',p_args->'p_ano_inicial','ano_final',p_args->'p_ano_final',
+    'em_producao',p_args->'p_em_producao','regime',p_args->'p_regime','mercado',p_args->'p_mercado',
+    'codigo_oem',evidencia->'codigo','base',p_args->'p_base','fonte_data',p_args->'p_fonte_data','localizador',p_args->'p_fonte','confianca_solicitada',p_args->'p_confianca');
+  select count(*) into v_recibos from public.agente_chamadas_ferramenta h
+   where h.loja_id=p_loja and h.tarefa_id=p_tarefa and h.ferramenta='conecta.aplicacao.evidencia'
+   and h.decisao='permitida' and h.entrada=v_recibo;
+  if v_recibos>1 then return jsonb_build_object('erro','recibos_duplicados_revisao');end if;
+  if v_recibos=1 then
+   select (h.saida->>'aplicacao_id')::uuid into v_id_anterior from public.agente_chamadas_ferramenta h
+    where h.loja_id=p_loja and h.tarefa_id=p_tarefa and h.ferramenta='conecta.aplicacao.evidencia'
+    and h.decisao='permitida' and h.entrada=v_recibo;
+   if exists(select 1 from public.produto_aplicacoes x where x.id=v_id_anterior
+    and x.loja_id=p_loja and x.produto_id=produto and x.mcp_tarefa_id=p_tarefa and x.mcp_tentativa=p_tentativa and x.mcp_agente=p_dono
+    and x.status='a_confirmar' and x.pagina_indexavel=false
+    and x.marca_veiculo_id=(evidencia->>'marca_id')::uuid and x.modelo=p_args->>'p_modelo' and x.motorizacao=p_args->>'p_motorizacao'
+    and x.ano_inicial=(p_args->>'p_ano_inicial')::int and x.ano_final is not distinct from (p_args->>'p_ano_final')::int
+    and x.codigo_oem=evidencia->>'codigo' and x.fonte=p_args->>'p_fonte'
+    and x.confianca=round((evidencia->>'confianca_maxima')::numeric,2)) then
+    return jsonb_build_object('ok',true,'gravadas',0,'repetida',true,'aplicacao_id',v_id_anterior);
+   end if;
+   return jsonb_build_object('erro','recibo_ou_aplicacao_divergente_revisao');
+  end if;
+  -- A projeção existente não distingue versão/mercado; não duplicar a mesma
+  -- linha visível por mudança de evidência, tentativa ou versão sem revisão.
+  if exists(select 1 from public.produto_aplicacoes x where x.loja_id=p_loja and x.produto_id=produto
+   and x.marca_veiculo_id=(evidencia->>'marca_id')::uuid and lower(btrim(x.modelo))=lower(btrim(p_args->>'p_modelo'))
+   and lower(btrim(x.motorizacao))=lower(btrim(p_args->>'p_motorizacao'))
+   and x.ano_inicial=(p_args->>'p_ano_inicial')::int and x.ano_final is not distinct from (p_args->>'p_ano_final')::int
+   and upper(btrim(x.codigo_oem))=upper(btrim(evidencia->>'codigo'))) then
+   return jsonb_build_object('erro','aplicacao_existente_revisao_de_evidencia');
+  end if;
+ end if;
  begin -- subtransação: nenhuma linha pode sobreviver sem atribuição
  perform set_config('conecta.mcp_proposta',jsonb_build_object('loja',p_loja,'produto',produto,'tarefa',p_tarefa,'tentativa',p_tentativa,'agente',p_dono)::text,true);
  perform set_config('conecta.mcp_gravacoes','0',true);
@@ -213,11 +250,7 @@ begin
   perform public.agente_chamada_registrar(p_loja,'gateway_mcp',null,p_tarefa,consentidor,
    case when split_part(p_dono,':',1)='mcp' then split_part(p_dono,':',2)::uuid else null end,
    'conecta.aplicacao.evidencia',null,'permitida','Recibo de proposta pendente; não homologada',
-   jsonb_build_object('produto_id',produto,'tentativa',p_tentativa,'agente',p_dono,'fonte_id',evidencia->'fonte_id',
-    'marca',p_args->'p_marca','modelo',p_args->'p_modelo','versao',p_args->'p_versao','motor',p_args->'p_motorizacao',
-    'tipo_ano',p_args->'p_tipo_ano','ano_inicial',p_args->'p_ano_inicial','ano_final',p_args->'p_ano_final',
-    'em_producao',p_args->'p_em_producao','regime',p_args->'p_regime','mercado',p_args->'p_mercado',
-    'codigo_oem',evidencia->'codigo','base',p_args->'p_base','fonte_data',p_args->'p_fonte_data'),
+   v_recibo,
    jsonb_build_object('aplicacao_id',aplicacao_id,'status','a_confirmar','confronto_fisico',evidencia->'confronto_fisico',
     'confianca_maxima',evidencia->'confianca_maxima','fonte_conteudo_verificado',false,'aprovacao_automatica',false),null);
  when 'imagem_propor' then
