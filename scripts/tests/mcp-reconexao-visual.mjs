@@ -32,7 +32,7 @@ try{
   assert.equal(u.pathname,'/functions/v1/enriquecimento-fila');
   envios.push(body);
   const alvo={produto_id:produto,tarefa_id:'55555555-5555-5555-5555-555555555555',sku:'SIM-001',nome:'Peça simulada',bling_id:'123',tipo:'mcp:cadastro'};
-  const concessao={id:'66666666-6666-6666-6666-666666666666',agente:novo.agente,campos:['codigo:oem'],limite_dia:1,valido_ate:new Date(Date.now()+900000).toISOString(),revogado_em:null,tarefas:1};
+  const concessao={id:'66666666-6666-6666-6666-666666666666',agente:novo.agente,campos:['codigo:oem'],limite_dia:1,valido_ate:new Date(Date.now()+900000).toISOString(),revogado_em:null,tarefas:1,consumo_dia:1,dia_consumo:'2026-12-06',credencial_vigente:true};
   let resposta;
   if(body.acao==='concessao_previa'){assert.deepEqual(body,{loja_id:loja,acao:'concessao_previa',agente_mcp:novo.agente,produto_ids:[produto]});resposta={ok:true,tarefas:[alvo],ignoradas:[]};}
   else if(body.acao==='concessao_confirmar'){assert.deepEqual(body,{loja_id:loja,acao:'concessao_confirmar',agente_mcp:novo.agente,previa:[alvo],campos:['codigo:oem'],limite_dia:1,minutos:15,confirmar:true});resposta={ok:true,concessao_id:concessao.id,valido_ate:concessao.valido_ate};}
@@ -64,6 +64,7 @@ try{
  assert.equal(await confirmar.isEnabled(),true);
  await confirmar.click();await page.getByRole('status').filter({hasText:'Concessão registrada'}).waitFor();
  await page.getByRole('heading',{name:'Concessões registradas'}).waitFor();
+ await page.getByText('Consumo do agente em 06/12/2026: 1 de 1 produtos distintos · saldo de cota: 0',{exact:true}).waitFor();
  assert.deepEqual(envios.map(x=>x.acao),['concessao_previa','concessao_confirmar','concessao_listar']);
  await page.getByRole('button',{name:'Revogar concessão',exact:true}).click();assert.equal(envios.length,3);
  await page.getByRole('button',{name:'Confirmar revogação'}).click();

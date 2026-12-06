@@ -9,7 +9,7 @@ import type { EscopoCatalogo } from "../../../supabase/functions/_shared/agente/
 
 type AlvoMcp = {produto_id:string;tarefa_id:string;sku:string;nome:string|null;bling_id:string;tipo:string};
 type PreviaMcp = {tarefas:AlvoMcp[];ignoradas:{produto_id:string;motivo:string}[]};
-type ConcessaoMcp = {id:string;agente:string;campos:string[];limite_dia:number;valido_ate:string;revogado_em:string|null;tarefas:number};
+type ConcessaoMcp = {id:string;agente:string;campos:string[];limite_dia:number;valido_ate:string;revogado_em:string|null;tarefas:number;consumo_dia?:number;dia_consumo?:string;credencial_vigente?:boolean};
 const ROTULOS_MCP: Record<string,string> = {"campo:peso_kg":"Peso","campo:dimensoes":"Dimensões","campo:marca_peca":"Marca","campo:categoria_sugerida":"Categoria sugerida","campo:descricao_curta":"Descrição curta","campo:descricao_longa":"Descrição longa","codigo:oem":"Código OEM","codigo:fabricante":"Código fabricante","codigo:cruzado":"Referências cruzadas","aplicacao:individual":"Aplicação individual","bula:especificacoes":"Especificações","imagem:url":"URL da imagem","midia:foto":"Fotografia","midia:banner":"Banner","bula:rascunho":"Bula em revisão"};
 
 interface Resumo {
@@ -173,8 +173,8 @@ export function EnriquecerCatalogo({
       </section>}
       <button type="button" className="sec" disabled={ocupado} onClick={()=>void historicoMcp()}>Consultar concessões e histórico</button>
       {concessoes&&<section aria-label="Histórico de concessões"><h3>Concessões registradas</h3>{concessoes.length===0&&<p>Nenhuma concessão registrada.</p>}
-        {concessoes.map(c=><div key={c.id} className="catalogo-enriquecer-previa"><strong>{c.agente} · {c.revogado_em?"Revogada":Date.parse(c.valido_ate)<=Date.now()?"Expirada":"Vigente"}</strong>
-          <p>{c.tarefas} tarefa(s) · limite diário {c.limite_dia} · até {new Date(c.valido_ate).toLocaleString("pt-BR")}</p><p>{c.campos.map(x=>ROTULOS_MCP[x]??x).join(", ")}</p>
+        {concessoes.map(c=><div key={c.id} className="catalogo-enriquecer-previa"><strong>{c.agente} · {c.revogado_em?"Revogada":Date.parse(c.valido_ate)<=Date.now()?"Expirada":c.credencial_vigente===false?"Credencial indisponível":c.credencial_vigente===true?"Vigente":"Vigência da credencial não verificada"}</strong>
+          <p>{c.tarefas} tarefa(s) · limite diário {c.limite_dia} · até {new Date(c.valido_ate).toLocaleString("pt-BR")}</p><p>{Number.isInteger(c.consumo_dia)&&typeof c.consumo_dia==="number"&&c.consumo_dia>=0&&typeof c.dia_consumo==="string"?`Consumo do agente em ${c.dia_consumo.split("-").reverse().join("/")}: ${c.consumo_dia} de ${c.limite_dia} produtos distintos · saldo de cota: ${Math.max(0,c.limite_dia-c.consumo_dia)}`:"Consumo diário não confirmado. Atualize o histórico."}</p><small>A cota considera todas as concessões do mesmo agente neste dia (horário de Brasília); não significa reserva disponível.</small><p>{c.campos.map(x=>ROTULOS_MCP[x]??x).join(", ")}</p>
           {!c.revogado_em&&Date.parse(c.valido_ate)>Date.now()&&(revogarId===c.id?<><p>Revogar bloqueia novas propostas e preserva evidências.</p><button type="button" disabled={ocupado} onClick={()=>void historicoMcp(c.id)}>Confirmar revogação</button><button type="button" className="sec" onClick={()=>setRevogarId(null)}>Cancelar</button></>:<button type="button" className="sec" disabled={ocupado} onClick={()=>setRevogarId(c.id)}>Revogar concessão</button>)}
         </div>)}</section>}
       {erro && <p role="alert" className="msg-erro">{erro}</p>}

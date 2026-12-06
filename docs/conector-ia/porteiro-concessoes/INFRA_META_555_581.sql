@@ -232,7 +232,7 @@ $$;
 create function public.mcp_concessao_listar(p_loja uuid,p_usuario uuid)
 returns jsonb language sql stable security invoker set search_path='' as $$
  select case when private.administra_loja(p_loja,p_usuario) and exists(select 1 from public.lojas where id=p_loja and ativa)
- then coalesce((select jsonb_agg(jsonb_build_object('id',g.id,'agente',g.agente,'escopo',g.escopo,'campos',g.campos,'limite_dia',g.limite_dia,'valido_ate',g.valido_ate,'revogado_em',g.revogado_em,'tarefas',(select count(*) from private.mcp_concessao_alvos a where a.concessao_id=g.id)) order by g.autorizado_em desc) from (select * from private.mcp_concessoes where loja_id=p_loja and autorizado_por=p_usuario order by autorizado_em desc limit 50) g),'[]'::jsonb)
+ then coalesce((select jsonb_agg(jsonb_build_object('id',g.id,'agente',g.agente,'escopo',g.escopo,'campos',g.campos,'limite_dia',g.limite_dia,'valido_ate',g.valido_ate,'revogado_em',g.revogado_em,'tarefas',(select count(*) from private.mcp_concessao_alvos a where a.concessao_id=g.id),'consumo_dia',(select count(*) from private.mcp_concessao_consumos c where c.loja_id=g.loja_id and c.agente=g.agente and c.dia=(now() at time zone 'America/Sao_Paulo')::date),'dia_consumo',(now() at time zone 'America/Sao_Paulo')::date,'credencial_vigente',private.mcp_concessao_credencial(g.loja_id,g.autorizado_por,g.agente)) order by g.autorizado_em desc) from (select * from private.mcp_concessoes where loja_id=p_loja and autorizado_por=p_usuario order by autorizado_em desc limit 50) g),'[]'::jsonb)
  else null end;
 $$;
 create function public.mcp_concessao_revogar(p_loja uuid,p_usuario uuid,p_concessao uuid)

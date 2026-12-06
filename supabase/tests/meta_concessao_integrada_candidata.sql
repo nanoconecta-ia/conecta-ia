@@ -59,6 +59,12 @@ begin
  r:=public.mcp_reservar_tarefa_individual(l,a,t,p,'CI-655-A');
  if r->>'ok' is distinct from 'true' or (r->>'prazo_em')::timestamptz is distinct from prazo or (select count(*) from private.mcp_concessao_consumos where loja_id=l)<>1 then raise exception 'Retry consumiu cota ou renovou lease';end if;
  if private.mcp_concessao_cota(g,z) or not private.mcp_concessao_cota(g,p) then raise exception 'Cota não limita produtos distintos';end if;
+ -- Contagem real do dia por loja/agente, não número de tarefas nem tentativas.
+ if not exists(select 1 from jsonb_array_elements(public.mcp_concessao_listar(l,u)) j where j->>'id'=g::text and j->>'consumo_dia'='1' and j->>'dia_consumo'=(now() at time zone 'America/Sao_Paulo')::date::text and j->>'credencial_vigente'='true') then raise exception 'Consumo diário do agente A divergente';end if;
+ if not exists(select 1 from jsonb_array_elements(public.mcp_concessao_listar(l,u)) j where j->>'id'=g2::text and j->>'consumo_dia'='0') then raise exception 'Consumo cruzado entre agentes';end if;
+ if public.mcp_concessao_listar(l,k) is not null or public.mcp_concessao_listar(k,u) is not null then raise exception 'Histórico disponível a usuário ou loja divergente';end if;
+ if has_function_privilege('anon','public.mcp_concessao_listar(uuid,uuid)','execute') or has_function_privilege('authenticated','public.mcp_concessao_listar(uuid,uuid)','execute') then raise exception 'Listagem privilegiada exposta';end if;
+ raise notice 'ok META P2: consumo real por agente/dia, credencial vigente e isolamento';
  raise notice 'ok META concessão: consentimento, agente, exclusividade, prazo e cota idempotente';
  args:=jsonb_build_object('p_loja',l,'p_produto',p,'p_bling_id','65501','p_sku','CI-655-A','p_tipo','oem','p_valor','CI-META-OEM','p_fonte','Manual técnico sintético p. 9','p_confianca',0.8);
  if public.mcp_propor_reserva(l,a,t,2,'codigo_propor',args)->>'ok'='true' then raise exception 'Tentativa errada aceita';end if;
