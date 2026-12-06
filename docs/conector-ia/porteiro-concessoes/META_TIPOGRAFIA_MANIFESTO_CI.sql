@@ -11,6 +11,8 @@ create table private.meta_fonte_visual_ativo(
  loja_id uuid not null references public.lojas(id) on delete restrict,
  id uuid not null,
  original_sha256 text not null check(original_sha256 ~ '^[0-9a-f]{64}$'),
+ bytes_original integer check(bytes_original between 1 and 5242880),
+ constraint meta_fonte_download_bytes check(not licenca_download_original or bytes_original is not null),
  web_sha256 text check(web_sha256 ~ '^[0-9a-f]{64}$'),
  formato_web text check(formato_web='woff2'),
  bytes_web integer check(bytes_web between 1 and 5242880),
@@ -86,6 +88,46 @@ language sql stable security invoker set search_path='' as $$
 $$;
 revoke all on function private.meta_fontes_visuais_publicadas(uuid) from public,anon,authenticated,service_role;
 grant execute on function private.meta_fontes_visuais_publicadas(uuid) to service_role;
+
+-- Decisão final de download: exclusivamente servidor, sem nova autoridade humana.
+-- Usuário é derivado pelo futuro adaptador de sessão GoTrue, nunca do corpo do cliente.
+-- Serializar decisão com revogação da mesma identidade. A função é INVOKER,
+-- não amplia grants nem concede acesso a fontes/arquivos ao navegador ou MCP.
+create function private.meta_fonte_visual_trava_revogacao() returns trigger
+language plpgsql security invoker set search_path='' set lock_timeout='3s' as $$
+begin
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('meta_fonte_download:'||new.loja_id::text||':'||new.ativo_id::text,0));
+ return new;
+end$$;
+create trigger meta_fonte_visual_revogacao_trava before insert on private.meta_fonte_visual_revogacao
+ for each row execute function private.meta_fonte_visual_trava_revogacao();
+revoke all on function private.meta_fonte_visual_trava_revogacao() from public,anon,authenticated,service_role;
+
+create function private.meta_fonte_download_registrar(p_usuario uuid,p_loja uuid,p_ativo uuid,p_hash text,p_bytes integer)
+returns boolean language plpgsql volatile security invoker set search_path='' set lock_timeout='3s' as $$
+declare n integer;
+begin
+ if p_usuario is null or p_loja is null or p_ativo is null or p_hash is null or p_hash !~ '^[0-9a-f]{64}$'
+ or p_bytes is null or p_bytes not between 1 and 5242880 then return false;end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('meta_fonte_download:'||p_loja::text||':'||p_ativo::text,0));
+ -- Travas de leitura impedem mudança do papel ou desativação da loja durante
+ -- a decisão. Não adicionar grants caso o papel do backend não possa fazê-lo.
+ perform 1 from public.lojas where id=p_loja and ativa for share;
+ if not found then return false;end if;
+ perform 1 from public.usuarios_loja where loja_id=p_loja and user_id=p_usuario and papel='lojista' for share;
+ if not found then return false;end if;
+ insert into public.auditoria(loja_id,user_id,acao,tabela,antes,depois,quando)
+ select a.loja_id,p_usuario,'fonte_visual.download_original_autorizado','meta_fonte_visual_ativo',null,
+ jsonb_build_object('ativo_id',a.id,'sha256',a.original_sha256,'bytes',a.bytes_original),clock_timestamp()
+ from private.meta_fonte_visual_ativo a
+ where a.loja_id=p_loja and a.id=p_ativo and a.original_sha256=p_hash and a.bytes_original=p_bytes
+ and a.licenca_download_original
+ and not exists(select 1 from private.meta_fonte_visual_revogacao r where r.loja_id=a.loja_id and r.ativo_id=a.id);
+ get diagnostics n=row_count;
+ return n=1;
+end$$;
+revoke all on function private.meta_fonte_download_registrar(uuid,uuid,uuid,text,integer) from public,anon,authenticated,service_role;
+grant execute on function private.meta_fonte_download_registrar(uuid,uuid,uuid,text,integer) to service_role;
 
 -- Fixtures: dois lojistas, mesmo ID de ativo local, originais e licenças distintos.
 insert into public.lojas(id,nome,slug,ativa) values
@@ -166,5 +208,49 @@ begin
   if r<>'service_role' and has_function_privilege(r,'private.meta_fontes_visuais_publicadas(uuid)','EXECUTE') then raise exception 'projeção interna exposta';end if;
  end loop;
  raise notice 'ok META tipografia: manifesto por loja/revisão, licença, rascunho, aprovação canônica, imutabilidade, rollback, revogação e ACL. FIXTURES SINTÉTICAS.';
+end$$;
+-- Auditoria persistida na tabela canônica (rollback somente no CI).
+insert into private.meta_fonte_visual_ativo(loja_id,id,original_sha256,bytes_original,licenca_download_original,referencia_licenca,registrado_por)
+ values ('fa666100-0000-0000-0000-000000000001','fa666100-0000-0000-0000-000000000007',repeat('f',64),128,true,'LICENCA ORIGINAL PRIVADA CI','fa666100-0000-0000-0000-000000000003');
+set local role service_role;
+do $$declare l uuid:='fa666100-0000-0000-0000-000000000001';b uuid:='fa666100-0000-0000-0000-000000000002';u uuid:='fa666100-0000-0000-0000-000000000003';outro uuid:='fa666100-0000-0000-0000-000000000004';a uuid:='fa666100-0000-0000-0000-000000000007';h text:=repeat('f',64);
+begin
+ if private.meta_fonte_download_registrar(outro,l,a,h,128)
+ or private.meta_fonte_download_registrar(u,b,a,h,128)
+ or private.meta_fonte_download_registrar(u,l,a,repeat('c',64),128)
+ or private.meta_fonte_download_registrar(u,l,a,h,129)
+ or private.meta_fonte_download_registrar(u,l,'fa666100-0000-0000-0000-000000000006',repeat('e',64),128)
+ or private.meta_fonte_download_registrar(null,l,a,h,128)
+ then raise exception 'download indevido registrado';end if;
+ if (select count(*) from public.auditoria where acao='fonte_visual.download_original_autorizado' and loja_id=l)<>0 then raise exception 'recusa gerou autorização';end if;
+ if private.meta_fonte_download_registrar(u,l,a,h,128) is distinct from true then raise exception 'download licenciado não registrado';end if;
+ if (select count(*) from public.auditoria where loja_id=l and user_id=u and acao='fonte_visual.download_original_autorizado' and tabela='meta_fonte_visual_ativo' and antes is null and depois=jsonb_build_object('ativo_id',a,'sha256',h,'bytes',128))<>1 then raise exception 'recibo persistente ausente ou excessivo';end if;
+end$$;
+reset role;
+-- Prova de recusa com papel revogado e restauração de papel.
+update public.usuarios_loja set papel='editor' where loja_id='fa666100-0000-0000-0000-000000000001' and user_id='fa666100-0000-0000-0000-000000000003';
+set local role service_role;
+do $$begin
+ if private.meta_fonte_download_registrar('fa666100-0000-0000-0000-000000000003','fa666100-0000-0000-0000-000000000001','fa666100-0000-0000-0000-000000000007',repeat('f',64),128) then raise exception 'editor autorizado';end if;
+end$$;
+reset role;
+update public.usuarios_loja set papel='lojista' where loja_id='fa666100-0000-0000-0000-000000000001' and user_id='fa666100-0000-0000-0000-000000000003';
+insert into private.meta_fonte_visual_revogacao(loja_id,ativo_id,revogado_por,motivo)
+ values('fa666100-0000-0000-0000-000000000001','fa666100-0000-0000-0000-000000000007','fa666100-0000-0000-0000-000000000003','Revogação CI download');
+set local role service_role;
+do $$begin
+ if private.meta_fonte_download_registrar('fa666100-0000-0000-0000-000000000003','fa666100-0000-0000-0000-000000000001','fa666100-0000-0000-0000-000000000007',repeat('f',64),128) then raise exception 'download revogado autorizado';end if;
+ if (select count(*) from public.auditoria where acao='fonte_visual.download_original_autorizado' and loja_id='fa666100-0000-0000-0000-000000000001')<>1 then raise exception 'histórico alterado';end if;
+end$$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"fa666100-0000-0000-0000-000000000004"}',true);
+do $$begin
+ if exists(select 1 from public.auditoria where acao='fonte_visual.download_original_autorizado' and loja_id='fa666100-0000-0000-0000-000000000001') then raise exception 'auditoria cruzada exposta';end if;
+end$$;
+reset role;
+do $$begin
+ if has_function_privilege('anon','private.meta_fonte_download_registrar(uuid,uuid,uuid,text,integer)','EXECUTE') or has_function_privilege('authenticated','private.meta_fonte_download_registrar(uuid,uuid,uuid,text,integer)','EXECUTE') then raise exception 'download interno exposto';end if;
+ raise notice 'ok META fonte download: decisão e auditoria canônica, hash/tamanho/loja/papel/licença/revogação, ACL e RLS; metadados sintéticos.';
 end$$;
 rollback;
