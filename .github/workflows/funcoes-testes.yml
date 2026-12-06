@@ -193,9 +193,8 @@ jobs:
           set -euo pipefail
           test "$GITHUB_ACTIONS" = true
           test "$PGHOST" = localhost
-          psql -Xq -v ON_ERROR_STOP=1 -f docs/conector-ia/porteiro-concessoes/PRE_GATE_MULTIEVIDENCIA_META.sql
-          psql -Xq -v ON_ERROR_STOP=1 -f docs/conector-ia/porteiro-concessoes/FONTES_VINCULADAS_META.sql
-          psql -Xq -v ON_ERROR_STOP=1 -f docs/conector-ia/porteiro-concessoes/GRAFO_MULTIEVIDENCIA_META.sql
+          # As três minutas já foram instaladas pelo nano-auditoria-e2e.mjs.
+          # Não reinstalar nem substituir funções; o teste exige presença efetiva.
           psql -Xq -v ON_ERROR_STOP=1 -f docs/conector-ia/porteiro-concessoes/META_LIFECYCLE_COEXISTENCIA_CI.sql
           psql -XqAt -v ON_ERROR_STOP=1 -f docs/conector-ia/porteiro-concessoes/META_LIFECYCLE_SNAPSHOT_CI.sql > "$RUNNER_TEMP/meta-porteiro-depois.json"
           diff -u "$RUNNER_TEMP/meta-porteiro-antes.json" "$RUNNER_TEMP/meta-porteiro-depois.json"

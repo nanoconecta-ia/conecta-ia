@@ -275,6 +275,32 @@ try{
  "rollback;").split("\n").map(JSON.parse);
  assert.deepEqual(metaResults.map(x=>x.estado),["cobertura_documental_conferida","cobertura_documental_conferida","retida","retida","retida","retida","retida","retida","cobertura_documental_conferida"]);
  assert.ok(metaResults.every(x=>x.homologada===false));
+ // Provar cada relação individualmente: terceira fonte global válida, porém
+ // sem leitura atestada no conjunto. As outras quatro permanecem intactas.
+ // Não confundir cobertura documental com autenticidade ou homologação.
+ const fonteSemParecer="fb657100-0000-0000-0000-000000000001";
+ const relacoesMeta=[
+  ["public.motores","id="+mq(gm.motor),fonteGlobal2],
+  ["public.versao_motor","versao_id="+mq(gm.versao)+" and motor_id="+mq(gm.motor),fonteGlobal2],
+  ["public.produto_pecas_ref","id="+mq(gm.ponte),fonteGlobal3],
+  ["public.pecas_ref","id="+mq(gm.peca),fonteGlobal2],
+  ["public.pecas_aplicacoes_tecnicas","id="+mq(gm.aresta),fonteGlobal2]
+ ];
+ const individualMeta=admin("begin;\n"+metaFixture+"\n"+
+  "insert into public.fontes(id,tipo,titulo,documento,mercado,nano_documento_sha256) values ("+
+  [fonteSemParecer,"epc","Terceira fonte CI","Documento sem parecer","BR","4".repeat(64)].map(mq).join(",")+");\n"+
+  audMeta(mcall())+
+  relacoesMeta.map(([tab,filtro,original])=>
+   "update "+tab+" set fonte_id="+mq(fonteSemParecer)+" where "+filtro+";\n"+audMeta(mcall())+
+   "update "+tab+" set fonte_id="+mq(original)+" where "+filtro+";\n"+audMeta(mcall())
+  ).join("\n")+"rollback;").split("\n").map(JSON.parse);
+ assert.equal(individualMeta.length,11);
+ for(let i=0;i<individualMeta.length;i++){
+  assert.equal(individualMeta[i].estado,i%2===0?"cobertura_documental_conferida":"retida","relação "+Math.floor(i/2));
+  assert.equal(individualMeta[i].homologada,false);
+ }
+ assert.equal(admin("select count(*) from public.fontes where id="+mq(fonteSemParecer)+";"),"0");
+ console.log("ok: META grafo: cinco arestas individualmente recusadas com fonte não atestada e restauradas, sem homologação; rollback");
  assert.equal(admin("select count(*) from public.pecas_ref where id="+mq(gm.peca)+";"),"0");
  assert.equal(admin("select count(*) from nano_lifecycle_interno.conferencias_gate where loja_id="+mq(L)+";"),"1");
  for(const sig of ["meta_snapshot_arestas(uuid,uuid,jsonb,jsonb)","meta_cobertura_arestas(uuid,uuid,uuid,bigint,integer,uuid,jsonb)","meta_conferir_grafo_duas_fontes(uuid,uuid,uuid,bigint,integer,uuid,jsonb)"])
