@@ -6,6 +6,17 @@ begin;
 \ir ../../docs/conector-ia/porteiro-concessoes/ESCOPO_META_581.sql
 \ir ../../docs/conector-ia/porteiro-concessoes/RESERVA_META_555_581.sql
 \ir ../../docs/conector-ia/porteiro-concessoes/APLICACAO_EVIDENCIA_META_581.sql
+-- Injeção de falha exclusiva da fixture, removida pelo rollback da suíte.
+create function pg_temp.meta_falha_recibo_ci() returns trigger language plpgsql as $falha$
+begin
+ if new.loja_id='fa655000-0000-0000-0000-000000000001'::uuid
+ and new.ferramenta='conecta.aplicacao.evidencia' and new.entrada->>'versao'='Falha recibo CI' then
+  raise exception 'Falha sintética do recibo' using errcode='PZ002';
+ end if;
+ return new;
+end $falha$;
+create trigger meta_falha_recibo_ci before insert on public.agente_chamadas_ferramenta
+for each row execute function pg_temp.meta_falha_recibo_ci();
 do $teste$
 declare
  l uuid:='fa655000-0000-0000-0000-000000000001'; u uuid:='fa655000-0000-0000-0000-000000000002';
@@ -103,6 +114,14 @@ begin
  if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic||'{"p_versao":"Outra versão CI"}')->>'erro' is distinct from 'aplicacao_existente_revisao_de_evidencia' then raise exception 'C2 versão divergente duplicou projeção';end if;
  if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic||'{"p_confianca":0.8}')->>'erro' is distinct from 'aplicacao_existente_revisao_de_evidencia' then raise exception 'C2 confiança divergente duplicou projeção';end if;
  raise notice 'ok META C2: replay idempotente e alteração de evidência recusada sem duplicar';
+ begin
+  perform public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic||'{"p_versao":"Falha recibo CI","p_ano_inicial":2015}');
+  raise exception 'C2 falha do recibo não propagada';
+ exception when sqlstate 'PZ002' then
+  if sqlerrm is distinct from 'Falha sintética do recibo' then raise;end if;
+ end;
+ if (select count(*) from public.produto_aplicacoes x where x.loja_id=l and x.produto_id=p)<>1 or (select count(*) from public.agente_chamadas_ferramenta h where h.loja_id=l and h.tarefa_id=t and h.ferramenta='conecta.aplicacao.evidencia')<>1 then raise exception 'C2 falha do recibo deixou aplicação órfã';end if;
+ raise notice 'ok META C2: falha injetada no recibo reverte a aplicação inteira';
  if public.mcp_propor_reserva(l,a,t,1,'enriquecimento_propor',jsonb_build_object('p_loja',l,'p_produto',p,'p_campo','descricao_curta','p_valor',to_jsonb('Compatível com qualquer HR.'::text)::text,'p_fonte','Manual técnico sintético p. 9','p_confianca',0.8))->>'erro' is distinct from 'descricao_sem_fato_aprovado' then raise exception 'C4 alegação persistida';end if;
  r:=public.mcp_propor_reserva(l,a,t,1,'enriquecimento_propor',jsonb_build_object('p_loja',l,'p_produto',p,'p_campo','descricao_curta','p_valor',to_jsonb('Peso: 2.5 kg.'::text)::text,'p_fonte','Manual técnico sintético p. 9','p_confianca',0.8));
  if r->>'ok' is distinct from 'true' or not exists(select 1 from public.produto_enriquecimento x where x.loja_id=l and x.produto_id=p and x.campo='descricao_curta' and x.valor=to_jsonb('Peso: 2.5 kg.'::text) and x.status='a_confirmar' and x.mcp_tarefa_id=t and x.mcp_tentativa=1) then raise exception 'C4 proposta não atribuída: %',r;end if;
