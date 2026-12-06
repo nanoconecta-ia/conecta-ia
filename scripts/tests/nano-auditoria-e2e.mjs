@@ -106,6 +106,42 @@ try{
  assert.equal(await sqlGate(audit),false);
  admin("update nano_lifecycle_interno.auditoria_escopos set habilitado=true where loja_id='"+L+"' and login_db='nano_e2e_parecer';");
  assert.equal(await sqlGate(audit),true);
+ // META: dupla fonte primária sob os mesmos três logins e o pré-gate CAT.
+ // Não instalar no runtime. A função não lê tabelas diretamente, nem cria recibo.
+ admin(readFileSync("docs/conector-ia/porteiro-concessoes/PRE_GATE_MULTIEVIDENCIA_META.sql","utf8"));
+ const conteudo2="Manual sintético independente: OEM 12345-67890, Marca teste, Modelo teste, G1, M1, Euro 5, BR, ano modelo 2014 a 2016.";
+ const hash2=createHash("sha256").update(conteudo2).digest("hex");
+ admin("insert into nano_lifecycle_interno.fontes_documentais values('"+L+"','f-meta-2','manual_montadora','Montadora sintética independente',true);\n"+
+ "insert into nano_lifecycle_interno.documentos_tecnicos(loja_id,id,fonte_id,conteudo,consultado_em,referencia) values('"+L+"','d-meta-2','f-meta-2','"+conteudo2+"',clock_timestamp()-interval '1 day','fixture META p. 2');");
+ const r2=await rpc(parecer,"nano_lifecycle_atestar_fato",[...keyTypes,"text","text","text","text","jsonb","text"],[...v,"d-meta-2",hash2,"p. 2",conteudo2,JSON.stringify(fato),"confere"]);
+ assert.equal(r2.estado,"registrado");
+ const c2={...candidato,fonteId:"f-meta-2",documentoId:"d-meta-2",localizador:"p. 2"};
+ const e1={candidato,leitura_id:r.id,sha256:hash},e2={candidato:c2,leitura_id:r2.id,sha256:hash2};
+ const multi=(sess,es,vs=v)=>rpc(sess,"meta_pre_gate_duas_fontes",[...keyTypes,"jsonb"],[...vs,JSON.stringify(es)]);
+ assert.equal(await multi(audit,[e1,e2]),true);
+ assert.equal(await multi(audit,[e2,e1]),true);
+ assert.equal(await multi(parecer,[e1,e2]),false);
+ assert.equal(await multi(audit,[e1]),false);
+ assert.equal(await multi(audit,[e1,e1]),false);
+ assert.equal(await multi(audit,[e1,{...e2,sha256:hash}]),false);
+ assert.equal(await multi(audit,[e1,{...e2,candidato:{...c2,fato:{...fato,motor:"OUTRO"}}}]),false);
+ assert.equal(await multi(audit,[e1,{...e2,candidato:{...c2,escopo:{...c2.escopo,produto:"00000000-0000-0000-0000-000000000001"}}}]),false);
+ assert.equal(await multi(audit,[e1,e2],["00000000-0000-0000-0000-000000000001",...v.slice(1)]),false);
+ admin("update nano_lifecycle_interno.fontes_documentais set autorizada=false where loja_id='"+L+"' and id='f-meta-2';");
+ assert.equal(await multi(audit,[e1,e2]),false);
+ admin("update nano_lifecycle_interno.fontes_documentais set autorizada=true where loja_id='"+L+"' and id='f-meta-2';");
+ admin("update nano_lifecycle_interno.fontes_documentais set emissor='  EMISSOR   SINTÉTICO  ' where loja_id='"+L+"' and id='f-meta-2';");
+ assert.equal(await multi(audit,[e1,e2]),false);
+ admin("update nano_lifecycle_interno.fontes_documentais set emissor='Montadora sintética independente' where loja_id='"+L+"' and id='f-meta-2';");
+ admin("update nano_lifecycle_interno.fontes_documentais set tipo='catalogo_distribuidor' where loja_id='"+L+"' and id='f-meta-2';");
+ assert.equal(await multi(audit,[e1,e2]),false);
+ admin("update nano_lifecycle_interno.fontes_documentais set tipo='manual_montadora' where loja_id='"+L+"' and id='f-meta-2';");
+ assert.equal(await multi(audit,[e1,e2]),true);
+ const sigMulti="nano_lifecycle_interno.meta_pre_gate_duas_fontes(uuid,uuid,uuid,bigint,integer,jsonb)";
+ for(const papel of ["anon","authenticated","service_role","nano_lifecycle_produtor"])assert.equal(admin("select has_function_privilege('"+papel+"','"+sigMulti+"','execute');"),"f");
+ assert.equal(admin("select count(*) from nano_lifecycle_interno.conferencias_gate where loja_id='"+L+"';"),"0");
+ assert.equal(admin("select count(*) from public.produto_aplicacoes where loja_id='"+L+"';"),"0");
+ console.log("ok: META multi-evidência CAT: duas fontes primárias, mesma identidade, parecer independente, revogação, duplicidade, ACL e ausência de escrita");
  const request="fb300000-0000-0000-0000-000000000001", deniedRequest="fb300000-0000-0000-0000-000000000002";
  const registro=()=>registrarConferenciaSql(candidato,k,audit,"nano_e2e_auditor",agoraBanco(),request);
  const registrar=(sess,c=candidato,id=request)=>rpc(sess,"nano_lifecycle_registrar_conferencia",[...keyTypes,"jsonb","uuid","text","uuid"],[...v,JSON.stringify(c),r.id,hash,id]);
