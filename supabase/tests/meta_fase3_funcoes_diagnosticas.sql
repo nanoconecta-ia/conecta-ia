@@ -14,33 +14,36 @@ insert into public.geracoes(id,modelo_id,ordem,descricao) values
   ('f8330000-0000-0000-0000-000000000001','f8320000-0000-0000-0000-000000000001',1,'1ª geração');
 insert into public.versoes(id,geracao_id,nome_comercial,mercado) values
   ('f8340000-0000-0000-0000-000000000001','f8330000-0000-0000-0000-000000000001','HR 2.5 TCI','BR');
-insert into public.motores(id,codigo,cilindrada_cc,combustivel,status) values
-  ('f8350000-0000-0000-0000-000000000001','D4BH',2476,'diesel','aprovado');
-insert into public.versao_motor(versao_id,motor_id,status) values
-  ('f8340000-0000-0000-0000-000000000001','f8350000-0000-0000-0000-000000000001','aprovado');
+-- Seed: fonte (needed before approved motores and versao_motor)
+insert into public.fontes(id,tipo,url) values
+  ('f8370000-0000-0000-0000-000000000001','epc','https://example.com/epc');
+insert into public.familias_motor(id,nome) values
+  ('f8345000-0000-0000-0000-000000000001','D4B');
+insert into public.motores(id,familia_id,codigo,cilindrada_cc,combustivel,fonte_id,status) values
+  ('f8350000-0000-0000-0000-000000000001','f8345000-0000-0000-0000-000000000001','D4BH',2476,'diesel','f8370000-0000-0000-0000-000000000001','aprovado');
+insert into public.versao_motor(versao_id,motor_id,fonte_id,status) values
+  ('f8340000-0000-0000-0000-000000000001','f8350000-0000-0000-0000-000000000001','f8370000-0000-0000-0000-000000000001','aprovado');
 
 -- Seed: fabricante e peça
 insert into public.fabricantes_peca(id,nome) values
   ('f8360000-0000-0000-0000-000000000001','Trim Go');
-insert into public.fontes(id,tipo,url) values
-  ('f8370000-0000-0000-0000-000000000001','epc','https://example.com/epc');
-insert into public.pecas_ref(id,fabricante_id,codigo,classe,status) values
-  ('f8380000-0000-0000-0000-000000000001','f8360000-0000-0000-0000-000000000001','MPN-T3-001','aftermarket','aprovado');
+insert into public.pecas_ref(id,fabricante_id,codigo,classe,fonte_id,verificado_em,status) values
+  ('f8380000-0000-0000-0000-000000000001','f8360000-0000-0000-0000-000000000001','MPN-T3-001','aftermarket_equivalente','f8370000-0000-0000-0000-000000000001',now(),'aprovado');
 
 -- Seed: aplicação técnica
-insert into public.pecas_aplicacoes_tecnicas(id,peca_id,versao_id,motor_id,status,mercado,fonte_id,confianca) values
+insert into public.pecas_aplicacoes_tecnicas(id,peca_id,versao_id,motor_id,status,mercado,fonte_id,verificado_em,confianca) values
   ('f8390000-0000-0000-0000-000000000001','f8380000-0000-0000-0000-000000000001',
    'f8340000-0000-0000-0000-000000000001','f8350000-0000-0000-0000-000000000001',
-   'aprovado','BR','f8370000-0000-0000-0000-000000000001',0.85);
+   'aprovado','BR','f8370000-0000-0000-0000-000000000001',now(),0.85);
 
 -- Seed: produto no espelho + vínculo direto
 insert into public.produtos(id,loja_id,bling_id,sku,nome,situacao,preco,estoque,publicado) values
   ('f83a0000-0000-0000-0000-000000000001','f8300000-0000-0000-0000-000000000001',
    '99001','META-T3-001','Motor parcial D4BH','A',5500,3,true);
-insert into public.produto_pecas_ref(id,loja_id,produto_id,peca_id,relacao,status) values
+insert into public.produto_pecas_ref(id,loja_id,produto_id,peca_id,relacao,fonte_id,verificado_em,status) values
   ('f83b0000-0000-0000-0000-000000000001','f8300000-0000-0000-0000-000000000001',
    'f83a0000-0000-0000-0000-000000000001','f8380000-0000-0000-0000-000000000001',
-   'e_esta_peca','aprovado');
+   'e_esta_peca','f8370000-0000-0000-0000-000000000001',now(),'aprovado');
 
 -- ===== TESTE 1: meta_matriz_aplicacoes retorna aplicação BR =====
 set local role service_role;
