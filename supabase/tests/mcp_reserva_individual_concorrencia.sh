@@ -255,3 +255,60 @@ echo 'Cenários de reserva, isolamento exclusivo e revogação executados.'
  afirma 'META executor UP: preserva todas as linhas da fila' "$(snapshot)" "$antes_fila"
  afirma 'META executor UP: preserva ACL' "$(acl)" "$antes_acl"
 )
+
+# Contrato puro de escopo #555/#581. Carrega a minuta só nesta transação;
+# não ativa concessões, não altera privilégios e não deixa a função instalada.
+(
+ cd "$(dirname "$0")/../.."
+ psql -Xq -v ON_ERROR_STOP=1 <<'SQL'
+begin;
+\i docs/conector-ia/porteiro-concessoes/ESCOPO_META_581.sql
+do $escopos$
+declare c record; obtido text; n int:=0;
+begin
+ for c in select * from (values
+  ('enriquecimento_propor','{"p_campo":"peso_kg"}'::jsonb,'campo:peso_kg'),
+  ('enriquecimento_propor','{"p_campo":"descricao_curta"}','campo:descricao_curta'),
+  ('enriquecimento_propor','{"p_campo":"espec:codigo_motor"}','bula:especificacoes'),
+  ('enriquecimento_propor','{"p_campo":"espec:valvulas"}','bula:especificacoes'),
+  ('enriquecimento_propor','{"p_campo":"espec:norma_euro"}','bula:especificacoes'),
+  ('codigo_propor','{"p_tipo":"oem"}','codigo:oem'),
+  ('codigo_propor','{"p_tipo":"fabricante"}','codigo:fabricante'),
+  ('codigo_propor','{"p_tipo":"similar"}','codigo:cruzado'),
+  ('codigo_propor','{"p_tipo":"substituto"}','codigo:cruzado'),
+  ('aplicacao_propor','{}','aplicacao:individual'),
+  ('imagem_propor','{}','imagem:url'),
+  ('bula_propor','{}','bula:rascunho'),
+  ('midia_privada_propor','{"p_finalidade":"foto_produto"}','midia:foto'),
+  ('midia_privada_propor','{"p_finalidade":"banner","p_modo":"institucional"}','midia:banner'),
+  ('midia_privada_propor','{"p_finalidade":"banner","p_modo":"por_veiculo","p_aplicacao_id":"fixture"}','midia:banner'),
+  ('enriquecimento_propor','{"p_campo":"preco"}',null),
+  ('enriquecimento_propor','{"p_campo":"estoque"}',null),
+  ('enriquecimento_propor','{"p_campo":"custo"}',null),
+  ('enriquecimento_propor','{"p_campo":"fornecedor"}',null),
+  ('enriquecimento_propor','{"p_campo":"ncm_sugerido"}',null),
+  ('enriquecimento_propor','{"p_campo":"espec:preco"}',null),
+  ('enriquecimento_propor','{"p_campo":"seo_titulo"}',null),
+  ('enriquecimento_propor','{"p_campo":"Peso_kg"}',null),
+  ('codigo_propor','{"p_tipo":"desconhecido"}',null),
+  ('midia_privada_propor','{"p_finalidade":"foto_produto","p_modo":"institucional"}',null),
+  ('midia_privada_propor','{"p_finalidade":"banner","p_modo":"por_veiculo"}',null),
+  ('midia_privada_propor','{"p_finalidade":"banner","p_modo":"institucional","p_aplicacao_id":"fixture"}',null),
+  ('midia_privada_propor','{"p_finalidade":"publicar"}',null),
+  ('publicar_produto','{}',null),
+  ('imagem_propor','null',null),
+  ('imagem_propor','[]',null),
+  ('enriquecimento_propor','{}',null)
+ ) as v(operacao,args,esperado) loop
+  obtido:=private.mcp_concessao_campo(c.operacao,c.args);
+  if obtido is distinct from c.esperado then
+   raise exception 'Escopo divergente: operação %, esperado %, obtido %',c.operacao,c.esperado,obtido;
+  end if;
+  n:=n+1;
+ end loop;
+ raise notice 'META escopos: % classificações positivas e negativas conferidas; não prova concessão operacional',n;
+end $escopos$;
+rollback;
+SQL
+ afirma 'META escopos: minuta não instalada' "$(sql "select (to_regprocedure('private.mcp_concessao_campo(text,jsonb)') is null)::text")" true
+)
