@@ -218,39 +218,26 @@ begin
   raise notice 'ok T10 categoria_atributos tem % seeds', n;
 end $$;
 
--- ===== TESTE 11: porteiro_regras seeds existem =====
+-- ===== TESTE 11: reconciliacao META Fase 6 — infra canonica, sem autoridades paralelas =====
+-- A Fase 6 reconciliada (migration 20261205100011) NAO cria nano_fila, mcp_escopos,
+-- porteiro_regras nem porteiro_resultados: reusa a fila/Porteiro/Policy Engine ja existentes.
+-- Mandato §4: nao criar segunda fila, segundo Porteiro nem base paralela de autoridade.
+-- Os antigos T11/T12/T13 (que exigiam essas tabelas paralelas) foram substituidos por
+-- esta prova positiva da arquitetura reconciliada. Nao recriar as estruturas paralelas.
 do $$
-declare n int;
 begin
-  select count(*) into n from public.porteiro_regras;
-  if n < 6 then
-    raise exception 'T11: esperadas pelo menos 6 regras seed, encontradas %', n;
+  if to_regclass('public.porteiro_regras') is not null
+     or to_regclass('public.porteiro_resultados') is not null
+     or to_regclass('public.mcp_escopos') is not null
+     or to_regclass('public.nano_fila') is not null then
+    raise exception 'T11: estrutura experimental paralela presente — Fase 6 deve reusar a infra canonica';
   end if;
-  raise notice 'ok T11 porteiro_regras tem % seeds', n;
-end $$;
-
--- ===== TESTE 12: mcp_escopos seeds existem =====
-do $$
-declare n int;
-begin
-  select count(*) into n from public.mcp_escopos;
-  if n < 10 then
-    raise exception 'T12: esperados pelo menos 10 escopos seed, encontrados %', n;
+  if to_regclass('public.enriquecimento_tarefas') is null
+     or to_regclass('public.produto_travas') is null
+     or to_regclass('public.produto_automacao') is null then
+    raise exception 'T11: infraestrutura canonica do Porteiro ausente';
   end if;
-  raise notice 'ok T12 mcp_escopos tem % seeds', n;
-end $$;
-
--- ===== TESTE 13: nano_fila unique constraint =====
-do $$
-begin
-  insert into public.nano_fila(loja_id,produto_id,tipo,estado) values
-    ('f8300000-0000-0000-0000-000000000001','f83a0000-0000-0000-0000-000000000001','enriquecimento_basico','pendente');
-  begin
-    insert into public.nano_fila(loja_id,produto_id,tipo,estado) values
-      ('f8300000-0000-0000-0000-000000000001','f83a0000-0000-0000-0000-000000000001','enriquecimento_basico','pendente');
-    raise exception 'T13: aceitou fila duplicada';
-  exception when unique_violation then null; end;
-  raise notice 'ok T13 nano_fila rejeita duplicata (loja,produto,tipo,estado)';
+  raise notice 'ok T11 Fase 6 reconciliada: sem autoridades paralelas, infra canonica presente';
 end $$;
 
 -- ===== TESTE 14: divergencias_espelho view funciona =====

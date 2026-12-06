@@ -109,7 +109,9 @@ test("porteiro: resolver duplicata histórica por Bling ID e impedir seleção a
           },
           maybeSingle: async () => {
             if (cols === "bling_id") return { data: { bling_id: "99001" }, error: null };
-            return { data: { id: "p1" }, error: null };
+            // resolverProdutoProposta (identidade física) consulta id,sku,situacao,bling_id
+            // antes de verificarAmbiguidade; o registro precisa ser ativo e completo.
+            return { data: { id: "p1", sku: "CI003696", situacao: "A", bling_id: "99001" }, error: null };
           },
         };
         return link;
