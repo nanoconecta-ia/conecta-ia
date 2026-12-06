@@ -1,7 +1,7 @@
 name: META - Storage real descartavel
 on:
   pull_request:
-    paths: ['scripts/tests/meta-storage-local.mjs', 'scripts/tests/meta-privacidade-gate.sql', 'supabase/functions/**', 'supabase/migrations/**', '.github/workflows/meta-storage-local.yml']
+    paths: ['scripts/tests/meta-storage-local.mjs', 'scripts/tests/meta-stack-diagnostico.py', 'scripts/tests/meta-privacidade-rest-local.mjs', 'scripts/tests/meta-privacidade-gate.sql', 'supabase/functions/**', 'supabase/migrations/**', '.github/workflows/meta-storage-local.yml']
 permissions:
   contents: read
 concurrency:
@@ -36,6 +36,16 @@ jobs:
           npx --yes supabase@2.122.1 --version
           npx --yes supabase@2.122.1 init --help
           npx --yes supabase@2.122.1 init
+          # Primeiro verificar os serviços reais sem migrations do projeto.
+          # Não ignorar health checks; separar falha de infraestrutura de falha SQL.
+          test ! -e supabase/.temp/project-ref
+          npx --yes supabase@2.122.1 start --help
+          df -h "$RUNNER_TEMP"
+          npx --yes supabase@2.122.1 start -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > "$RUNNER_TEMP/meta-storage-start.log" 2>&1 || {
+            python3 "$GITHUB_WORKSPACE/scripts/tests/meta-stack-diagnostico.py" "$RUNNER_TEMP/meta-storage-start.log" infraestrutura
+            exit 1
+          }
+          echo "META: serviços locais iniciados sem migrations do projeto"
           mkdir -p supabase/migrations
           # Mesmo recorte do runner PostgreSQL descartável. Excluir vault/pg_net/cron
           # ligados à integração Bling; nenhuma Edge Function ou configuração remota.
@@ -46,8 +56,12 @@ jobs:
             cp "$f" supabase/migrations/
           done
           test ! -e supabase/.temp/project-ref
-          npx --yes supabase@2.122.1 start --help
-          npx --yes supabase@2.122.1 start -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > "$RUNNER_TEMP/meta-storage-start.log" 2>&1 || { echo 'Falha ao iniciar stack local; não há homologação Storage'; exit 1; }
+          npx --yes supabase@2.122.1 db reset --help
+          npx --yes supabase@2.122.1 db reset --local --no-seed > "$RUNNER_TEMP/meta-storage-reset.log" 2>&1 || {
+            python3 "$GITHUB_WORKSPACE/scripts/tests/meta-stack-diagnostico.py" "$RUNNER_TEMP/meta-storage-reset.log" migrations
+            exit 1
+          }
+          echo "META: migrations locais aplicadas pelo CLI real"
           npx --yes supabase@2.122.1 status -o json > "$RUNNER_TEMP/meta-storage-status.json"
       - name: Executar prova real com dados sintéticos
         env:
@@ -73,6 +87,13 @@ jobs:
               raise SystemExit("Banco fora do stack descartável; recusado")
           subprocess.run(["psql","-X","-v","ON_ERROR_STOP=1",u,"-f","scripts/tests/meta-privacidade-gate.sql"],check=True)
           PY
+      - name: Contraprova REST de privacidade com fixtures sinteticas
+        if: always()
+        env:
+          META_STORAGE_LOCAL: '1'
+          META_STORAGE_STATUS_FILE: ${{ runner.temp }}/meta-storage-status.json
+          SUPABASE_ACCESS_TOKEN: ''
+        run: node scripts/tests/meta-privacidade-rest-local.mjs
       - name: Descartar stack e status local
         if: always()
         shell: bash
@@ -84,7 +105,7 @@ jobs:
             cd "$RUNNER_TEMP/meta-storage-stack"
             npx --yes supabase@2.122.1 stop --no-backup > /dev/null 2>&1
           fi
-          rm -f "$RUNNER_TEMP/meta-storage-status.json" "$RUNNER_TEMP/meta-storage-start.log"
+          rm -f "$RUNNER_TEMP/meta-storage-status.json" "$RUNNER_TEMP/meta-storage-start.log" "$RUNNER_TEMP/meta-storage-reset.log"
 
 
   privacidade-sql-local:
