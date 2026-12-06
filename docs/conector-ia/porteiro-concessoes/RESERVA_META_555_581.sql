@@ -1,0 +1,203 @@
+-- Candidato de integração #555, #578 e #581, exclusivamente no teste transacional.
+-- Requer INFRA_META_555_581.sql e ESCOPO_META_581.sql. NÃO instalar em runtime.
+-- Preserva a RPC canônica e ACL; adiciona concessão obrigatória, cota e escopo.
+-- Quatro escopos de evidência técnica permanecem recusados até reconciliação integral.
+create or replace function public.mcp_reservar_tarefa_individual(p_loja uuid,p_dono text,p_tarefa uuid,p_produto uuid,p_sku text,p_tentativa int default null,p_encerrar_bloqueado boolean default false)
+returns jsonb language plpgsql security invoker set search_path = '' set lock_timeout = '3s' as $$
+declare
+ t public.enriquecimento_tarefas%rowtype;
+ p public.produtos%rowtype;
+ instante timestamptz;
+ concessao uuid;
+ limite_concessao timestamptz;
+ prazo timestamptz;
+ cred_id uuid;
+ usuario uuid;
+ dispositivo uuid;
+begin
+ if p_loja is null or p_tarefa is null or p_produto is null or p_sku is null or btrim(p_sku)='' or length(p_sku)>80 or p_dono is null or p_dono !~ '^(mcp|oauth):[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then
+  return jsonb_build_object('erro','Identificadores inválidos.');
+ end if;
+ -- Serializa TODAS as reservas MCP da loja, inclusive credenciais distintas.
+ -- Locks de leitura preservam as travas originais de produto, pausa e identidade.
+ perform pg_advisory_xact_lock(hashtextextended('mcp_executor_loja:'||p_loja::text,0));
+ lock table public.produtos, public.produto_automacao, public.produto_travas in share mode;
+ select * into t from public.enriquecimento_tarefas
+ where loja_id=p_loja and id=p_tarefa and produto_id=p_produto for update;
+ if not found or not (t.tipo='mcp:cadastro' or t.tipo like 'mcp:cadastro:%') then
+  return jsonb_build_object('erro','Tarefa específica não autorizada para MCP.');
+ end if;
+ if p_tentativa is not null and (t.status<>'reivindicada' or t.lease_por is distinct from p_dono or t.tentativas<>p_tentativa or t.lease_ate is null or t.lease_ate<=clock_timestamp()) then
+  return jsonb_build_object('erro','Reserva inexistente, vencida ou de outra tentativa.');
+ end if;
+ if t.mcp_agente_autorizado is distinct from p_dono or t.mcp_autorizado_por is null or t.mcp_autorizado_em is null then
+  return jsonb_build_object('erro','Tarefa não autorizada para esta credencial.');
+ end if;
+ select * into p from public.produtos where loja_id=p_loja and id=p_produto and sku=p_sku ;
+ if not found or (not (p_tentativa is not null and p_encerrar_bloqueado) and (p.situacao is distinct from 'A' or p.bling_id is null or btrim(p.bling_id::text)='')) then
+  return jsonb_build_object('erro','Identidade ou situação divergente.');
+ end if;
+ if not (p_tentativa is not null and p_encerrar_bloqueado) and t.mcp_sku_reservado is not null and (t.mcp_sku_reservado is distinct from p.sku or t.mcp_bling_id_reservado is distinct from p.bling_id::text) then
+  return jsonb_build_object('erro','Identidade do produto mudou desde a reserva.');
+ end if;
+ if not (p_tentativa is not null and p_encerrar_bloqueado) and (exists(select 1 from public.produto_automacao where loja_id=p_loja and produto_id=p_produto and pausado=true)
+ or exists(select 1 from public.produto_travas where loja_id=p_loja and produto_id=p_produto and estado is distinct from 'liberado_propostas')) then
+  return jsonb_build_object('erro','Produto pausado ou travado pelo Porteiro.');
+ end if;
+ -- Revalidação no mesmo commit da reserva. FOR SHARE impede revogação/alteração
+ -- concorrente das linhas existentes até finalizar; não recebe token nem hash.
+ cred_id:=split_part(p_dono,':',2)::uuid;
+ perform 1 from public.lojas where id=p_loja and ativa for share;
+ if not found then return jsonb_build_object('erro','Loja indisponível.'); end if;
+ if split_part(p_dono,':',1)='mcp' then
+  select criada_por into usuario from public.loja_mcp_chaves
+   where id=cred_id and loja_id=p_loja and revogada_em is null
+     and expira_em>clock_timestamp() and 'propor'=any(escopos) for share;
+  if not found then return jsonb_build_object('erro','Credencial MCP inválida ou revogada.'); end if;
+ else
+  select usuario_id,dispositivo_id into usuario,dispositivo from public.pair_sessoes
+   where id=cred_id and loja_id=p_loja and recurso='conector-mcp'
+     and oauth_cliente_hash is not null and revogado_em is null
+     and expira_em>clock_timestamp() and limite_ate>clock_timestamp()
+     and 'mcp:propor'=any(escopos) for share;
+  if not found then return jsonb_build_object('erro','Sessão OAuth inválida ou revogada.'); end if;
+  perform 1 from public.pair_dispositivos where id=dispositivo and loja_id=p_loja and revogado_em is null for share;
+  if not found then return jsonb_build_object('erro','Dispositivo revogado.'); end if;
+ end if;
+ perform 1 from public.usuarios_loja where loja_id=p_loja and user_id=usuario and papel='lojista' for share;
+ if not found then return jsonb_build_object('erro','Autorização do lojista revogada.'); end if;
+ perform 1 from public.usuarios_loja where loja_id=p_loja and user_id=t.mcp_autorizado_por and papel='lojista' for share;
+ if not found then return jsonb_build_object('erro','Consentimento da tarefa não está vigente.'); end if;
+ concessao:=private.mcp_concessao_vigente(p_loja,p_dono,p_tarefa,p_produto,null);
+ if concessao is null then return jsonb_build_object('erro','Concessão específica ausente, expirada ou revogada.'); end if;
+ if exists(select 1 from public.produtos q where q.loja_id=p_loja and q.id<>p_produto and
+ (q.bling_id=p.bling_id or (q.situacao='A' and (upper(btrim(q.sku))=upper(btrim(p.sku)) or (private.mcp_gtin_valido(p.gtin) and btrim(q.gtin)=btrim(p.gtin)))))) then
+  return jsonb_build_object('erro','Identidade física duplicada no espelho.'); end if;
+ select valido_ate into limite_concessao from private.mcp_concessoes where id=concessao;
+ instante:=clock_timestamp();
+ if limite_concessao is null or limite_concessao<=instante then return jsonb_build_object('erro','Concessão expirada.'); end if;
+ if p_tentativa is null and not private.mcp_concessao_cota(concessao,p_produto) then return jsonb_build_object('erro','Limite diário atingido.'); end if;
+ if exists(select 1 from public.enriquecimento_tarefas where loja_id=p_loja and id<>p_tarefa and status='reivindicada' and (lease_ate is null or lease_ate>instante) and (tipo='mcp:cadastro' or tipo like 'mcp:cadastro:%')) then
+  return jsonb_build_object('erro','Loja possui outra reserva MCP vigente; aguarde encerramento.');
+ end if;
+ if t.status='reivindicada' and t.lease_por=p_dono and t.lease_ate>instante then
+  if t.lease_ate>limite_concessao then return jsonb_build_object('erro','Reserva excede concessão vigente.'); end if;
+  prazo:=t.lease_ate;
+ elsif p_tentativa is null and t.tentativas<3 and (t.status='na_fila' or (t.status='reivindicada' and t.lease_ate<=instante)) then
+  prazo:=least(instante+interval '30 minutes',limite_concessao);
+  update public.enriquecimento_tarefas set status='reivindicada',lease_por=p_dono,lease_ate=prazo,tentativas=tentativas+1,mcp_sku_reservado=p.sku,mcp_bling_id_reservado=p.bling_id::text
+  where id=t.id and loja_id=p_loja and produto_id=p_produto returning * into t;
+ else
+  return jsonb_build_object('erro','Tarefa indisponível, encerrada ou reservada.');
+ end if;
+ if p_tentativa is null then
+  insert into private.mcp_concessao_consumos(loja_id,agente,dia,produto_id,concessao_id) values(p_loja,p_dono,(now() at time zone 'America/Sao_Paulo')::date,p_produto,concessao) on conflict do nothing;
+ end if;
+ return jsonb_build_object('ok',true,'vazio',false,'tarefa_id',t.id,'tipo',t.tipo,'tentativa',t.tentativas,'prazo_em',prazo,
+ 'produto',jsonb_build_object('id',p.id,'bling_id',p.bling_id,'sku',p.sku,'nome',p.nome,'situacao',p.situacao,'taxonomia_no_id',p.taxonomia_no_id,'sincronizado_em',p.sincronizado_em),
+ 'orientacao','Conferir identidade no Bling; somente propostas com fontes. Nunca alterar ERP, preço, estoque ou publicar.');
+end $$;
+
+create or replace function public.mcp_propor_reserva(p_loja uuid,p_dono text,p_tarefa uuid,p_tentativa int,p_operacao text,p_args jsonb)
+returns jsonb language plpgsql security invoker set search_path='' set lock_timeout='3s' as $$
+declare produto uuid; sku_atual text; reserva jsonb; n int; resultado jsonb; midia uuid; autor uuid; caminho text; campo_concessao text;
+begin
+ produto:=(p_args->>'p_produto')::uuid;
+ if produto is null or p_dono is null or p_args->>'p_loja' is distinct from p_loja::text then
+  return jsonb_build_object('erro','Identidade da proposta inválida.');
+ end if;
+ -- O fluxo MCP não aceita mais propostas avulsas; a identidade vem da
+ -- reserva individual e do snapshot físico, nunca de uma busca por SKU.
+ if p_tarefa is null or p_tentativa is null or p_tentativa not between 1 and 3 then
+  return jsonb_build_object('erro','Informe tarefa_id e tentativa da reserva autorizada.');
+ end if;
+ select sku into sku_atual from public.produtos where loja_id=p_loja and id=produto;
+ reserva:=public.mcp_reservar_tarefa_individual(p_loja,p_dono,p_tarefa,produto,sku_atual,p_tentativa,false);
+ if reserva->>'ok' is distinct from 'true' then return reserva; end if;
+ -- A RPC acima detém os locks da loja/produto/pausa/credencial e da tarefa
+ -- até o commit. Confirmar snapshot completo mesmo para reservas legadas.
+ if not exists(
+  select 1 from public.enriquecimento_tarefas t
+  join public.produtos p on p.id=t.produto_id and p.loja_id=t.loja_id
+  where t.loja_id=p_loja and t.id=p_tarefa and t.produto_id=produto
+   and t.status='reivindicada' and t.lease_por=p_dono and t.tentativas=p_tentativa
+   and t.lease_ate>clock_timestamp() and p.situacao='A'
+   and nullif(btrim(t.mcp_bling_id_reservado),'') is not null
+   and t.mcp_sku_reservado=p.sku and t.mcp_bling_id_reservado=p.bling_id::text
+   and (not(p_args ? 'p_bling_id') or p_args->>'p_bling_id'=p.bling_id::text)
+   and (not(p_args ? 'p_sku') or p_args->>'p_sku'=p.sku)
+ ) then return jsonb_build_object('erro','Identidade física reservada divergente ou incompleta.'); end if;
+ campo_concessao:=private.mcp_concessao_campo(p_operacao,p_args);
+ if campo_concessao is null or private.mcp_concessao_vigente(p_loja,p_dono,p_tarefa,produto,campo_concessao) is null then
+  return jsonb_build_object('erro','Campo não autorizado pela concessão.');
+ end if;
+ -- Fail closed: estes ramos ainda exigem reconciliação integral de evidência #555.
+ -- Não permitir que a autorização de escopo substitua a validação técnica.
+ if campo_concessao in ('codigo:cruzado','aplicacao:individual','campo:descricao_curta','campo:descricao_longa') then
+  return jsonb_build_object('erro','Evidência técnica #555 ainda não reconciliada neste candidato.');
+ end if;
+ begin -- subtransação: nenhuma linha pode sobreviver sem atribuição
+ perform set_config('conecta.mcp_proposta',jsonb_build_object('loja',p_loja,'produto',produto,'tarefa',p_tarefa,'tentativa',p_tentativa,'agente',p_dono)::text,true);
+ perform set_config('conecta.mcp_gravacoes','0',true);
+ case p_operacao
+ when 'enriquecimento_propor' then
+  perform public.enriquecimento_propor(p_loja,produto,p_args->>'p_campo',(p_args->>'p_valor')::jsonb,p_args->>'p_fonte',(p_args->>'p_confianca')::numeric);
+ when 'codigo_propor' then
+  perform public.codigo_propor(p_loja,produto,p_args->>'p_tipo',p_args->>'p_valor',p_args->>'p_fonte',(p_args->>'p_confianca')::numeric);
+ when 'aplicacao_propor' then
+  perform public.aplicacao_propor(p_loja,produto,p_args->>'p_modelo',p_args->>'p_motorizacao',(p_args->>'p_ano_inicial')::int,(p_args->>'p_ano_final')::int,p_args->>'p_fonte',(p_args->>'p_confianca')::numeric);
+ when 'imagem_propor' then
+  if coalesce(p_args->>'p_url','') not like 'https://%' or coalesce(p_args->>'p_pagina','') not like 'https://%'
+    or p_args->>'p_url'=p_args->>'p_pagina' or nullif(btrim(p_args->>'p_origem'),'') is null then
+   raise exception 'Imagem exige página de origem distinta e HTTPS' using errcode='22023';
+  end if;
+  if coalesce(p_args->>'p_sha256','') !~ '^[0-9a-f]{64}$' or coalesce(p_args->>'p_mime','') not in ('image/png','image/jpeg','image/webp')
+   or coalesce((p_args->>'p_bytes')::int,0) not between 1 and 8388608
+   or coalesce((p_args->>'p_largura')::int,0) not between 1 and 12000
+   or coalesce((p_args->>'p_altura')::int,0) not between 1 and 12000 then raise exception 'Original não conferido' using errcode='22023'; end if;
+  insert into public.produto_imagens(loja_id,produto_id,url,tipo,origem,cruzamento_tipo,cruzamento_valor,url_original,aprovada,ordem,largura_px,altura_px,arquivo_original_sha256,arquivo_original_bytes,arquivo_original_mime)
+  values(p_loja,produto,p_args->>'p_url','ilustrativa',p_args->>'p_origem','sku',sku_atual,p_args->>'p_pagina',false,
+   coalesce((select max(ordem)+1 from public.produto_imagens where produto_id=produto and loja_id=p_loja),0),(p_args->>'p_largura')::int,(p_args->>'p_altura')::int,p_args->>'p_sha256',(p_args->>'p_bytes')::int,p_args->>'p_mime')
+  returning id into midia;
+ when 'bula_propor' then
+  -- Serializa inclusive criação concorrente; nunca sobrescrever bula aprovada.
+  lock table public.produto_bula in share row exclusive mode;
+  resultado:=public.bula_propor(p_loja,produto,p_args->'p_medidas',array(select jsonb_array_elements_text(coalesce(p_args->'p_contra','[]'::jsonb))),p_args->>'p_fonte');
+  if resultado->>'ok' is distinct from 'true' then
+   perform set_config('conecta.mcp_proposta','',true); perform set_config('conecta.mcp_gravacoes','0',true);
+   return resultado;
+  end if;
+ when 'midia_privada_propor' then
+  if split_part(p_dono,':',1)='mcp' then
+   select criada_por into autor from public.loja_mcp_chaves where id=split_part(p_dono,':',2)::uuid and loja_id=p_loja;
+  else
+   select usuario_id into autor from public.pair_sessoes where id=split_part(p_dono,':',2)::uuid and loja_id=p_loja;
+  end if;
+  caminho:=p_args->>'p_storage_path';
+  if autor is null or caminho is null or caminho !~ ('^mcp-midias/'||p_loja::text||'/[0-9a-f-]{36}[.](png|jpg|webp)$')
+    or nullif(btrim(p_args->>'p_origem'),'') is null
+    or (case p_args->>'p_mime' when 'image/png' then right(caminho,4)='.png' when 'image/jpeg' then right(caminho,4)='.jpg' when 'image/webp' then right(caminho,5)='.webp' else false end) is distinct from true
+  then raise exception 'Identidade de mídia inválida' using errcode='22023'; end if;
+  if (p_args->>'p_finalidade')='banner' and (p_args->>'p_modo') is distinct from 'institucional' then
+   if (p_args->>'p_modo') is distinct from 'por_veiculo' then raise exception 'Modo do banner inválido' using errcode='22023'; end if;
+   perform 1 from public.produto_aplicacoes where id=(p_args->>'p_aplicacao_id')::uuid and loja_id=p_loja and produto_id=produto
+     and status='aprovado' and pagina_indexavel=true and nullif(pagina_slug,'') is not null for share;
+   if not found then raise exception 'Aplicação do banner não aprovada' using errcode='22023'; end if;
+  elsif p_args->>'p_aplicacao_id' is not null then raise exception 'Vínculo de aplicação indevido' using errcode='22023';
+  end if;
+  -- A Edge Function envia metadados do arquivo já verificado e armazenado.
+  insert into public.conecta_midia_pendentes(loja_id,produto_id,criado_por,sku,finalidade,status,aplicacao_id,titulo,origem,direitos_declarados,nome_arquivo,storage_bucket,storage_path,sha256,mime,tamanho_bytes,largura_px,altura_px)
+  values(p_loja,produto,autor,sku_atual,p_args->>'p_finalidade','a_confirmar',(p_args->>'p_aplicacao_id')::uuid,p_args->>'p_titulo',p_args->>'p_origem',coalesce(p_args->>'p_direitos','a_confirmar'),p_args->>'p_nome_arquivo','agente-anexos',caminho,p_args->>'p_sha256',p_args->>'p_mime',(p_args->>'p_bytes')::int,(p_args->>'p_largura')::int,(p_args->>'p_altura')::int)
+  returning id into midia;
+ else raise exception 'Operação não autorizada' using errcode='42501';
+ end case;
+ n:=current_setting('conecta.mcp_gravacoes')::int;
+ perform set_config('conecta.mcp_proposta','',true);
+ perform set_config('conecta.mcp_gravacoes','0',true);
+ if n=0 then raise exception 'Nenhuma proposta atribuída' using errcode='PZ001'; end if;
+ return jsonb_build_object('ok',true,'gravadas',n,'midia_id',midia);
+ exception when sqlstate 'PZ001' then
+  perform set_config('conecta.mcp_proposta','',true); perform set_config('conecta.mcp_gravacoes','0',true);
+  return jsonb_build_object('erro','Nenhuma proposta nova atribuída; operação revertida.');
+ end;
+end $$;
