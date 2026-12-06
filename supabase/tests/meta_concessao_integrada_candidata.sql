@@ -82,7 +82,14 @@ begin
  if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic||'{"p_motorizacao":"D4CB 8V EURO 3"}')->>'erro' is distinct from 'divergencia_fisica' then raise exception 'C3 8V Euro3 aceito';end if;
  if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic||'{"p_motorizacao":"D4CB 16V 8V EURO 5"}')->>'erro' is distinct from 'confronto_fisico_incompleto_ou_ambiguo' then raise exception 'C3 ambiguidade aceita';end if;
  if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic||'{"p_motorizacao":"D4CB 16V"}')->>'erro' is distinct from 'confronto_fisico_incompleto_ou_ambiguo' then raise exception 'C3 Euro ausente aceito';end if;
- insert into public.produto_bula(produto_id,loja_id,medidas_peca,contraindicacoes,status,aprovada_em) values(p,l,'{"altura":1}',array['Alerta sintético para revisão'],'aprovada',now());
+ -- C4: OEM pendente não fundamenta descrição; apenas fato aprovado com fonte exata.
+ if private.meta_descricao_fiel(l,p,'descricao_curta','Código OEM: CI-META-OEM.','Manual técnico sintético p. 9') then raise exception 'C4 OEM pendente aceito';end if;
+ insert into public.produto_enriquecimento(loja_id,produto_id,campo,valor,fonte,coletado_em,confianca,status) values(l,p,'peso_kg','2.5'::jsonb,'Manual técnico sintético p. 9',now(),1,'aprovado');
+ if not private.meta_descricao_fiel(l,p,'descricao_curta','Peso: 2.5 kg.','Manual técnico sintético p. 9') then raise exception 'C4 peso aprovado recusado';end if;
+ if private.meta_descricao_fiel(l,p,'descricao_longa','Peso: 2.5 kg.','Manual técnico sintético p. 10') or private.meta_descricao_fiel(l,q,'descricao_curta','Peso: 2.5 kg.','Manual técnico sintético p. 9') or private.meta_descricao_fiel(l,p,'descricao_curta','Peça original e genuína.','Manual técnico sintético p. 9') or private.meta_descricao_fiel(l,p,'descricao_curta','Compatível com qualquer HR.','Manual técnico sintético p. 9') then raise exception 'C4 alegação não comprovada aceita';end if;
+  insert into public.produto_bula(produto_id,loja_id,medidas_peca,contraindicacoes,status,aprovada_em) values(p,l,'{"altura":1}',array['Alerta sintético para revisão'],'aprovada',now());
+ if private.meta_descricao_fiel(l,p,'descricao_curta','Peso: 2.5 kg.','Manual técnico sintético p. 9') then raise exception 'C4 contraindicação ignorada';end if;
+ raise notice 'ok META C4: somente fato aprovado e fonte exata, sem originalidade ou aplicação inferida';
  if private.meta_aplicacao_evidencia(l,p,t,1,a,aplic)->>'erro' is distinct from 'contraindicacao_revisao' then raise exception 'C3 contraindicação ignorada';end if;
  if public.mcp_propor_reserva(l,a,t,1,'aplicacao_propor',aplic)->>'ok'='true' or exists(select 1 from public.produto_aplicacoes where loja_id=l and produto_id=p) then raise exception 'C2 persistência prematura';end if;
  raise notice 'ok META C3: 16V Euro5, divergência, ausência, ambiguidade, contraindicação e persistência bloqueada';
@@ -123,6 +130,11 @@ begin
  r:=public.mcp_propor_reserva(l,b,t,1,'codigo_propor',jsonb_build_object('p_loja',l,'p_produto',z,'p_bling_id','65503','p_sku','CI-655-C','p_tipo','oem','p_valor','CI-SERVICE-OEM','p_fonte','Manual técnico sintético p. 10','p_confianca',0.8));
  if r->>'ok' is distinct from 'true' then raise exception 'Proposta service_role recusada: %',r;end if;
  raise notice 'ok META concessão: prévia, confirmação, reserva e proposta no papel service_role real';
+ r:=private.meta_aplicacao_evidencia(l,z,t,1,b,jsonb_build_object('p_marca','Montadora CI','p_modelo','Modelo CI','p_versao','Versão CI','p_motorizacao','D4CB 16V EURO 5','p_codigo','CI-SERVICE-OEM','p_tipo_codigo','oem','p_tipo_ano','comercializacao_brasil','p_base','versao_do_veiculo','p_fonte_id','fa655000-0000-0000-0000-000000000021','p_fonte','Manual técnico sintético p. 9','p_fonte_data','2026-01-01','p_mercado','BR','p_regime','importado','p_ano_inicial',2014,'p_ano_final',2016,'p_confianca',0.9));
+ if r->>'estado' is distinct from 'evidencia_estruturada_a_confirmar' or (r->>'confianca_maxima')::numeric is distinct from 0.4 then raise exception 'C2 service_role recusada: %',r;end if;
+ if private.meta_descricao_fiel(l,z,'descricao_curta','Código OEM: CI-SERVICE-OEM.','Manual técnico sintético p. 10') then raise exception 'C4 service_role aceita pendência';end if;
+ if has_function_privilege('anon','private.meta_aplicacao_evidencia(uuid,uuid,uuid,int,text,jsonb)','execute') or has_function_privilege('authenticated','private.meta_descricao_fiel(uuid,uuid,text,text,text)','execute') then raise exception 'Validador exposto';end if;
+ raise notice 'ok META C2/C4: execução no papel service_role, sem autorização pública';
 end $papel$;
 reset role;
 rollback;
