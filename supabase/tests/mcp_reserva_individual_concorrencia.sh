@@ -160,15 +160,15 @@ reset
 # da pausa antes de decidir. Ambas as sessões são PostgreSQL reais.
 ok_json "$(claim "$A" "$D1" "$T" "$P" 'TESTE-549/')"
 prazo_corrida=$(sql "select lease_ate from public.enriquecimento_tarefas where id='$T'")
-PGAPPNAME=meta_pausa_escritora psql -XqAt -v ON_ERROR_STOP=1 -c "begin; insert into public.produto_automacao(loja_id,produto_id,pausado) values ('$A','$P',true); select pg_sleep(4); commit;" > "$tmp/pausa-escritora" & w=$!
-for i in $(seq 1 100); do
+PGAPPNAME=meta_pausa_escritora psql -XqAt -v ON_ERROR_STOP=1 -c "begin; insert into public.produto_automacao(loja_id,produto_id,pausado) values ('$A','$P',true); select pg_sleep(1.5); commit;" > "$tmp/pausa-escritora" & w=$!
+for i in $(seq 1 60); do
  [[ "$(sql "select count(*) from pg_locks l join pg_stat_activity a on a.pid=l.pid where a.application_name='meta_pausa_escritora' and l.relation='public.produto_automacao'::regclass and l.mode='RowExclusiveLock' and l.granted")" == 1 ]] && break
  sleep 0.02
 done
 afirma 'META pausa concorrente adquiriu lock' "$(sql "select count(*) from pg_locks l join pg_stat_activity a on a.pid=l.pid where a.application_name='meta_pausa_escritora' and l.relation='public.produto_automacao'::regclass and l.mode='RowExclusiveLock' and l.granted")" 1
 PGAPPNAME=meta_aplicacao_proposta psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select public.mcp_propor_reserva('$A','$D1','$T',1,'aplicacao_propor',jsonb_build_object('p_loja','$A','p_produto','$P','p_bling_id','54901','p_sku','TESTE-549/','p_modelo','META-CONCORRENCIA','p_motorizacao','Motor fixture','p_ano_inicial',2014,'p_ano_final',2016,'p_fonte','Documento sintético','p_confianca',0.4))" > "$tmp/aplicacao-proposta" & ap=$!
 esperou=0
-for i in $(seq 1 100); do
+for i in $(seq 1 60); do
  if [[ "$(sql "select count(*) from pg_locks l join pg_stat_activity a on a.pid=l.pid where a.application_name='meta_aplicacao_proposta' and l.relation='public.produto_automacao'::regclass and l.mode='ShareLock' and not l.granted")" == 1 ]]; then esperou=1; break; fi
  sleep 0.02
 done
