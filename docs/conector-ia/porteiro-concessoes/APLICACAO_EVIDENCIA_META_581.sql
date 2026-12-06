@@ -5,7 +5,7 @@
 create function private.meta_aplicacao_evidencia(p_loja uuid,p_produto uuid,p_tarefa uuid,p_tentativa int,p_agente text,p_args jsonb)
 returns jsonb language plpgsql stable security invoker set search_path='' as $$
 declare f public.fontes%rowtype; ini int; fim int; data_fonte date; codigo text; tipo text;
- motor text; atributo record; esperado text; lido text; presentes int:=0; conf numeric; marca_id uuid;
+ motor text; atributo record; esperado text; lido text; leituras text[]; campos_conferidos text[]:='{}'; conf numeric; marca_id uuid;
 begin
  if jsonb_typeof(p_args) is distinct from 'object' or p_loja is null or p_produto is null or p_tarefa is null or p_tentativa is null or p_tentativa not between 1 and 3 or p_agente is null
  or not exists(select 1 from public.produtos p where p.loja_id=p_loja and p.id=p_produto and p.situacao='A')
@@ -62,17 +62,22 @@ begin
  motor:=upper(concat_ws(' ',p_args->>'p_motorizacao',p_args->>'p_versao'));
  for atributo in select e.campo,e.valor#>>'{}' as valor from public.produto_enriquecimento e where e.loja_id=p_loja and e.produto_id=p_produto and e.status='aprovado' and e.campo in ('espec:codigo_motor','espec:valvulas','espec:norma_euro') loop
   esperado:=upper(btrim(atributo.valor));
-  lido:=case atributo.campo when 'espec:codigo_motor' then substring(motor from '\m([A-Z][0-9][A-Z0-9]{2,5})\M') when 'espec:valvulas' then substring(motor from '\m(8|12|16|20|24|32)[[:space:]]*(?:V\M|V[ÁA]LVULAS\M)') else substring(motor from '\mEURO[[:space:]]*([1-9])\M') end;
+  select array_agg(distinct m[1]) into leituras from regexp_matches(motor,case atributo.campo
+   when 'espec:codigo_motor' then '\m([A-Z][0-9][A-Z0-9]{2,5})\M'
+   when 'espec:valvulas' then '\m(8|12|16|20|24|32)[[:space:]]*(?:V\M|V[ÁA]LVULAS\M)'
+   else '\mEURO[[:space:]]*([1-9])\M' end,'g') as m;
+  if coalesce(cardinality(leituras),0)<>1 then return jsonb_build_object('erro','confronto_fisico_incompleto_ou_ambiguo','campo',atributo.campo);end if;
+  lido:=leituras[1];
   if atributo.campo<>'espec:codigo_motor' then esperado:=regexp_replace(esperado,'[^0-9]','','g');end if;
   if nullif(esperado,'') is null or lido is null then return jsonb_build_object('erro','confronto_fisico_incompleto');end if;
   if esperado<>lido then return jsonb_build_object('erro','divergencia_fisica','campo',atributo.campo);end if;
-  presentes:=presentes+1;
+  if not (atributo.campo=any(campos_conferidos)) then campos_conferidos:=array_append(campos_conferidos,atributo.campo);end if;
  end loop;
  select b.id into marca_id from public.marcas b where b.loja_id=p_loja and b.tipo='veiculo' and b.status='aprovado' and lower(btrim(b.nome))=lower(btrim(p_args->>'p_marca')) limit 1;
  -- Marca ausente fica em revisão; não criar marca nem nova aplicação automaticamente.
  return jsonb_build_object('estado','evidencia_estruturada_a_confirmar','fonte_id',f.id,'marca_id',marca_id,'mercado','BR','codigo',codigo,
-  'confronto_fisico',case when presentes=3 then 'coerente_nos_atributos' else 'indeterminado' end,
-  'confianca_maxima',least(conf,case when presentes=3 then 0.7 else 0.4 end),
+  'confronto_fisico',case when cardinality(campos_conferidos)=3 then 'coerente_nos_atributos' else 'indeterminado' end,
+  'confianca_maxima',least(conf,case when cardinality(campos_conferidos)=3 then 0.7 else 0.4 end),
   'fonte_conteudo_verificado',false,'aprovacao_automatica',false,'persistencia_autorizada',false);
 end $$;
 revoke all on function private.meta_aplicacao_evidencia(uuid,uuid,uuid,int,text,jsonb) from public,anon,authenticated;
