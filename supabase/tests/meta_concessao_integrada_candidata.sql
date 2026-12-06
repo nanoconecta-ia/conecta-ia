@@ -25,7 +25,7 @@ begin
  raise notice 'ok META concessão: vínculo legado sem concessão recusado';
  prev:=public.mcp_concessao_previa(l,u,a,array[p])->'tarefas';
  if jsonb_array_length(prev)<>1 or exists(select 1 from private.mcp_concessoes where loja_id=l) then raise exception 'Prévia inválida';end if;
- r:=public.mcp_concessao_confirmar(l,u,a,prev,array['codigo:oem'],1,15);
+ r:=public.mcp_concessao_confirmar(l,u,a,prev,array['codigo:oem','codigo:cruzado'],1,15);
  if r->>'ok' is distinct from 'true' then raise exception 'Concessão não confirmada: %',r;end if;
  g:=(r->>'concessao_id')::uuid;
  prev:=public.mcp_concessao_previa(l,u,b,array[q])->'tarefas';
@@ -47,14 +47,18 @@ begin
  if public.mcp_propor_reserva(l,a,t,2,'codigo_propor',args)->>'ok'='true' then raise exception 'Tentativa errada aceita';end if;
  if public.mcp_propor_reserva(l,a,t,1,'codigo_propor',args||'{"p_tipo":"fabricante"}')->>'erro' is distinct from 'Campo não autorizado pela concessão.' then raise exception 'Escopo indevido';end if;
  if public.mcp_propor_reserva(l,a,t,1,'codigo_propor',args||'{"p_fonte":"https://bit.ly/x"}')->>'erro' is distinct from 'fonte_invalida' then raise exception 'Fonte inválida aceita';end if;
+ if public.mcp_propor_reserva(l,a,t,1,'codigo_propor',args||'{"p_tipo":"similar","p_valor":"CI-META-CRUZADO"}')->>'erro' is distinct from 'sem_oem_comprovado' then raise exception 'C1 cruzado sem OEM aceito';end if;
  if public.mcp_propor_reserva(l,a,t,1,'codigo_propor',args)->>'ok' is distinct from 'true' then raise exception 'OEM autorizado recusado';end if;
  if (select count(*) from public.produto_codigos where loja_id=l and produto_id=p and mcp_tarefa_id=t and mcp_tentativa=1 and mcp_agente=a and status='a_confirmar')<>1 then raise exception 'Atribuição incorreta';end if;
  raise notice 'ok META concessão: campo e tentativa recusados, fonte C0, OEM a confirmar atribuído';
+ if public.mcp_propor_reserva(l,a,t,1,'codigo_propor',args||'{"p_tipo":"similar","p_valor":"CI-META-CRUZADO"}')->>'ok' is distinct from 'true' then raise exception 'C1 cruzado com OEM da tentativa recusado';end if;
+ if (select count(*) from public.produto_codigos where loja_id=l and produto_id=p and tipo='similar' and valor='CI-META-CRUZADO' and mcp_tarefa_id=t and mcp_tentativa=1 and mcp_agente=a and status='a_confirmar')<>1 then raise exception 'C1 atribuição incorreta';end if;
+ raise notice 'ok META concessão C1: sem OEM recusado; OEM da tentativa permite apenas rascunho cruzado';
  r:=public.mcp_concessao_revogar(l,u,g);
  if r->>'ok' is distinct from 'true' then raise exception 'Revogação falhou';end if;
  if public.mcp_propor_reserva(l,a,t,1,'codigo_propor',args||'{"p_valor":"CI-APOS-REVOGACAO"}')->>'ok'='true' then raise exception 'Proposta após revogação';end if;
  if public.mcp_concluir_reserva(l,a,t,1,'propostas')->>'ok'='true' then raise exception 'Conclusão após revogação';end if;
- if (select count(*) from public.produto_codigos where loja_id=l and produto_id=p)<>1 then raise exception 'Evidências alteradas';end if;
+ if (select count(*) from public.produto_codigos where loja_id=l and produto_id=p)<>2 then raise exception 'Evidências alteradas';end if;
  -- Expiração simulada exclusivamente nas fixtures.
  update private.mcp_concessoes set autorizado_em=now()-interval '30 minutes',valido_ate=now()-interval '15 minutes' where id=g2;
  update public.enriquecimento_tarefas set mcp_autorizado_em=(select autorizado_em from private.mcp_concessoes where id=g2) where id=tq;
