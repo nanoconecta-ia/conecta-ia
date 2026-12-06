@@ -49,12 +49,36 @@ jobs:
           mkdir -p supabase/migrations
           # Mesmo recorte do runner PostgreSQL descartável. Excluir vault/pg_net/cron
           # ligados à integração Bling; nenhuma Edge Function ou configuração remota.
-          for f in "$GITHUB_WORKSPACE"/supabase/migrations/*.sql; do
-            case "$f" in
-              *bling_renovacao_automatica*|*plataforma_segredos_vault*|*bling_sync_cron*) continue ;;
-            esac
-            cp "$f" supabase/migrations/
-          done
+          # Arquivos de reversão são DOWN, não migrations de subida.
+          # O CLI identifica cada versão pelo timestamp: aplicar UP + DOWN
+          # com a mesma versão causa 23505 e desfaz o schema candidato.
+          python3 - "$GITHUB_WORKSPACE/supabase/migrations" <<'PY'
+          import pathlib, re, shutil, sys
+          origem = pathlib.Path(sys.argv[1])
+          destino = pathlib.Path("supabase/migrations")
+          versoes = {}
+          reversoes = []
+          for f in sorted(origem.glob("*.sql")):
+              if re.search(r"bling_renovacao_automatica|plataforma_segredos_vault|bling_sync_cron", f.name):
+                  print("META migration fora do recorte local: " + f.name)
+                  continue
+              if f.name.upper().endswith("_REVERSAO.SQL"):
+                  reversoes.append(f.name)
+                  continue
+              m = re.fullmatch(r"([0-9]{14})_.+\.sql", f.name)
+              if not m:
+                  raise SystemExit("Nome de migration não reconhecido: " + f.name)
+              v = m.group(1)
+              if v in versoes:
+                  raise SystemExit("Versão duplicada de subida: " + versoes[v] + " / " + f.name)
+              versoes[v] = f.name
+              shutil.copyfile(f, destino / f.name)
+          if not versoes:
+              raise SystemExit("Nenhuma migration de subida")
+          for nome in reversoes:
+              print("META DOWN preservado no repositório, fora da subida: " + nome)
+          print("META plano local: " + str(len(versoes)) + " UP; " + str(len(reversoes)) + " DOWN segregados")
+          PY
           test ! -e supabase/.temp/project-ref
           npx --yes supabase@2.122.1 db reset --help
           npx --yes supabase@2.122.1 db reset --local --no-seed > "$RUNNER_TEMP/meta-storage-reset.log" 2>&1 || {
