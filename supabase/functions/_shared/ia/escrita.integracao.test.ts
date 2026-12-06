@@ -4,8 +4,9 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID,createHash} from "node:crypto";
 import {criarPsql,lit} from "../conector/psql_cliente.testutil.ts";
-import {proporAplicacao,proporCodigo,proporEnriquecimento,type AdminRpc} from "./escrita.ts";
+import {proporAplicacao,proporCodigo,proporEnriquecimento,proporImagem,proporBulaReservada,type AdminRpc} from "./escrita.ts";
 import {adminPropostaMcp} from "../agente/fila_plugin_mcp.ts";
+import {anexarMidiaMcp} from "../conector/midias_mcp.ts";
 
 const banco=process.env.CONECTOR_TEST_DB;
 const local=["localhost","127.0.0.1","::1"].includes(process.env.PGHOST??"localhost");
@@ -142,8 +143,51 @@ test("META integração: confronto físico, pausa depois da leitura, tentativa e
   assert.deepEqual(original(),antes);
   const final=db.json(`select jsonb_build_object('tentativas',tentativas,'status',status,'lease_ate',lease_ate) from public.enriquecimento_tarefas where id=${lit(t)}`);
   assert.deepEqual(final,fim);
+  // Bytes e download simulados: somente a persistência, atribuição e portão são reais.
+  const bytes=new Uint8Array([137,80,78,71,13,10,26,10]);
+  const info={sha256:createHash("sha256").update(bytes).digest("hex"),bytes:bytes.length,mime:"image/png" as const,largura_px:800,altura_px:600,url_final:"https://fabricante.example/foto.png",avisos:[]};
+  let downloads=0;
+  const verificar=async()=>{downloads++;return {ok:true as const,imagem:info}};
+  const foto={...e,url:"https://fabricante.example/foto.png",pagina:"https://fabricante.example/catalogo",origem:"Catálogo fixture"};
+  const negFoto=await proporImagem(adminPropostaMcp(admin,l,dono,{...foto,produto_id:historico}),l,foto,verificar) as any;
+  assert.ok(negFoto.erro);assert.equal(downloads,0);
+  const img=await proporImagem(adminPropostaMcp(admin,l,dono,foto),l,foto,verificar) as any;
+  assert.equal(img.ok,true,JSON.stringify(img));
+  assert.equal(downloads,1);
+  const imgRow=db.json(`select jsonb_build_object('aprovada',aprovada,'tipo',tipo,'sha',arquivo_original_sha256,'tarefa',mcp_tarefa_id,'tentativa',mcp_tentativa,'direitos',direitos_confirmados_em) from public.produto_imagens where id=${lit(img.midia_id)}`);
+  assert.deepEqual(imgRow,{aprovada:false,tipo:"ilustrativa",sha:info.sha256,tarefa:t,tentativa:1,direitos:null});
+  const bula={...e,fonte:"Ficha dimensional sintética",medidas:{diametro_mm:{valor:20,unidade:"mm"}}};
+  const b=await proporBulaReservada(adminPropostaMcp(admin,l,dono,bula),l,bula) as any;
+  assert.equal(b.ok,true,JSON.stringify(b));
+  assert.equal(db.sql(`select status from public.produto_bula where produto_id=${lit(p)}`),"rascunho");
+  assert.equal(db.sql(`select mcp_tarefa_id from public.produto_bula where produto_id=${lit(p)}`),t);
+
+  const arquivos=new Map<string,Uint8Array>();
+  const storage={from(bucket:string){assert.equal(bucket,"agente-anexos");return {
+   upload:async(path:string,body:Uint8Array,op:{upsert:boolean})=>{assert.equal(op.upsert,false);arquivos.set(path,body);return {error:null}},
+   remove:async(paths:string[])=>{for(const path of paths)arquivos.delete(path);return {error:null}}
+  }}};
+  const anexo={...e,file:{download_url:"https://example.invalid/anexo?sig=fixture-secreta",file_id:"file_fixture",mime_type:"image/png"},origem:"Arquivo sintético"};
+  const midia=(args:Record<string,unknown>,finalidade:"foto_produto"|"banner")=>anexarMidiaMcp({lojaId:l,userId:u,admin:Object.assign(adminPropostaMcp(admin,l,dono,args),{storage})},args,finalidade,{},async(_url,op)=>{op.capturarBytes?.(bytes);return {ok:true,imagem:info}}) as Promise<any>;
+  const m=await midia(anexo,"foto_produto");
+  assert.equal(m.ok,true,JSON.stringify(m));
+  const banner=await midia({...anexo,modo:"institucional",titulo:"Banner sintético"},"banner");
+  assert.equal(banner.ok,true,JSON.stringify(banner));
+  assert.equal(arquivos.size,2);
+  const negBanner=await midia({...anexo,modo:"por_veiculo",titulo:"Incompatível",aplicacao_id:randomUUID()},"banner");
+  assert.ok(negBanner.erro);assert.equal(arquivos.size,2);
+  const rows=db.json(`select jsonb_agg(jsonb_build_object('status',status,'autor',criado_por,'bucket',storage_bucket,'tarefa',mcp_tarefa_id,'tentativa',mcp_tentativa,'produto',produto_id)) from public.conecta_midia_pendentes where loja_id=${lit(l)}`);
+  assert.equal(rows.length,2);
+  for(const r of rows)assert.deepEqual(r,{status:"a_confirmar",autor:u,bucket:"agente-anexos",tarefa:t,tentativa:1,produto:p});
+  assert.doesNotMatch(JSON.stringify(m),/fixture-secreta|file_fixture|mcp-midias/);
+  const encerrada=db.json(`set local role service_role; select public.mcp_concluir_reserva(${lit(l)},${lit(dono)},${lit(t)},1,'propostas')`);
+  assert.equal(encerrada.ok,true,JSON.stringify(encerrada));
+  assert.equal(encerrada.propostas_registradas,8);
+  assert.equal(encerrada.cadastro_homologado,false);
+  assert.deepEqual(original(),antes);
+
 
  }finally{
-  db.sql(`delete from public.lojas where id in (${lit(l)},${lit(outra)})`);
+  db.sql(`delete from public.conecta_midia_pendentes where loja_id=${lit(l)}; delete from public.lojas where id in (${lit(l)},${lit(outra)})`);
  }
 });
