@@ -1361,7 +1361,7 @@ async function concluirPluginMcp(c, loja, dono, o) {
     if (r.error || !r.data || typeof r.data !== "object") throw new Error("Conclusão não confirmada; consulte a fila.");
     return r.data;
 }
-function adminPropostaMcp(admin, loja, dono, e, exigirReserva = false) {
+function adminPropostaMcp(admin, loja, dono, e, exigirReserva = false, escopoAntesDeEfeito) {
     if (!exigirReserva && !dono && e.tarefa_id == null && e.tentativa == null) return admin;
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const falha = (erro)=>({
@@ -1390,6 +1390,7 @@ function adminPropostaMcp(admin, loja, dono, e, exigirReserva = false) {
                 });
                 const p = r.data?.produto;
                 if (r.error || r.data?.ok !== true || r.data?.tarefa_id !== tarefa || r.data?.tentativa !== tentativa || p?.id !== t.produto_id || p?.sku !== sku || p?.situacao !== "A" || String(p?.bling_id) !== t.mcp_bling_id_reservado) return falha("Reserva, identidade ou autorização indisponível; proposta não enviada.");
+                if (escopoAntesDeEfeito && (!Array.isArray(r.data?.campos_autorizados) || !r.data.campos_autorizados.includes(escopoAntesDeEfeito))) return falha("Campo de mídia não autorizado pela concessão.");
                 identidade = {
                     id: p.id,
                     sku,
@@ -6531,17 +6532,17 @@ const { proporAplicacao: proporAplicacao, proporCodigo: proporCodigo, proporEnri
 const { chamarPlugin: chamarPlugin } = __m12;
 const { escolherProvedorBusca: escolherProvedorBusca } = __m19;
 const { SEM_PROVEDOR: SEM_PROVEDOR, erroDeBusca: erroDeBusca } = __m5;
-function adminPropostaDirigida(c, e) {
+function adminPropostaDirigida(c, e, escopo) {
     const ctx = c;
-    return adminPropostaMcp(c.admin, c.lojaId, donoMcp(ctx), e, true);
+    return adminPropostaMcp(c.admin, c.lojaId, donoMcp(ctx), e, true, escopo);
 }
 const denoDns = globalThis.Deno?.resolveDns;
 const resolverDns = denoDns ? async (host)=>[
         ...await denoDns(host, "A").catch(()=>[]),
         ...await denoDns(host, "AAAA").catch(()=>[])
     ] : undefined;
-function contextoMidiaReservada(c, e) {
-    const admin = Object.assign(adminPropostaDirigida(c, e), {
+function contextoMidiaReservada(c, e, escopo) {
+    const admin = Object.assign(adminPropostaDirigida(c, e, escopo), {
         storage: c.admin.storage
     });
     return {
@@ -6916,15 +6917,15 @@ const HANDLERS = {
     "conecta.enriquecimento.propor": (e, c)=>proporEnriquecimento(adminPropostaDirigida(c, e), c.lojaId, e),
     "conecta.codigo.propor": (e, c)=>proporCodigo(adminPropostaDirigida(c, e), c.lojaId, e),
     "conecta.aplicacao.propor": (e, c)=>proporAplicacao(adminPropostaDirigida(c, e), c.lojaId, e),
-    "conecta.imagem.propor": (e, c)=>proporImagem(adminPropostaDirigida(c, e), c.lojaId, e, (u)=>baixarImagemOriginal(u, {
+    "conecta.imagem.propor": (e, c)=>proporImagem(adminPropostaDirigida(c, e, "imagem:url"), c.lojaId, e, (u)=>baixarImagemOriginal(u, {
                 resolver: resolverDns,
                 fetchFn: c.fetch
             })),
-    "conecta.midia.anexar_produto": (e, c)=>anexarMidiaMcp(contextoMidiaReservada(c, e), e, "foto_produto", {
+    "conecta.midia.anexar_produto": (e, c)=>anexarMidiaMcp(contextoMidiaReservada(c, e, "midia:foto"), e, "foto_produto", {
             resolver: resolverDns,
             fetchFn: c.fetch
         }),
-    "conecta.banner.anexar": (e, c)=>anexarMidiaMcp(contextoMidiaReservada(c, e), e, "banner", {
+    "conecta.banner.anexar": (e, c)=>anexarMidiaMcp(contextoMidiaReservada(c, e, "midia:banner"), e, "banner", {
             resolver: resolverDns,
             fetchFn: c.fetch
         }),
