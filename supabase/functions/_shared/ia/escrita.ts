@@ -166,6 +166,15 @@ export async function proporImagem(admin: AdminRpc, lojaId: string, e: Record<st
   const identidade=await resolverProdutoProposta(admin,lojaId,sku,e);
   const produtoId=identidade.id;
   if(!produtoId)return {erro:identidade.erro??"Identidade do produto não confirmada."};
+  if(admin.resolverProdutoReservado){
+    if(!verificar||!origem||!pagina||pagina===url||!urlImagemSegura(pagina).ok)return {erro:"Imagem em reserva exige verificação original, origem e página HTTPS distinta."};
+    const v=await verificar(url);
+    if(!v.ok)return {erro:v.erro};
+    const i=v.imagem;
+    const {data,error}=await admin.rpc("imagem_propor",{p_loja:lojaId,p_produto:produtoId,p_url:url,p_origem:origem,p_pagina:pagina,p_sha256:i.sha256,p_bytes:i.bytes,p_mime:i.mime,p_largura:i.largura_px,p_altura:i.altura_px});
+    if(error||data?.ok!==true||!data?.midia_id)return {erro:"Não foi possível confirmar a proposta de imagem vinculada à tentativa."};
+    return {ok:true,status:"a_confirmar",midia_id:data.midia_id,original:{sha256:i.sha256,bytes:i.bytes,mime:i.mime,largura_px:i.largura_px,altura_px:i.altura_px,editada:false},aviso:"Imagem ilustrativa pendente; identidade e direitos exigem revisão humana."};
+  }
   let conferida: ImagemInspecionada | null = null;
   if (verificar) {
     const v = await verificar(url);
@@ -181,4 +190,24 @@ export async function proporImagem(admin: AdminRpc, lojaId: string, e: Record<st
   }
   return { ok: true, status: "a_confirmar", aviso: "A imagem entrou pendente de aprovação na Fila; direitos de uso ainda não confirmados.",
     ...(conferida ? { original: { sha256: conferida.sha256, bytes: conferida.bytes, mime: conferida.mime, largura_px: conferida.largura_px, altura_px: conferida.altura_px, editada: false }, avisos: conferida.avisos } : { original: "nao_verificada" }) };
+}
+
+
+/** Bula vinculada à tentativa: nenhuma proposta substitui uma bula aprovada. */
+export async function proporBulaReservada(admin:AdminRpc,lojaId:string,e:Record<string,unknown>):Promise<unknown>{
+ const sku=txt(e.sku,80),fonte=txt(e.fonte,400);
+ if(!admin.resolverProdutoReservado)return {erro:"Bula exige tarefa e tentativa autenticadas."};
+ if(!sku||!fonte)return {erro:"Informe SKU e fonte documentada das medidas."};
+ const identidade=await resolverProdutoProposta(admin,lojaId,sku,e);
+ if(!identidade.id)return {erro:identidade.erro??"Identidade indisponível."};
+ const m=e.medidas;
+ if(!m||typeof m!=="object"||Array.isArray(m)||Object.keys(m).length<1||Object.keys(m).length>50)return {erro:"Informe de 1 a 50 medidas com valor e unidade."};
+ for(const [k,v] of Object.entries(m)){
+  if(!/^[a-z0-9_]{2,60}$/.test(k)||!v||typeof v!=="object"||typeof v.valor!=="number"||!Number.isFinite(v.valor)||!["mm","cm","m","g","kg","nm","bar","l","graus","un"].includes(v.unidade))return {erro:"Medida inválida: informe nome técnico, valor numérico e unidade."};
+ }
+ const contra=e.contraindicacoes??[];
+ if(!Array.isArray(contra)||contra.length>30||contra.some(x=>typeof x!=="string"||!x.trim()||x.length>200))return {erro:"Contraindicações inválidas."};
+ const {data,error}=await admin.rpc("bula_propor",{p_loja:lojaId,p_produto:identidade.id,p_medidas:m,p_contra:contra,p_fonte:fonte});
+ if(error||data?.ok!==true)return {erro:"Não foi possível registrar a bula na tentativa."};
+ return {ok:true,status:"rascunho",aviso:"Bula pendente de aprovação humana."};
 }
