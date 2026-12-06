@@ -1,3 +1,24 @@
+-- T3: somente propostas. Fonte aceitável sintaticamente não equivale a fato comprovado.
+create function private.mcp_fonte_valida(v text)
+returns boolean language plpgsql immutable security invoker set search_path='' as $$
+declare s text:=btrim(coalesce(v,'')); h text; caminho text;
+begin
+ if length(s) not between 8 and 600 or s~'[[:cntrl:]]' then return false;end if;
+ if s~'^//' or s~'(^|[^0-9])([0-9]{1,3}\.){3}[0-9]{1,3}([^0-9]|$)' then return false;end if;
+ if s !~* '(https?:|://|www\.)' then
+  return s !~* '(vertexaisearch|google\.com/url|bing\.com/ck|localhost|mercadolivre\.com\.br|bit\.ly|tinyurl\.com|(^|[^a-z])t\.co([^a-z]|$))';
+ end if;
+ if s !~* '^https://[a-z0-9.-]+(/[^[:space:]\\]*)?$' then return false;end if;
+ h:=substring(lower(s) from '^https://([a-z0-9.-]+)');
+ if h is null or h !~ '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}$' or strpos(h,'..')>0 then return false;end if;
+ if h~'(^|\.)(localhost|local|internal|lan|test|invalid|onion)$' or h~'(^|\.)(vertexaisearch\.cloud\.google\.com|bit\.ly|tinyurl\.com|t\.co|mercadolivre\.com\.br|mercadolibre\.com|googleadservices\.com|amzn\.to|shopee\.com\.br|amazon\.com\.br)$' then return false;end if;
+ caminho:=substring(s from length('https://')+length(h)+1);
+ if (h~'(^|\.)google\.[a-z.]+$' and caminho~*'^/(url|search)([/?#]|$)') or (h~'(^|\.)bing\.com$' and caminho~*'^/(ck|search)([/?#]|$)') then return false;end if;
+ return s !~* '(%(2f|5c|3a|40|00)|[?&](token|access_token|signature|key|api_key|url|redirect|target)=)';
+end $$;
+revoke all on function private.mcp_fonte_valida(text) from public,anon,authenticated;
+grant execute on function private.mcp_fonte_valida(text) to service_role;
+
 -- Candidato de integração #555, #578 e #581, exclusivamente no teste transacional.
 -- Requer INFRA_META_555_581.sql e ESCOPO_META_581.sql. NÃO instalar em runtime.
 -- Preserva a RPC canônica e ACL; adiciona concessão obrigatória, cota e escopo.
@@ -130,6 +151,14 @@ begin
  campo_concessao:=private.mcp_concessao_campo(p_operacao,p_args);
  if campo_concessao is null or private.mcp_concessao_vigente(p_loja,p_dono,p_tarefa,produto,campo_concessao) is null then
   return jsonb_build_object('erro','Campo não autorizado pela concessão.');
+ end if;
+ if p_operacao in ('enriquecimento_propor','codigo_propor','aplicacao_propor','bula_propor') and
+  (jsonb_typeof(p_args->'p_fonte') is distinct from 'string' or not private.mcp_fonte_valida(p_args->>'p_fonte')) then
+  return jsonb_build_object('erro','fonte_invalida');
+ end if;
+ if p_operacao in ('enriquecimento_propor','codigo_propor','aplicacao_propor') then
+  if jsonb_typeof(p_args->'p_confianca') is distinct from 'number' then return jsonb_build_object('erro','confianca_invalida'); end if;
+  if (p_args->>'p_confianca')::numeric not between 0 and 1 then return jsonb_build_object('erro','confianca_invalida'); end if;
  end if;
  -- Fail closed: estes ramos ainda exigem reconciliação integral de evidência #555.
  -- Não permitir que a autorização de escopo substitua a validação técnica.
