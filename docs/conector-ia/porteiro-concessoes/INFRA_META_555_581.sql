@@ -56,7 +56,7 @@ create function private.mcp_gtin_valido(v text)
 returns boolean language plpgsql immutable security invoker set search_path='' as $$
 declare s text:=btrim(coalesce(v,'')); n int:=0; i int;
 begin
- if s !~ '^([0-9]{8}|[0-9]{12}|[0-9]{13}|[0-9]{14})$' then return false;end if;
+ if s !~ '^([0-9]{8}|[0-9]{12}|[0-9]{13}|[0-9]{14})$' or s ~ '^0+$' then return false;end if;
  for i in 1..length(s)-1 loop
   n:=n+substring(s from length(s)-i for 1)::int*(case when i%2=1 then 3 else 1 end);
  end loop;
@@ -105,7 +105,7 @@ begin
   motivo:=null; tarefa:=null; tipo:=null; ant:=null;
   select * into p from public.produtos q where q.loja_id=p_loja and q.id=v_id;
   if not found or p.situacao is distinct from 'A' or nullif(btrim(p.sku),'') is null or nullif(btrim(p.bling_id::text),'') is null then motivo:='identidade_ou_situacao';
-  elsif exists(select 1 from public.produtos q where q.loja_id=p_loja and q.id<>p.id and (q.bling_id=p.bling_id or (q.situacao='A' and (upper(btrim(q.sku))=upper(btrim(p.sku)) or (private.mcp_gtin_valido(p.gtin) and btrim(q.gtin)=btrim(p.gtin)))))) then motivo:='sku_ou_bling_id_duplicado';
+  elsif exists(select 1 from public.produtos q where q.loja_id=p_loja and q.id<>p.id and (q.bling_id=p.bling_id or (q.situacao='A' and (upper(btrim(q.sku))=upper(btrim(p.sku)) or (private.mcp_gtin_valido(p.gtin) and private.mcp_gtin_valido(q.gtin) and lpad(btrim(q.gtin),14,'0')=lpad(btrim(p.gtin),14,'0')))))) then motivo:='sku_ou_bling_id_duplicado';
   elsif exists(select 1 from public.produto_automacao a where a.loja_id=p_loja and a.produto_id=p.id and a.pausado)
     or exists(select 1 from public.produto_travas a where a.loja_id=p_loja and a.produto_id=p.id and a.estado is distinct from 'liberado_propostas') then motivo:='pausado_ou_travado';
   else
