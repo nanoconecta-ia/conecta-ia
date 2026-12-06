@@ -22,7 +22,7 @@ grant execute on function private.mcp_fonte_valida(text) to service_role;
 -- Candidato de integração #555, #578 e #581, exclusivamente no teste transacional.
 -- Requer INFRA_META_555_581.sql e ESCOPO_META_581.sql. NÃO instalar em runtime.
 -- Preserva a RPC canônica e ACL; adiciona concessão obrigatória, cota e escopo.
--- Quatro escopos de evidência técnica permanecem recusados até reconciliação integral.
+-- Três escopos de evidência técnica permanecem recusados até reconciliação integral.
 create or replace function public.mcp_reservar_tarefa_individual(p_loja uuid,p_dono text,p_tarefa uuid,p_produto uuid,p_sku text,p_tentativa int default null,p_encerrar_bloqueado boolean default false)
 returns jsonb language plpgsql security invoker set search_path = '' set lock_timeout = '3s' as $$
 declare
@@ -160,9 +160,18 @@ begin
   if jsonb_typeof(p_args->'p_confianca') is distinct from 'number' then return jsonb_build_object('erro','confianca_invalida'); end if;
   if (p_args->>'p_confianca')::numeric not between 0 and 1 then return jsonb_build_object('erro','confianca_invalida'); end if;
  end if;
- -- Fail closed: estes ramos ainda exigem reconciliação integral de evidência #555.
+ -- C1 da #555: OEM aprovado ou evidência OEM da MESMA tentativa, com fonte válida.
+ -- Escopo cruzado sozinho não prova equivalência. O rascunho continua a_confirmar.
+ if campo_concessao='codigo:cruzado' then
+  perform 1 from public.produto_codigos c where c.loja_id=p_loja and c.produto_id=produto and c.tipo='oem'
+   and private.mcp_fonte_valida(c.fonte)
+   and (c.status='aprovado' or (c.status='a_confirmar' and c.mcp_tarefa_id=p_tarefa and c.mcp_tentativa=p_tentativa and c.mcp_agente=p_dono))
+   for share;
+  if not found then return jsonb_build_object('erro','sem_oem_comprovado');end if;
+ end if;
+ -- Fail closed: C2–C4 ainda exigem reconciliação integral de evidência #555.
  -- Não permitir que a autorização de escopo substitua a validação técnica.
- if campo_concessao in ('codigo:cruzado','aplicacao:individual','campo:descricao_curta','campo:descricao_longa') then
+ if campo_concessao in ('aplicacao:individual','campo:descricao_curta','campo:descricao_longa') then
   return jsonb_build_object('erro','Evidência técnica #555 ainda não reconciliada neste candidato.');
  end if;
  begin -- subtransação: nenhuma linha pode sobreviver sem atribuição
