@@ -4,7 +4,7 @@ import {HANDLERS,type ContextoFerramenta} from "./handlers.ts";
 import {dadosSupabase as dadosPair} from "../pair/gateway_dados.ts";
 import {executarFerramenta,type Contexto} from "../ia/ferramentas.ts";
 
-test("META: gateway MCP sem credencial não usa caminho avulso e mídia sem atribuição não baixa arquivo",async()=>{
+test("META: gateway MCP sem credencial não usa caminho avulso e mídia sem reserva não baixa arquivo",async()=>{
  const c={origem:"gateway_mcp",lojaId:"e8260000-0000-0000-0000-000000000001",
   admin:{from(){throw Error("leitura indevida")},rpc(){throw Error("escrita indevida")}},
   fetch(){throw Error("download indevido")}
@@ -14,8 +14,9 @@ test("META: gateway MCP sem credencial não usa caminho avulso e mídia sem atri
   "conecta.codigo.propor":{sku:"FIX",tipo:"fabricante",valor:"FIX-1",fonte:"fixture"},
   "conecta.aplicacao.propor":{sku:"FIX"},
   "conecta.imagem.propor":{sku:"FIX",url:"https://example.invalid/foto.png"},
-  "conecta.midia.anexar_produto":{sku:"FIX",file:{}},
-  "conecta.banner.anexar":{sku:"FIX",file:{}}
+  "conecta.midia.anexar_produto":{sku:"FIX",file:{download_url:"https://example.invalid/foto.png",file_id:"file_fixture"}},
+  "conecta.banner.anexar":{sku:"FIX",file:{download_url:"https://example.invalid/foto.png",file_id:"file_fixture"}},
+  "conecta.bula.propor":{sku:"FIX",fonte:"Fixture",medidas:{largura:{valor:1,unidade:"mm"}}}
  };
  for(const [id,e] of Object.entries(entradas)){
   const r=await HANDLERS[id](e,c) as {erro?:string};
