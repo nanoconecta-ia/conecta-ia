@@ -106,6 +106,77 @@ try{
  assert.equal(await sqlGate(audit),false);
  admin("update nano_lifecycle_interno.auditoria_escopos set habilitado=true where loja_id='"+L+"' and login_db='nano_e2e_parecer';");
  assert.equal(await sqlGate(audit),true);
+ // META: dupla fonte primária sob os mesmos três logins e o pré-gate CAT.
+ // Não instalar no runtime. A função não lê tabelas diretamente, nem cria recibo.
+ admin(readFileSync("docs/conector-ia/porteiro-concessoes/PRE_GATE_MULTIEVIDENCIA_META.sql","utf8"));
+ const conteudo2="Manual sintético independente: OEM 12345-67890, Marca teste, Modelo teste, G1, M1, Euro 5, BR, ano modelo 2014 a 2016.";
+ const hash2=createHash("sha256").update(conteudo2).digest("hex");
+ admin("insert into nano_lifecycle_interno.fontes_documentais values('"+L+"','fb656000-0000-0000-0000-000000000002','manual_montadora','Montadora sintética independente',true);\n"+
+ "insert into nano_lifecycle_interno.documentos_tecnicos(loja_id,id,fonte_id,conteudo,consultado_em,referencia) values('"+L+"','d-meta-2','fb656000-0000-0000-0000-000000000002','"+conteudo2+"',clock_timestamp()-interval '1 day','fixture META p. 2');");
+ const r2=await rpc(parecer,"nano_lifecycle_atestar_fato",[...keyTypes,"text","text","text","text","jsonb","text"],[...v,"d-meta-2",hash2,"p. 2",conteudo2,JSON.stringify(fato),"confere"]);
+ assert.equal(r2.estado,"registrado");
+ const c2={...candidato,fonteId:"fb656000-0000-0000-0000-000000000002",documentoId:"d-meta-2",localizador:"p. 2"};
+ const e1={candidato,leitura_id:r.id,sha256:hash},e2={candidato:c2,leitura_id:r2.id,sha256:hash2};
+ const multi=(sess,es,vs=v)=>rpc(sess,"meta_pre_gate_duas_fontes",[...keyTypes,"jsonb"],[...vs,JSON.stringify(es)]);
+ assert.equal(await multi(audit,[e1,e2]),true);
+ assert.equal(await multi(audit,[e2,e1]),true);
+ assert.equal(await multi(parecer,[e1,e2]),false);
+ assert.equal(await multi(audit,[e1]),false);
+ assert.equal(await multi(audit,[e1,e1]),false);
+ assert.equal(await multi(audit,[e1,{...e2,sha256:hash}]),false);
+ assert.equal(await multi(audit,[e1,{...e2,candidato:{...c2,fato:{...fato,motor:"OUTRO"}}}]),false);
+ assert.equal(await multi(audit,[e1,{...e2,candidato:{...c2,escopo:{...c2.escopo,produto:"00000000-0000-0000-0000-000000000001"}}}]),false);
+ assert.equal(await multi(audit,[e1,e2],["00000000-0000-0000-0000-000000000001",...v.slice(1)]),false);
+ admin("update nano_lifecycle_interno.fontes_documentais set autorizada=false where loja_id='"+L+"' and id='fb656000-0000-0000-0000-000000000002';");
+ assert.equal(await multi(audit,[e1,e2]),false);
+ admin("update nano_lifecycle_interno.fontes_documentais set autorizada=true where loja_id='"+L+"' and id='fb656000-0000-0000-0000-000000000002';");
+ admin("update nano_lifecycle_interno.fontes_documentais set emissor='  EMISSOR   SINTÉTICO  ' where loja_id='"+L+"' and id='fb656000-0000-0000-0000-000000000002';");
+ assert.equal(await multi(audit,[e1,e2]),false);
+ admin("update nano_lifecycle_interno.fontes_documentais set emissor='Montadora sintética independente' where loja_id='"+L+"' and id='fb656000-0000-0000-0000-000000000002';");
+ admin("update nano_lifecycle_interno.fontes_documentais set tipo='catalogo_distribuidor' where loja_id='"+L+"' and id='fb656000-0000-0000-0000-000000000002';");
+ assert.equal(await multi(audit,[e1,e2]),false);
+ admin("update nano_lifecycle_interno.fontes_documentais set tipo='manual_montadora' where loja_id='"+L+"' and id='fb656000-0000-0000-0000-000000000002';");
+ assert.equal(await multi(audit,[e1,e2]),true);
+ const sigMulti="nano_lifecycle_interno.meta_pre_gate_duas_fontes(uuid,uuid,uuid,bigint,integer,jsonb)";
+ for(const papel of ["anon","authenticated","service_role","nano_lifecycle_produtor"])assert.equal(admin("select has_function_privilege('"+papel+"','"+sigMulti+"','execute');"),"f");
+ assert.equal(admin("select count(*) from nano_lifecycle_interno.conferencias_gate where loja_id='"+L+"';"),"0");
+ assert.equal(admin("select count(*) from public.produto_aplicacoes where loja_id='"+L+"';"),"0");
+ console.log("ok: META multi-evidência CAT: duas fontes primárias, mesma identidade, parecer independente, revogação, duplicidade, ACL e ausência de escrita");
+ // META: fonte privada de ID canônico + fonte global UUID e hash.
+ admin(readFileSync("docs/conector-ia/porteiro-concessoes/FONTES_VINCULADAS_META.sql","utf8"));
+ const fonteGlobal2="fb656000-0000-0000-0000-000000000002",fonteGlobal3="fb656000-0000-0000-0000-000000000003";
+ const conteudo3="Ficha técnica sintética do fabricante: OEM 12345-67890, Marca teste, Modelo teste, G1, M1, Euro 5, BR, ano modelo 2014 a 2016.";
+ const hash3=createHash("sha256").update(conteudo3).digest("hex");
+ admin("insert into nano_lifecycle_interno.fontes_documentais values('"+L+"','"+fonteGlobal3+"','catalogo_fabricante','Fabricante sintético independente',true);\n"+
+ "insert into nano_lifecycle_interno.documentos_tecnicos(loja_id,id,fonte_id,conteudo,consultado_em,referencia) values('"+L+"','d-meta-3','"+fonteGlobal3+"','"+conteudo3+"',clock_timestamp()-interval '1 day','fixture META p. 3');");
+ const r3=await rpc(parecer,"nano_lifecycle_atestar_fato",[...keyTypes,"text","text","text","text","jsonb","text"],[...v,"d-meta-3",hash3,"p. 3",conteudo3,JSON.stringify(fato),"confere"]);
+ assert.equal(r3.estado,"registrado");
+ const e3={candidato:{...candidato,fonteId:fonteGlobal3,documentoId:"d-meta-3",localizador:"p. 3"},leitura_id:r3.id,sha256:hash3};
+ const vinculado=(sess,es,vs=v)=>rpc(sess,"meta_pre_gate_fontes_vinculadas",[...keyTypes,"jsonb"],[...vs,JSON.stringify(es)]);
+ assert.equal(await multi(audit,[e2,e3]),true);
+ assert.equal(await vinculado(audit,[e2,e3]),false); // UUIDs globais inexistentes
+ admin("insert into public.fontes(id,tipo,titulo,documento,mercado,nano_documento_sha256) values ('"+fonteGlobal2+"','epc','Manual META CI','fixture META p. 2','BR','"+hash2+"'),('"+fonteGlobal3+"','doc_fabricante_componente','Ficha META CI','fixture META p. 3','BR','"+hash3+"');");
+ assert.equal(await vinculado(audit,[e2,e3]),true);
+ assert.equal(await vinculado(audit,[e3,e2]),true);
+ assert.equal(await vinculado(audit,[e1,e2]),false); // ID privado legado sem vínculo explícito
+ assert.equal(await vinculado(parecer,[e2,e3]),false);
+ assert.equal(await vinculado(audit,[e2,e3],["00000000-0000-0000-0000-000000000001",...v.slice(1)]),false);
+ admin("update public.fontes set nano_documento_sha256='"+hash2+"' where id='"+fonteGlobal3+"';");
+ assert.equal(await vinculado(audit,[e2,e3]),false);
+ admin("update public.fontes set nano_documento_sha256='"+hash3+"',tipo='epc' where id='"+fonteGlobal3+"';");
+ assert.equal(await vinculado(audit,[e2,e3]),false); // tipo privado/global incompatível
+ admin("update public.fontes set tipo='doc_fabricante_componente',mercado='US' where id='"+fonteGlobal3+"';");
+ assert.equal(await vinculado(audit,[e2,e3]),false);
+ admin("update public.fontes set mercado='BR' where id='"+fonteGlobal3+"';");
+ admin("update nano_lifecycle_interno.fontes_documentais set autorizada=false where loja_id='"+L+"' and id='"+fonteGlobal3+"';");
+ assert.equal(await vinculado(audit,[e2,e3]),false);
+ admin("update nano_lifecycle_interno.fontes_documentais set autorizada=true where loja_id='"+L+"' and id='"+fonteGlobal3+"';");
+ assert.equal(await vinculado(audit,[e2,e3]),true);
+ for(const sig of ["meta_pre_gate_fontes_vinculadas(uuid,uuid,uuid,bigint,integer,jsonb)","meta_fonte_global_tipo(uuid,uuid,uuid,bigint,integer,jsonb,uuid,text)"])
+  for(const papel of ["anon","authenticated","service_role","nano_lifecycle_produtor"])assert.equal(admin("select has_function_privilege('"+papel+"','nano_lifecycle_interno."+sig+"','execute');"),"f");
+ assert.equal(admin("select count(*) from nano_lifecycle_interno.conferencias_gate where loja_id='"+L+"';"),"0");
+ assert.equal(admin("select count(*) from public.produto_aplicacoes where loja_id='"+L+"';"),"0");
+ console.log("ok: META fontes vinculadas CAT: UUID explícito, hash, autoridade, mercado BR, tipo, revogação e nenhuma escrita");
  const request="fb300000-0000-0000-0000-000000000001", deniedRequest="fb300000-0000-0000-0000-000000000002";
  const registro=()=>registrarConferenciaSql(candidato,k,audit,"nano_e2e_auditor",agoraBanco(),request);
  const registrar=(sess,c=candidato,id=request)=>rpc(sess,"nano_lifecycle_registrar_conferencia",[...keyTypes,"jsonb","uuid","text","uuid"],[...v,JSON.stringify(c),r.id,hash,id]);
@@ -173,6 +244,42 @@ try{
  // Fixture explícita: não copiar campos do candidato na rotina produtiva.
  admin("update public.produto_aplicacoes set nano_geracao_veicular='G1',nano_emissao='Euro 5',nano_mercado='BR',nano_tipo_ano='ano_modelo_crlv' where id in ('"+app124+"','"+app124b+"');");
 
+ // META: mesma aplicação e fatos atestados, duas fontes usadas nas cinco relações.
+ // Fixture alternativa em transação revertida, sem alterar arestas aprovadas existentes.
+ admin(readFileSync("docs/conector-ia/porteiro-concessoes/GRAFO_MULTIEVIDENCIA_META.sql","utf8"));
+ const gm=Object.fromEntries(["montadora","modelo","geracao","versao","familia","motor","peca","ponte","aresta"].map((x,i)=>[x,"fb657000-0000-0000-0000-00000000000"+(i+1)]));
+ const mq=x=>"'"+String(x).replaceAll("'","''")+"'";
+ const mcall=(app=app124,es=[e2,e3],loja=L)=>"select nano_lifecycle_interno.meta_conferir_grafo_duas_fontes("+[loja,I,X,1,1,app,JSON.stringify(es)].map(mq).join(",")+")::text;";
+ const audMeta=sql=>"set local session authorization nano_e2e_auditor; set local role nano_lifecycle_auditoria;\n"+sql+"\nreset role; reset session authorization;\n";
+ const metaFixture=[
+ "insert into public.montadoras(id,nome) values ("+[gm.montadora,"Marca teste"].map(mq).join(",")+");",
+ "insert into public.modelos(id,montadora_id,nome,categoria) values ("+[gm.modelo,gm.montadora,"Modelo teste","utilitario"].map(mq).join(",")+");",
+ "insert into public.geracoes(id,modelo_id,ordem,codigo_interno) values ("+[gm.geracao,gm.modelo,1,"G1"].map(mq).join(",")+");",
+ "insert into public.versoes(id,geracao_id,mercado,nome_comercial) values ("+[gm.versao,gm.geracao,"BR","Versão META"].map(mq).join(",")+");",
+ "insert into public.familias_motor(id,nome) values ("+[gm.familia,"Família META"].map(mq).join(",")+");",
+ "insert into public.motores(id,familia_id,codigo,sistema_emissoes,fonte_id,status) values ("+[gm.motor,gm.familia,"M1","Euro 5",fonteGlobal2,"aprovado"].map(mq).join(",")+");",
+ "insert into public.versao_motor(versao_id,motor_id,periodo_inicio,periodo_fim,fonte_id,status) values ("+[gm.versao,gm.motor,2014,2016,fonteGlobal2,"aprovado"].map(mq).join(",")+");",
+ "insert into public.pecas_ref(id,classe,montadora_id,codigo,fonte_id,verificado_em,status) values ("+[gm.peca,"genuina",gm.montadora,fato.oem,fonteGlobal2].map(mq).join(",")+",now(),'aprovado');",
+ "insert into public.produto_pecas_ref(id,loja_id,produto_id,peca_id,relacao,fonte_id,verificado_em,status) values ("+[gm.ponte,L,P,gm.peca,"e_esta_peca",fonteGlobal3].map(mq).join(",")+",now(),'aprovado');",
+ "insert into public.pecas_aplicacoes_tecnicas(id,peca_id,versao_id,motor_id,mercado,periodo_inicio,periodo_fim,fonte_id,verificado_em,status) values ("+[gm.aresta,gm.peca,gm.versao,gm.motor,"BR",2014,2016,fonteGlobal2].map(mq).join(",")+",now(),'aprovado');",
+ "update public.produto_aplicacoes set nano_versao_id="+mq(gm.versao)+",nano_motor_id="+mq(gm.motor)+",nano_produto_peca_ref_id="+mq(gm.ponte)+",nano_peca_aplicacao_id="+mq(gm.aresta)+" where id in ("+mq(app124)+","+mq(app124b)+");"
+ ].join("\n");
+ const metaResults=admin("begin;\n"+metaFixture+"\n"+
+ audMeta(mcall()+mcall(app124,[e3,e2])+mcall(app124b)+mcall(app124,[e1,e2])+mcall(app124,[e2,e3],"00000000-0000-0000-0000-000000000001"))+
+ "update public.produto_pecas_ref set fonte_id="+mq(fonteGlobal2)+" where id="+mq(gm.ponte)+";\n"+audMeta(mcall())+
+ "update public.produto_pecas_ref set fonte_id="+mq(fonteGlobal3)+" where id="+mq(gm.ponte)+";\n"+
+ "update public.fontes set nano_documento_sha256='"+hash2+"' where id="+mq(fonteGlobal3)+";\n"+audMeta(mcall())+
+ "update public.fontes set nano_documento_sha256='"+hash3+"' where id="+mq(fonteGlobal3)+";\n"+
+ "update nano_lifecycle_interno.fontes_documentais set autorizada=false where loja_id="+mq(L)+" and id="+mq(fonteGlobal3)+";\n"+audMeta(mcall())+
+ "update nano_lifecycle_interno.fontes_documentais set autorizada=true where loja_id="+mq(L)+" and id="+mq(fonteGlobal3)+";\n"+audMeta(mcall())+
+ "rollback;").split("\n").map(JSON.parse);
+ assert.deepEqual(metaResults.map(x=>x.estado),["cobertura_documental_conferida","cobertura_documental_conferida","retida","retida","retida","retida","retida","retida","cobertura_documental_conferida"]);
+ assert.ok(metaResults.every(x=>x.homologada===false));
+ assert.equal(admin("select count(*) from public.pecas_ref where id="+mq(gm.peca)+";"),"0");
+ assert.equal(admin("select count(*) from nano_lifecycle_interno.conferencias_gate where loja_id="+mq(L)+";"),"1");
+ for(const sig of ["meta_snapshot_arestas(uuid,uuid,jsonb,jsonb)","meta_cobertura_arestas(uuid,uuid,uuid,bigint,integer,uuid,jsonb)","meta_conferir_grafo_duas_fontes(uuid,uuid,uuid,bigint,integer,uuid,jsonb)"])
+  for(const papel of ["anon","authenticated","service_role","nano_lifecycle_produtor"])assert.equal(admin("select has_function_privilege("+mq(papel)+","+mq("nano_lifecycle_interno."+sig)+",'execute');"),"f");
+ console.log("ok: META grafo multievidência: cinco relações, dois UUIDs atestados, aplicação divergente, fonte ausente/revogada, rollback e nenhuma homologação");
  // Grafo global sintético do CI, com IDs explícitos.
  const g126=Object.fromEntries(["fonte","montadora","modelo","geracao","versao","familia","motor"].map((x,i)=>[x,"fb126000-0000-0000-0000-00000000000"+(i+1)]));
  admin("begin; insert into public.fontes(id,tipo,titulo,documento,mercado,nano_documento_sha256) values ('"+g126.fonte+"','catalogo_montadora','Fixture CAT-126','Documento sintético CI','BR','"+hash+"'); insert into public.montadoras(id,nome) values ('"+g126.montadora+"','Marca teste'); insert into public.modelos(id,montadora_id,nome,categoria) values ('"+g126.modelo+"','"+g126.montadora+"','Modelo teste','utilitario'); insert into public.geracoes(id,modelo_id,ordem,codigo_interno) values ('"+g126.geracao+"','"+g126.modelo+"',1,'G1'); insert into public.versoes(id,geracao_id,mercado,nome_comercial) values ('"+g126.versao+"','"+g126.geracao+"','BR','Versão CI 126'); insert into public.familias_motor(id,nome) values ('"+g126.familia+"','Família CI 126'); insert into public.motores(id,familia_id,codigo,sistema_emissoes,fonte_id,status) values ('"+g126.motor+"','"+g126.familia+"','M1','Euro 5','"+g126.fonte+"','aprovado'); insert into public.versao_motor(versao_id,motor_id,periodo_inicio,periodo_fim,fonte_id,status) values ('"+g126.versao+"','"+g126.motor+"',2014,2016,'"+g126.fonte+"','aprovado'); update public.produto_aplicacoes set nano_versao_id='"+g126.versao+"',nano_motor_id='"+g126.motor+"' where id in ('"+app124+"','"+app124b+"'); commit;");
@@ -642,7 +749,9 @@ try{
  // Escrita efetiva pela RPC do parecerista, mantida aberta até rollback.
  await testarEscritor("nano_lifecycle_interno.leituras_documentais",atestarConcorrente(v),"ocupada","nano_e2e_parecer","registrado");
  await testarEscritor("nano_lifecycle_interno.leituras_documentais",atestarConcorrente(v2),"ja_registrada","nano_e2e_parecer","registrado");
- assert.equal(admin("select count(*) from nano_lifecycle_interno.leituras_documentais where loja_id in ('"+L+"','"+outra+"');"),"1");
+ // As leituras META são históricas e imutável. Exigir os dois IDs exatos,
+ // inclusive após os testes de concorrência: nenhum parecer órfão ou extra.
+ assert.deepEqual(JSON.parse(admin("select coalesce(jsonb_agg(id::text order by id::text),'[]') from nano_lifecycle_interno.leituras_documentais where "+"loja_id in ('"+L+"','"+outra+"')"+";")),[r.id,r2.id,r3.id].sort());
  const leituraHistorica=" where id='"+r.id+"';";
  for(const prefixo of ["","begin; set local session_replication_role=replica; "]){
   assert.throws(()=>admin(prefixo+"update nano_lifecycle_interno.leituras_documentais set resultado='diverge'"+leituraHistorica),e=>e.stderr?.includes("documento técnico histórico imutável")===true);
@@ -997,7 +1106,9 @@ try{
 
  admin("update nano_lifecycle_interno.auditoria_escopos set habilitado=false where login_db='nano_e2e_parecer' and loja_id='"+L+"';");
  assert.equal((await conferir(candidato)).motivo,"verificador_nao_autorizado");
- assert.equal(admin("select count(*) from nano_lifecycle_interno.leituras_documentais where loja_id='"+L+"';"),"1");
+ // As leituras META são históricas e imutável. Exigir os dois IDs exatos,
+ // inclusive após os testes de concorrência: nenhum parecer órfão ou extra.
+ assert.deepEqual(JSON.parse(admin("select coalesce(jsonb_agg(id::text order by id::text),'[]') from nano_lifecycle_interno.leituras_documentais where "+"loja_id='"+L+"'"+";")),[r.id,r2.id,r3.id].sort());
  assert.equal(admin("select count(*) from public.pipeline_custos where loja_id='"+L+"';"),"0");
  assert.equal(admin("select estado||':'||versao||':'||resultado::text from public.pipeline_itens where id='"+I+"';"),"entrada:1:{}");
  console.log("ok: produtor, parecerista e auditor com sessões reais; integridade, revogação, zero transições e custos");

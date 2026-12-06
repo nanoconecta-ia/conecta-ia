@@ -43,7 +43,7 @@ try{
  await page.getByRole('status').filter({hasText:'Recorte recuperado por ID'}).waitFor();assert.equal(await page.getByRole('checkbox',{name:'Selecionar SIM-001',exact:true}).isChecked(),true);
  assert.equal(await page.getByRole('checkbox',{name:/Compartilhando a seleção/}).isChecked(),false);
  assert.ok(await page.evaluate(p=>window.consultas.some(x=>x.tab==='produtos'&&x.k==='id'&&x.ids.includes(p)),produto));
- await page.waitForTimeout(500);assert.deepEqual(await page.evaluate(()=>window.chamadas),[]);
+ await page.waitForTimeout(500);assert.deepEqual(await page.evaluate(()=>window.chamadas.filter(x=>x.fn!=='ma_catalogo_facetas')),[]);
  await page.getByRole('button',{name:'Abrir enriquecimento'}).click();assert.equal(await page.getByLabel('Agente MCP autorizado').inputValue(),'');assert.equal(await page.getByRole('button',{name:/Enriquecer selecionados via plugin MCP/}).isDisabled(),true);
  await page.goto(url+'?catalogo&inativo');await page.getByRole('button',{name:'Recuperar contexto'}).click();await page.getByRole('status').filter({hasText:'1 indisponível(is)'}).waitFor();assert.equal(await page.getByRole('checkbox',{name:'Selecionar SIM-001',exact:true}).isChecked(),false);assert.deepEqual(erros,[]);
  // Dois perfis de navegador independentes, desktop e celular: sem localStorage compartilhado.

@@ -1,0 +1,164 @@
+name: META - Storage real descartavel
+on:
+  pull_request:
+    paths: ['scripts/tests/meta-storage-local.mjs', 'scripts/tests/meta-stack-diagnostico.py', 'scripts/tests/meta-privacidade-rest-local.mjs', 'scripts/tests/meta-privacidade-gate.sql', 'supabase/functions/**', 'supabase/migrations/**', '.github/workflows/meta-storage-local.yml']
+permissions:
+  contents: read
+concurrency:
+  group: meta-storage-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  storage-local:
+    if: github.event.pull_request.number == 581
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+          cache: npm
+          cache-dependency-path: painel/package-lock.json
+      - name: Instalar SDK do lockfile existente
+        run: npm ci --prefix painel
+      - name: Preparar stack local sem config ou credenciais do projeto hospedado
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ''
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/meta-storage-stack"
+          cd "$RUNNER_TEMP/meta-storage-stack"
+          npx --yes supabase@2.122.1 --version
+          npx --yes supabase@2.122.1 init --help
+          npx --yes supabase@2.122.1 init
+          # Primeiro verificar os serviços reais sem migrations do projeto.
+          # Não ignorar health checks; separar falha de infraestrutura de falha SQL.
+          test ! -e supabase/.temp/project-ref
+          npx --yes supabase@2.122.1 start --help
+          df -h "$RUNNER_TEMP"
+          npx --yes supabase@2.122.1 start -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > "$RUNNER_TEMP/meta-storage-start.log" 2>&1 || {
+            python3 "$GITHUB_WORKSPACE/scripts/tests/meta-stack-diagnostico.py" "$RUNNER_TEMP/meta-storage-start.log" infraestrutura
+            exit 1
+          }
+          echo "META: serviços locais iniciados sem migrations do projeto"
+          mkdir -p supabase/migrations
+          # Mesmo recorte do runner PostgreSQL descartável. Excluir vault/pg_net/cron
+          # ligados à integração Bling; nenhuma Edge Function ou configuração remota.
+          # Arquivos de reversão são DOWN, não migrations de subida.
+          # O CLI identifica cada versão pelo timestamp: aplicar UP + DOWN
+          # com a mesma versão causa 23505 e desfaz o schema candidato.
+          python3 - "$GITHUB_WORKSPACE/supabase/migrations" <<'PY'
+          import pathlib, re, shutil, sys
+          origem = pathlib.Path(sys.argv[1])
+          destino = pathlib.Path("supabase/migrations")
+          versoes = {}
+          reversoes = []
+          for f in sorted(origem.glob("*.sql")):
+              if re.search(r"bling_renovacao_automatica|plataforma_segredos_vault|bling_sync_cron", f.name):
+                  print("META migration fora do recorte local: " + f.name)
+                  continue
+              if f.name.upper().endswith("_REVERSAO.SQL"):
+                  reversoes.append(f.name)
+                  continue
+              m = re.fullmatch(r"([0-9]{14})_.+\.sql", f.name)
+              if not m:
+                  raise SystemExit("Nome de migration não reconhecido: " + f.name)
+              v = m.group(1)
+              if v in versoes:
+                  raise SystemExit("Versão duplicada de subida: " + versoes[v] + " / " + f.name)
+              versoes[v] = f.name
+              shutil.copyfile(f, destino / f.name)
+          if not versoes:
+              raise SystemExit("Nenhuma migration de subida")
+          for nome in reversoes:
+              print("META DOWN preservado no repositório, fora da subida: " + nome)
+          print("META plano local: " + str(len(versoes)) + " UP; " + str(len(reversoes)) + " DOWN segregados")
+          PY
+          test ! -e supabase/.temp/project-ref
+          npx --yes supabase@2.122.1 db reset --help
+          npx --yes supabase@2.122.1 db reset --local --no-seed > "$RUNNER_TEMP/meta-storage-reset.log" 2>&1 || {
+            python3 "$GITHUB_WORKSPACE/scripts/tests/meta-stack-diagnostico.py" "$RUNNER_TEMP/meta-storage-reset.log" migrations
+            exit 1
+          }
+          echo "META: migrations locais aplicadas pelo CLI real"
+          npx --yes supabase@2.122.1 status -o json > "$RUNNER_TEMP/meta-storage-status.json"
+      - name: Executar prova real com dados sintéticos
+        env:
+          META_STORAGE_LOCAL: '1'
+          META_STORAGE_STATUS_FILE: ${{ runner.temp }}/meta-storage-status.json
+          SUPABASE_ACCESS_TOKEN: ''
+        run: node --experimental-strip-types scripts/tests/meta-storage-local.mjs
+      - name: Portao P0 de privacidade (somente leitura, sem modificar ACL)
+        if: always()
+        shell: bash
+        env:
+          META_STORAGE_STATUS_FILE: ${{ runner.temp }}/meta-storage-status.json
+        run: |
+          set -euo pipefail
+          test -s "$META_STORAGE_STATUS_FILE" || { echo 'Sem stack local: portão P0 não executado'; exit 1; }
+          python3 - <<'PY'
+          import json, os, subprocess
+          from urllib.parse import urlsplit
+          with open(os.environ["META_STORAGE_STATUS_FILE"],encoding="utf8") as f:
+              u=json.load(f)["DB_URL"]
+          p=urlsplit(u)
+          if p.scheme not in ("postgresql","postgres") or p.hostname not in ("localhost","127.0.0.1") or p.port!=54322 or p.path!="/postgres" or p.query or p.fragment:
+              raise SystemExit("Banco fora do stack descartável; recusado")
+          subprocess.run(["psql","-X","-v","ON_ERROR_STOP=1",u,"-f","scripts/tests/meta-privacidade-gate.sql"],check=True)
+          PY
+      - name: Contraprova REST de privacidade com fixtures sinteticas
+        if: always()
+        env:
+          META_STORAGE_LOCAL: '1'
+          META_STORAGE_STATUS_FILE: ${{ runner.temp }}/meta-storage-status.json
+          SUPABASE_ACCESS_TOKEN: ''
+        run: node scripts/tests/meta-privacidade-rest-local.mjs
+      - name: Descartar stack e status local
+        if: always()
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ''
+        run: |
+          set -euo pipefail
+          if test -f "$RUNNER_TEMP/meta-storage-stack/supabase/config.toml"; then
+            cd "$RUNNER_TEMP/meta-storage-stack"
+            npx --yes supabase@2.122.1 stop --no-backup > /dev/null 2>&1
+          fi
+          rm -f "$RUNNER_TEMP/meta-storage-status.json" "$RUNNER_TEMP/meta-storage-start.log" "$RUNNER_TEMP/meta-storage-reset.log"
+
+
+  privacidade-sql-local:
+    if: github.event.pull_request.number == 581
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Migrar banco descartavel pelo runner existente
+        env:
+          DB: t_meta_privacidade
+        run: bash supabase/tests/rodar_local.sh tests/meta_fase6_reuso.sql
+      - name: Exigir portao P0 de privacidade sem depender do Storage
+        env:
+          PGDATABASE: t_meta_privacidade
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/tests/meta-privacidade-gate.sql

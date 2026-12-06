@@ -1198,8 +1198,281 @@ async function conversar(o) {
 return { IaErro: __m6.IaErro, VERSAO_API: VERSAO_API, conversar: conversar };
 })();
 
+// ---------- supabase/functions/_shared/agente/fila_plugin_mcp.ts ----------
+const __m14 = (() => {
+const TIPO_MCP = "mcp:cadastro";
+const ehTipoMcp = (tipo)=>tipo === TIPO_MCP || tipo.startsWith(TIPO_MCP + ":");
+const COLS = "id,produto_id,tipo,provedor_preferido,status,tentativas,lease_ate,lease_por,criado_em,mcp_agente_autorizado";
+const PROD = "id,bling_id,sku,nome,situacao,taxonomia_no_id,sincronizado_em";
+const abertas = (t)=>t.status === "na_fila" || t.status === "reivindicada";
+const okProduto = (p)=>!!p && p.situacao === "A" && !!p.sku?.trim() && !!p.bling_id;
+function lista(r) {
+    if (r.error || !Array.isArray(r.data)) throw new Error("Fila MCP: leitura/gravação não confirmada.");
+    return r.data;
+}
+async function idDoCiclo(loja, produto, anterior) {
+    const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([
+        TIPO_MCP,
+        loja,
+        produto,
+        anterior
+    ]))));
+    bytes[6] = bytes[6] & 15 | 80;
+    bytes[8] = bytes[8] & 63 | 128;
+    const h = [
+        ...bytes.slice(0, 16)
+    ].map((v)=>v.toString(16).padStart(2, "0")).join("");
+    return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
+}
+function donoMcp(c) {
+    if (c.origem !== "gateway_mcp") return null;
+    return c.mcpChaveId ? "mcp:" + c.mcpChaveId : c.pairSessaoId ? "oauth:" + c.pairSessaoId : null;
+}
+async function consultarProdutos(c, loja, ids) {
+    const [p, a, t] = await Promise.all([
+        c.from("produtos").select(PROD).eq("loja_id", loja).in("id", ids),
+        c.from("produto_automacao").select("produto_id").eq("loja_id", loja).eq("pausado", true).in("produto_id", ids),
+        c.from("produto_travas").select("produto_id,estado").eq("loja_id", loja).in("produto_id", ids)
+    ]);
+    const prods = new Map(lista(p).map((v)=>[
+            v.id,
+            v
+        ]));
+    const pausados = new Set(lista(a).map((v)=>v.produto_id));
+    const travados = new Set(lista(t).filter((v)=>v.estado !== "liberado_propostas").map((v)=>v.produto_id));
+    return {
+        prods,
+        pausados,
+        travados
+    };
+}
+async function enfileirarPluginMcp(c, loja, ids, autorizacao) {
+    if (ids.length < 1 || ids.length > 50 || new Set(ids).size !== ids.length) throw new Error("Seleção inválida: 1 a 50 IDs distintos.");
+    if (!autorizacao?.agente || !autorizacao?.usuario) throw new Error("Autorização individual obrigatória.");
+    const { prods, pausados, travados } = await consultarProdutos(c, loja, ids);
+    const antigas = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).in("produto_id", ids).order("criado_em", {
+        ascending: false
+    }).order("id").limit(1000));
+    if (antigas.length >= 1000) throw new Error("Histórico de tarefas truncado; divida o lote.");
+    const vinculo = {
+        mcp_agente_autorizado: autorizacao.agente,
+        mcp_autorizado_por: autorizacao.usuario,
+        mcp_autorizado_em: new Date().toISOString()
+    };
+    const novas = [];
+    const ignoradas = [];
+    const jaExistentes = [];
+    for (const id of ids){
+        const p = prods.get(id);
+        if (!okProduto(p) || pausados.has(id) || travados.has(id)) {
+            ignoradas.push({
+                produto_id: id,
+                motivo: !okProduto(p) ? "identidade_ou_situacao" : pausados.has(id) ? "pausado" : "travado"
+            });
+            continue;
+        }
+        const abertasProduto = antigas.filter((t)=>t.produto_id === id && abertas(t));
+        if (abertasProduto.length) {
+            const m = abertasProduto.find((t)=>ehTipoMcp(t.tipo));
+            if (m) {
+                if (m.mcp_agente_autorizado === autorizacao.agente) jaExistentes.push({
+                    produto_id: id,
+                    tarefa_id: m.id
+                });
+                else if (!m.mcp_agente_autorizado && m.status === "na_fila" && m.tentativas === 0 && !m.lease_por && !m.lease_ate) {
+                    const r = lista(await c.from("enriquecimento_tarefas").update(vinculo).eq("loja_id", loja).eq("id", m.id).eq("produto_id", id).eq("status", "na_fila").eq("tentativas", 0).is("lease_por", null).is("lease_ate", null).is("mcp_agente_autorizado", null).select(COLS));
+                    if (r.length === 1) jaExistentes.push({
+                        produto_id: id,
+                        tarefa_id: m.id
+                    });
+                    else ignoradas.push({
+                        produto_id: id,
+                        motivo: "autorizacao_alterada"
+                    });
+                } else ignoradas.push({
+                    produto_id: id,
+                    motivo: "tarefa_vinculada_a_outro_agente_ou_em_execucao"
+                });
+            } else if (abertasProduto.length === 1 && abertasProduto[0].status === "na_fila" && abertasProduto[0].provedor_preferido === "integrado" && abertasProduto[0].tentativas === 0 && !abertasProduto[0].lease_por && !abertasProduto[0].lease_ate && /^[a-z0-9-]{1,80}$/.test(abertasProduto[0].tipo)) {
+                const antiga = abertasProduto[0];
+                const novoTipo = TIPO_MCP + ":" + antiga.tipo;
+                const r = lista(await c.from("enriquecimento_tarefas").update({
+                    tipo: novoTipo,
+                    provedor_preferido: "automatico",
+                    ...vinculo
+                }).eq("loja_id", loja).eq("id", antiga.id).eq("produto_id", id).eq("tipo", antiga.tipo).eq("provedor_preferido", "integrado").eq("status", "na_fila").eq("tentativas", 0).is("lease_ate", null).is("lease_por", null).select(COLS));
+                if (r.length === 1) jaExistentes.push({
+                    produto_id: id,
+                    tarefa_id: antiga.id
+                });
+                else ignoradas.push({
+                    produto_id: id,
+                    motivo: "tarefa_alterada_recarregar"
+                });
+            } else ignoradas.push({
+                produto_id: id,
+                motivo: "outra_tarefa_aberta"
+            });
+            continue;
+        }
+        const anterior = antigas.find((t)=>t.produto_id === id && ehTipoMcp(t.tipo))?.id ?? null;
+        novas.push({
+            id: await idDoCiclo(loja, id, anterior),
+            loja_id: loja,
+            produto_id: id,
+            tipo: TIPO_MCP,
+            provedor_preferido: "automatico",
+            ...vinculo
+        });
+    }
+    if (!novas.length) return {
+        ok: true,
+        criadas: 0,
+        tarefas: jaExistentes,
+        ignoradas
+    };
+    const inseridas = lista(await c.from("enriquecimento_tarefas").upsert(novas, {
+        onConflict: "id",
+        ignoreDuplicates: true
+    }).select("id,produto_id"));
+    const lidas = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).like("tipo", TIPO_MCP + "%").in("id", novas.map((n)=>n.id)));
+    if (novas.some((n)=>!lidas.some((t)=>t.id === n.id && t.produto_id === n.produto_id && t.mcp_agente_autorizado === autorizacao.agente))) throw new Error("Enfileiramento não confirmado; confira antes de repetir.");
+    return {
+        ok: true,
+        criadas: inseridas.length,
+        tarefas: [
+            ...jaExistentes,
+            ...lidas.map((t)=>({
+                    produto_id: t.produto_id,
+                    tarefa_id: t.id
+                }))
+        ],
+        ignoradas
+    };
+}
+async function concluirPluginMcp(c, loja, dono, o) {
+    const r = await c.rpc("mcp_concluir_reserva", {
+        p_loja: loja,
+        p_dono: dono,
+        p_tarefa: o.tarefa_id,
+        p_tentativa: o.tentativa,
+        p_resultado: o.resultado
+    });
+    if (r.error || !r.data || typeof r.data !== "object") throw new Error("Conclusão não confirmada; consulte a fila.");
+    return r.data;
+}
+function adminPropostaMcp(admin, loja, dono, e, exigirReserva = false) {
+    if (!exigirReserva && !dono && e.tarefa_id == null && e.tentativa == null) return admin;
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const falha = (erro)=>({
+            id: null,
+            erro
+        });
+    const tarefa = e.tarefa_id, tentativa = e.tentativa, produtoPedido = e.produto_id, blingPedido = e.bling_id;
+    let identidade = null;
+    return {
+        from: (t)=>admin.from(t),
+        contratoAplicacaoEstruturada: ()=>identidade?.contratoAplicacao === true,
+        async resolverProdutoReservado (l, sku) {
+            identidade = null;
+            if (l !== loja || !dono || typeof tarefa !== "string" || !uuid.test(tarefa) || typeof tentativa !== "number" || !Number.isInteger(tentativa) || tentativa < 1 || tentativa > 3) return falha("Proposta MCP exige tarefa e tentativa autorizadas.");
+            try {
+                const { data: t, error } = await admin.from("enriquecimento_tarefas").select("id,produto_id,mcp_sku_reservado,mcp_bling_id_reservado").eq("loja_id", loja).eq("id", tarefa).eq("mcp_agente_autorizado", dono).eq("lease_por", dono).eq("status", "reivindicada").eq("tentativas", tentativa).maybeSingle();
+                if (error || !t || t.id !== tarefa || !uuid.test(t.produto_id ?? "") || t.mcp_sku_reservado !== sku || typeof t.mcp_bling_id_reservado !== "string" || !t.mcp_bling_id_reservado.trim() || produtoPedido != null && produtoPedido !== t.produto_id || blingPedido != null && String(blingPedido) !== t.mcp_bling_id_reservado) return falha("Identidade da reserva não confirmada.");
+                const r = await admin.rpc("mcp_reservar_tarefa_individual", {
+                    p_loja: loja,
+                    p_dono: dono,
+                    p_tarefa: tarefa,
+                    p_produto: t.produto_id,
+                    p_sku: sku,
+                    p_tentativa: tentativa,
+                    p_encerrar_bloqueado: false
+                });
+                const p = r.data?.produto;
+                if (r.error || r.data?.ok !== true || r.data?.tarefa_id !== tarefa || r.data?.tentativa !== tentativa || p?.id !== t.produto_id || p?.sku !== sku || p?.situacao !== "A" || String(p?.bling_id) !== t.mcp_bling_id_reservado) return falha("Reserva, identidade ou autorização indisponível; proposta não enviada.");
+                identidade = {
+                    id: p.id,
+                    sku,
+                    bling: t.mcp_bling_id_reservado,
+                    contratoAplicacao: r.data?.contrato_aplicacao === "meta-c2-recibo-v1"
+                };
+                return {
+                    id: p.id
+                };
+            } catch  {
+                return falha("Identidade da reserva indisponível; proposta não enviada.");
+            }
+        },
+        rpc: async (fn, args)=>{
+            if (!dono || !identidade || args.p_loja !== loja || args.p_produto !== identidade.id || ![
+                "enriquecimento_propor",
+                "codigo_propor",
+                "aplicacao_propor",
+                "imagem_propor",
+                "bula_propor",
+                "midia_privada_propor"
+            ].includes(fn)) return {
+                data: null,
+                error: {
+                    message: "Proposta fora do fluxo MCP autorizado."
+                }
+            };
+            if (fn === "aplicacao_propor") {
+                const estruturada = [
+                    "p_fonte_id",
+                    "p_mercado",
+                    "p_tipo_codigo",
+                    "p_versao"
+                ].some((k)=>Object.prototype.hasOwnProperty.call(args, k));
+                if (estruturada !== identidade.contratoAplicacao) return {
+                    data: null,
+                    error: {
+                        message: "Contrato de aplicação incompatível com a reserva; nenhuma proposta enviada."
+                    }
+                };
+            }
+            const r = await admin.rpc("mcp_propor_reserva", {
+                p_loja: loja,
+                p_dono: dono,
+                p_tarefa: tarefa,
+                p_tentativa: tentativa,
+                p_operacao: fn === "aplicacao_propor" && identidade.contratoAplicacao ? "aplicacao_propor_meta_c2" : fn,
+                p_args: {
+                    ...args,
+                    p_bling_id: identidade.bling,
+                    p_sku: identidade.sku
+                }
+            });
+            return r.error || r.data?.ok !== true ? {
+                data: r.error ? null : r.data,
+                error: r.error ?? {
+                    message: r.data?.erro ?? "Proposta não confirmada."
+                }
+            } : r;
+        }
+    };
+}
+async function reivindicarPluginMcpIndividual(c, loja, dono, o) {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuid.test(o.tarefa_id) || !uuid.test(o.produto_id) || typeof o.sku !== "string" || !o.sku.trim() || o.sku.length > 80 || !dono) return {
+        erro: "Identificadores obrigatórios ou inválidos."
+    };
+    const r = await c.rpc("mcp_reservar_tarefa_individual", {
+        p_loja: loja,
+        p_dono: dono,
+        p_tarefa: o.tarefa_id,
+        p_produto: o.produto_id,
+        p_sku: o.sku
+    });
+    if (r.error || !r.data || typeof r.data !== "object") throw new Error("Reserva individual não confirmada; consulte a fila.");
+    return r.data;
+}
+
+return { TIPO_MCP: TIPO_MCP, ehTipoMcp: ehTipoMcp, idDoCiclo: idDoCiclo, donoMcp: donoMcp, enfileirarPluginMcp: enfileirarPluginMcp, concluirPluginMcp: concluirPluginMcp, adminPropostaMcp: adminPropostaMcp, reivindicarPluginMcpIndividual: reivindicarPluginMcpIndividual };
+})();
+
 // ---------- supabase/functions/_shared/busca_segura/imagem_original.ts ----------
-const __m15 = (() => {
+const __m16 = (() => {
 const IMAGEM_MAX_BYTES = 8 * 1024 * 1024;
 const IMAGEM_TEMPO_MS = 8000;
 const IMAGEM_MAX_REDIRECTS = 3;
@@ -1478,7 +1751,7 @@ return { IMAGEM_MAX_BYTES: IMAGEM_MAX_BYTES, IMAGEM_TEMPO_MS: IMAGEM_TEMPO_MS, I
 })();
 
 // ---------- supabase/functions/_shared/aplicacoes/regras_aplicacao.ts ----------
-const __m16 = (() => {
+const __m17 = (() => {
 const FONTES_FORTES = [
     "catalogo_fabricante",
     "manual_montadora",
@@ -1646,7 +1919,7 @@ return { FONTES_FORTES: FONTES_FORTES, codigosDoProduto: codigosDoProduto, fonte
 })();
 
 // ---------- supabase/functions/_shared/aplicacoes/regras_seo.ts ----------
-const __m17 = (() => {
+const __m18 = (() => {
 const sem = (s)=>s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const cod = (s)=>s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 const FRASE_COMPAT = /(compat[ií]vel(?:\s+com)?|serve\s+(?:em|no|na|nos|nas|para)|indicad[ao]s?\s+para|aplica[cç][aã]o(?:\s+em)?\s*:?|para\s+os\s+ve[ií]culos|usad[ao]\s+(?:em|no|na))\s+((?:[^.;\n!?]|\.(?=\d))+)/gi;
@@ -1725,7 +1998,7 @@ return { validarTextoSeo: validarTextoSeo };
 })();
 
 // ---------- supabase/functions/_shared/ia/escrita.ts ----------
-const __m14 = (() => {
+const __m15 = (() => {
 const CAMPOS_ENRIQUECIMENTO = [
     "marca_peca",
     "descricao_curta",
@@ -1766,14 +2039,36 @@ const TIPOS_CODIGO = [
     "substituto",
     "antigo"
 ];
-const { urlImagemSegura: urlImagemSegura } = __m15;
-const { validarAplicacao: validarAplicacao, validarConfrontoFisico: validarConfrontoFisico } = __m16;
-const { validarTextoSeo: validarTextoSeo } = __m17;
+const { urlImagemSegura: urlImagemSegura } = __m16;
+const { validarAplicacao: validarAplicacao, validarConfrontoFisico: validarConfrontoFisico } = __m17;
+const { validarTextoSeo: validarTextoSeo } = __m18;
 const txt = (v, max = 500)=>typeof v === "string" ? v.trim().slice(0, max) : "";
 const conf = (v)=>typeof v === "number" && v >= 0 && v <= 1 ? v : null;
-async function idDoSku(admin, lojaId, sku) {
-    const { data } = await admin.from("produtos").select("id").eq("loja_id", lojaId).eq("sku", sku).maybeSingle();
-    return data?.id ?? null;
+async function resolverProdutoProposta(admin, lojaId, sku, e) {
+    try {
+        if (admin.resolverProdutoReservado) return await admin.resolverProdutoReservado(lojaId, sku);
+        if (e.tarefa_id != null || e.tentativa != null) return {
+            id: null,
+            erro: "Reserva exige gateway MCP autenticado."
+        };
+        const { data, error } = await admin.from("produtos").select("id,sku,situacao,bling_id").eq("loja_id", lojaId).eq("sku", sku).maybeSingle();
+        if (error || !data?.id || data.situacao !== "A" || typeof data.bling_id !== "string" || !data.bling_id.trim() || data.sku !== sku) return {
+            id: null,
+            erro: "Produto não encontrado ou identidade ativa ambígua nesta loja."
+        };
+        if (e.produto_id != null && e.produto_id !== data.id || e.bling_id != null && String(e.bling_id) !== data.bling_id) return {
+            id: null,
+            erro: "Identidade física divergente."
+        };
+        return {
+            id: data.id
+        };
+    } catch  {
+        return {
+            id: null,
+            erro: "Identidade do produto indisponível; proposta não enviada."
+        };
+    }
 }
 async function verificarAmbiguidade(admin, lojaId, produtoId) {
     try {
@@ -1813,9 +2108,10 @@ async function proporEnriquecimento(admin, lojaId, e) {
     if (problema) return {
         erro: problema
     };
-    const produtoId = await idDoSku(admin, lojaId, sku);
+    const identidade = await resolverProdutoProposta(admin, lojaId, sku, e);
+    const produtoId = identidade.id;
     if (!produtoId) return {
-        erro: "Produto não encontrado nesta loja."
+        erro: identidade.erro ?? "Identidade do produto não confirmada."
     };
     if (CAMPOS_TEXTO_SEO.has(campo)) {
         const apps = await listar(admin.from("produto_aplicacoes").select("modelo, motorizacao, ano_inicial, ano_final").eq("produto_id", produtoId).eq("status", "aprovado"));
@@ -1864,9 +2160,10 @@ async function proporCodigo(admin, lojaId, e) {
     if (!fonte) return {
         erro: "Informe a fonte de onde veio o código."
     };
-    const produtoId = await idDoSku(admin, lojaId, sku);
+    const identidade = await resolverProdutoProposta(admin, lojaId, sku, e);
+    const produtoId = identidade.id;
     if (!produtoId) return {
-        erro: "Produto não encontrado nesta loja."
+        erro: identidade.erro ?? "Identidade do produto não confirmada."
     };
     const { error } = await admin.rpc("codigo_propor", {
         p_loja: lojaId,
@@ -1927,9 +2224,10 @@ async function proporAplicacao(admin, lojaId, e) {
     if (!sku) return {
         erro: "Informe o SKU."
     };
-    const produtoId = await idDoSku(admin, lojaId, sku);
+    const identidade = await resolverProdutoProposta(admin, lojaId, sku, e);
+    const produtoId = identidade.id;
     if (!produtoId) return {
-        erro: "Produto não encontrado nesta loja."
+        erro: identidade.erro ?? "Identidade do produto não confirmada."
     };
     const { data: automacao, error: falhaAutomacao } = await admin.from("produto_automacao").select("pausado").eq("loja_id", lojaId).eq("produto_id", produtoId).maybeSingle();
     if (falhaAutomacao) return {
@@ -2013,6 +2311,67 @@ async function proporAplicacao(admin, lojaId, e) {
         erro: "Aplicação recusada por divergência com a configuração física aprovada do SKU.",
         bloqueios: confronto.bloqueios
     };
+    const desejaEstruturada = [
+        "fonte_id",
+        "mercado",
+        "tipo_codigo"
+    ].some((k)=>Object.prototype.hasOwnProperty.call(e, k)) || !!admin.resolverProdutoReservado && Object.prototype.hasOwnProperty.call(e, "versao");
+    const estruturada = admin.contratoAplicacaoEstruturada?.() === true;
+    if (desejaEstruturada && !estruturada) return {
+        erro: "Contrato C2 indisponível na reserva; aplicação não enviada."
+    };
+    if (estruturada) {
+        const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const exato = (x, max)=>typeof x === "string" && x.length > 0 && x === x.trim() && x.length <= max && !/[\x00-\x1f\x7f]/.test(x);
+        const localizador = fonte.url ?? fonte.documento;
+        if (typeof e.fonte_id !== "string" || !uuid.test(e.fonte_id) || e.mercado !== "BR" || e.tipo_codigo !== "oem" || !exato(e.marca_veiculo, 60) || !exato(e.modelo, 80) || !exato(e.motorizacao, 60) || !exato(e.versao, 80) || !exato(e.codigo_conferido, 80) || !v.regime || proposta.base !== "versao_do_veiculo" || ![
+            "catalogo_fabricante",
+            "manual_montadora",
+            "cruzamento_codigo_oem"
+        ].includes(fonte.tipo) || !localizador || !exato(e.fonte_data, 10) || e.fonte_url != null && !exato(e.fonte_url, 600) || e.fonte_documento != null && !exato(e.fonte_documento, 400) || e.fonte != null && !exato(e.fonte, 400) || e.fonte_url != null && e.fonte_documento != null || e.em_producao != null && typeof e.em_producao !== "boolean" || e.confianca != null && conf(e.confianca) == null) return {
+            erro: "Evidência C2 incompleta ou inválida: versão individual, OEM, fonte primária registrada e mercado BR obrigatórios."
+        };
+        const nivel = confronto.estado === "coerente" ? r.nivel : "hipotese";
+        const limite = nivel === "confirmavel" ? 0.7 : 0.4;
+        const pedida = conf(e.confianca);
+        const { data, error } = await admin.rpc("aplicacao_propor", {
+            p_loja: lojaId,
+            p_produto: produtoId,
+            p_marca: v.marca,
+            p_modelo: v.modelo,
+            p_versao: v.versao,
+            p_motorizacao: v.motor,
+            p_ano_inicial: ini,
+            p_ano_final: fim,
+            p_em_producao: v.em_producao === true,
+            p_tipo_ano: v.tipo_ano,
+            p_regime: v.regime,
+            p_base: proposta.base,
+            p_mercado: "BR",
+            p_tipo_codigo: "oem",
+            p_codigo: fonte.codigo_conferido,
+            p_fonte_id: e.fonte_id,
+            p_fonte: localizador,
+            p_fonte_data: fonte.data,
+            p_confianca: pedida == null ? limite : Math.min(pedida, limite)
+        });
+        if (error || data?.ok !== true || typeof data.aplicacao_id !== "string" || !uuid.test(data.aplicacao_id)) return {
+            erro: "Registro C2 não confirmado; consulte o histórico da tarefa."
+        };
+        return {
+            ok: true,
+            status: "a_confirmar",
+            aplicacao_id: data.aplicacao_id,
+            repetida: data.repetida === true,
+            nivel,
+            avisos: [
+                ...r.avisos,
+                ...confronto.estado === "indeterminado" ? [
+                    "Confronto físico pendente: " + confronto.ausencias.join(", ")
+                ] : []
+            ]
+        };
+    }
     const resumoFonte = [
         fonte.tipo,
         fonte.url ?? fonte.documento,
@@ -2063,10 +2422,50 @@ async function proporImagem(admin, lojaId, e, verificar) {
     if (!segura.ok) return {
         erro: segura.erro
     };
-    const produtoId = await idDoSku(admin, lojaId, sku);
+    const identidade = await resolverProdutoProposta(admin, lojaId, sku, e);
+    const produtoId = identidade.id;
     if (!produtoId) return {
-        erro: "Produto não encontrado nesta loja."
+        erro: identidade.erro ?? "Identidade do produto não confirmada."
     };
+    if (admin.resolverProdutoReservado) {
+        if (!verificar || !origem || !pagina || pagina === url || !urlImagemSegura(pagina).ok) return {
+            erro: "Imagem em reserva exige verificação original, origem e página HTTPS distinta."
+        };
+        const v = await verificar(url);
+        if (!v.ok) return {
+            erro: v.erro
+        };
+        const i = v.imagem;
+        const { data, error } = await admin.rpc("imagem_propor", {
+            p_loja: lojaId,
+            p_produto: produtoId,
+            p_url: url,
+            p_origem: origem,
+            p_pagina: pagina,
+            p_sha256: i.sha256,
+            p_bytes: i.bytes,
+            p_mime: i.mime,
+            p_largura: i.largura_px,
+            p_altura: i.altura_px
+        });
+        if (error || data?.ok !== true || !data?.midia_id) return {
+            erro: "Não foi possível confirmar a proposta de imagem vinculada à tentativa."
+        };
+        return {
+            ok: true,
+            status: "a_confirmar",
+            midia_id: data.midia_id,
+            original: {
+                sha256: i.sha256,
+                bytes: i.bytes,
+                mime: i.mime,
+                largura_px: i.largura_px,
+                altura_px: i.altura_px,
+                editada: false
+            },
+            aviso: "Imagem ilustrativa pendente; identidade e direitos exigem revisão humana."
+        };
+    }
     let conferida = null;
     if (verificar) {
         const v = await verificar(url);
@@ -2113,12 +2512,64 @@ async function proporImagem(admin, lojaId, e, verificar) {
         }
     };
 }
+async function proporBulaReservada(admin, lojaId, e) {
+    const sku = txt(e.sku, 80), fonte = txt(e.fonte, 400);
+    if (!admin.resolverProdutoReservado) return {
+        erro: "Bula exige tarefa e tentativa autenticadas."
+    };
+    if (!sku || !fonte) return {
+        erro: "Informe SKU e fonte documentada das medidas."
+    };
+    const identidade = await resolverProdutoProposta(admin, lojaId, sku, e);
+    if (!identidade.id) return {
+        erro: identidade.erro ?? "Identidade indisponível."
+    };
+    const m = e.medidas;
+    if (!m || typeof m !== "object" || Array.isArray(m) || Object.keys(m).length < 1 || Object.keys(m).length > 50) return {
+        erro: "Informe de 1 a 50 medidas com valor e unidade."
+    };
+    for (const [k, v] of Object.entries(m)){
+        if (!/^[a-z0-9_]{2,60}$/.test(k) || !v || typeof v !== "object" || typeof v.valor !== "number" || !Number.isFinite(v.valor) || ![
+            "mm",
+            "cm",
+            "m",
+            "g",
+            "kg",
+            "nm",
+            "bar",
+            "l",
+            "graus",
+            "un"
+        ].includes(v.unidade)) return {
+            erro: "Medida inválida: informe nome técnico, valor numérico e unidade."
+        };
+    }
+    const contra = e.contraindicacoes ?? [];
+    if (!Array.isArray(contra) || contra.length > 30 || contra.some((x)=>typeof x !== "string" || !x.trim() || x.length > 200)) return {
+        erro: "Contraindicações inválidas."
+    };
+    const { data, error } = await admin.rpc("bula_propor", {
+        p_loja: lojaId,
+        p_produto: identidade.id,
+        p_medidas: m,
+        p_contra: contra,
+        p_fonte: fonte
+    });
+    if (error || data?.ok !== true) return {
+        erro: "Não foi possível registrar a bula na tentativa."
+    };
+    return {
+        ok: true,
+        status: "rascunho",
+        aviso: "Bula pendente de aprovação humana."
+    };
+}
 
-return { CAMPOS_ENRIQUECIMENTO: CAMPOS_ENRIQUECIMENTO, CAMPO_ESPEC: CAMPO_ESPEC, campoEnriquecimentoValido: campoEnriquecimentoValido, problemaNoValor: problemaNoValor, TIPOS_CODIGO: TIPOS_CODIGO, verificarAmbiguidade: verificarAmbiguidade, proporEnriquecimento: proporEnriquecimento, proporCodigo: proporCodigo, TIPOS_FONTE: TIPOS_FONTE, BASES: BASES, TIPOS_ANO: TIPOS_ANO, REGIMES: REGIMES, proporAplicacao: proporAplicacao, proporImagem: proporImagem };
+return { CAMPOS_ENRIQUECIMENTO: CAMPOS_ENRIQUECIMENTO, CAMPO_ESPEC: CAMPO_ESPEC, campoEnriquecimentoValido: campoEnriquecimentoValido, problemaNoValor: problemaNoValor, TIPOS_CODIGO: TIPOS_CODIGO, verificarAmbiguidade: verificarAmbiguidade, proporEnriquecimento: proporEnriquecimento, proporCodigo: proporCodigo, TIPOS_FONTE: TIPOS_FONTE, BASES: BASES, TIPOS_ANO: TIPOS_ANO, REGIMES: REGIMES, proporAplicacao: proporAplicacao, proporImagem: proporImagem, proporBulaReservada: proporBulaReservada };
 })();
 
 // ---------- supabase/functions/_shared/ia/google.ts ----------
-const __m19 = (() => {
+const __m20 = (() => {
 const { IaErro: IaErro } = __m6;
 const { BuscaErro: BuscaErro } = __m5;
 async function classificarErroGoogle(r, o) {
@@ -2194,8 +2645,8 @@ return { classificarErroGoogle: classificarErroGoogle, buscarImagens: buscarImag
 })();
 
 // ---------- supabase/functions/_shared/ia/provedor_busca.ts ----------
-const __m18 = (() => {
-const { provedorGoogle: provedorGoogle } = __m19;
+const __m19 = (() => {
+const { provedorGoogle: provedorGoogle } = __m20;
 const { provedorSearxng: provedorSearxng } = __m7;
 const { provedorFirecrawl: provedorFirecrawl } = __m4;
 function escolherProvedorBusca(c) {
@@ -2209,7 +2660,7 @@ return { escolherProvedorBusca: escolherProvedorBusca };
 })();
 
 // ---------- supabase/functions/_shared/conector/identidade_bling.ts ----------
-const __m22 = (() => {
+const __m23 = (() => {
 const idValido = (id)=>/^[1-9]\d{0,19}$/.test(id);
 const gtinValido = (s)=>/^(\d{8}|\d{12}|\d{13}|\d{14})$/.test(s) && (10 - [
         ...s.slice(0, -1)
@@ -2329,220 +2780,6 @@ async function auditarIdentidadeBling(bling, dados, sku) {
 return { auditarIdentidadeBling: auditarIdentidadeBling };
 })();
 
-// ---------- supabase/functions/_shared/agente/fila_plugin_mcp.ts ----------
-const __m23 = (() => {
-const TIPO_MCP = "mcp:cadastro";
-const ehTipoMcp = (tipo)=>tipo === TIPO_MCP || tipo.startsWith(TIPO_MCP + ":");
-const COLS = "id,produto_id,tipo,provedor_preferido,status,tentativas,lease_ate,lease_por,criado_em,mcp_agente_autorizado";
-const PROD = "id,bling_id,sku,nome,situacao,taxonomia_no_id,sincronizado_em";
-const abertas = (t)=>t.status === "na_fila" || t.status === "reivindicada";
-const okProduto = (p)=>!!p && p.situacao === "A" && !!p.sku?.trim() && !!p.bling_id;
-function lista(r) {
-    if (r.error || !Array.isArray(r.data)) throw new Error("Fila MCP: leitura/gravação não confirmada.");
-    return r.data;
-}
-async function idDoCiclo(loja, produto, anterior) {
-    const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([
-        TIPO_MCP,
-        loja,
-        produto,
-        anterior
-    ]))));
-    bytes[6] = bytes[6] & 15 | 80;
-    bytes[8] = bytes[8] & 63 | 128;
-    const h = [
-        ...bytes.slice(0, 16)
-    ].map((v)=>v.toString(16).padStart(2, "0")).join("");
-    return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
-}
-function donoMcp(c) {
-    if (c.origem !== "gateway_mcp") return null;
-    return c.mcpChaveId ? "mcp:" + c.mcpChaveId : c.pairSessaoId ? "oauth:" + c.pairSessaoId : null;
-}
-async function consultarProdutos(c, loja, ids) {
-    const [p, a, t] = await Promise.all([
-        c.from("produtos").select(PROD).eq("loja_id", loja).in("id", ids),
-        c.from("produto_automacao").select("produto_id").eq("loja_id", loja).eq("pausado", true).in("produto_id", ids),
-        c.from("produto_travas").select("produto_id,estado").eq("loja_id", loja).in("produto_id", ids)
-    ]);
-    const prods = new Map(lista(p).map((v)=>[
-            v.id,
-            v
-        ]));
-    const pausados = new Set(lista(a).map((v)=>v.produto_id));
-    const travados = new Set(lista(t).filter((v)=>v.estado !== "liberado_propostas").map((v)=>v.produto_id));
-    return {
-        prods,
-        pausados,
-        travados
-    };
-}
-async function enfileirarPluginMcp(c, loja, ids, autorizacao) {
-    if (ids.length < 1 || ids.length > 50 || new Set(ids).size !== ids.length) throw new Error("Seleção inválida: 1 a 50 IDs distintos.");
-    if (!autorizacao?.agente || !autorizacao?.usuario) throw new Error("Autorização individual obrigatória.");
-    const { prods, pausados, travados } = await consultarProdutos(c, loja, ids);
-    const antigas = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).in("produto_id", ids).order("criado_em", {
-        ascending: false
-    }).order("id").limit(1000));
-    if (antigas.length >= 1000) throw new Error("Histórico de tarefas truncado; divida o lote.");
-    const vinculo = {
-        mcp_agente_autorizado: autorizacao.agente,
-        mcp_autorizado_por: autorizacao.usuario,
-        mcp_autorizado_em: new Date().toISOString()
-    };
-    const novas = [];
-    const ignoradas = [];
-    const jaExistentes = [];
-    for (const id of ids){
-        const p = prods.get(id);
-        if (!okProduto(p) || pausados.has(id) || travados.has(id)) {
-            ignoradas.push({
-                produto_id: id,
-                motivo: !okProduto(p) ? "identidade_ou_situacao" : pausados.has(id) ? "pausado" : "travado"
-            });
-            continue;
-        }
-        const abertasProduto = antigas.filter((t)=>t.produto_id === id && abertas(t));
-        if (abertasProduto.length) {
-            const m = abertasProduto.find((t)=>ehTipoMcp(t.tipo));
-            if (m) {
-                if (m.mcp_agente_autorizado === autorizacao.agente) jaExistentes.push({
-                    produto_id: id,
-                    tarefa_id: m.id
-                });
-                else if (!m.mcp_agente_autorizado && m.status === "na_fila" && m.tentativas === 0 && !m.lease_por && !m.lease_ate) {
-                    const r = lista(await c.from("enriquecimento_tarefas").update(vinculo).eq("loja_id", loja).eq("id", m.id).eq("produto_id", id).eq("status", "na_fila").eq("tentativas", 0).is("lease_por", null).is("lease_ate", null).is("mcp_agente_autorizado", null).select(COLS));
-                    if (r.length === 1) jaExistentes.push({
-                        produto_id: id,
-                        tarefa_id: m.id
-                    });
-                    else ignoradas.push({
-                        produto_id: id,
-                        motivo: "autorizacao_alterada"
-                    });
-                } else ignoradas.push({
-                    produto_id: id,
-                    motivo: "tarefa_vinculada_a_outro_agente_ou_em_execucao"
-                });
-            } else if (abertasProduto.length === 1 && abertasProduto[0].status === "na_fila" && abertasProduto[0].provedor_preferido === "integrado" && abertasProduto[0].tentativas === 0 && !abertasProduto[0].lease_por && !abertasProduto[0].lease_ate && /^[a-z0-9-]{1,80}$/.test(abertasProduto[0].tipo)) {
-                const antiga = abertasProduto[0];
-                const novoTipo = TIPO_MCP + ":" + antiga.tipo;
-                const r = lista(await c.from("enriquecimento_tarefas").update({
-                    tipo: novoTipo,
-                    provedor_preferido: "automatico",
-                    ...vinculo
-                }).eq("loja_id", loja).eq("id", antiga.id).eq("produto_id", id).eq("tipo", antiga.tipo).eq("provedor_preferido", "integrado").eq("status", "na_fila").eq("tentativas", 0).is("lease_ate", null).is("lease_por", null).select(COLS));
-                if (r.length === 1) jaExistentes.push({
-                    produto_id: id,
-                    tarefa_id: antiga.id
-                });
-                else ignoradas.push({
-                    produto_id: id,
-                    motivo: "tarefa_alterada_recarregar"
-                });
-            } else ignoradas.push({
-                produto_id: id,
-                motivo: "outra_tarefa_aberta"
-            });
-            continue;
-        }
-        const anterior = antigas.find((t)=>t.produto_id === id && ehTipoMcp(t.tipo))?.id ?? null;
-        novas.push({
-            id: await idDoCiclo(loja, id, anterior),
-            loja_id: loja,
-            produto_id: id,
-            tipo: TIPO_MCP,
-            provedor_preferido: "automatico",
-            ...vinculo
-        });
-    }
-    if (!novas.length) return {
-        ok: true,
-        criadas: 0,
-        tarefas: jaExistentes,
-        ignoradas
-    };
-    const inseridas = lista(await c.from("enriquecimento_tarefas").upsert(novas, {
-        onConflict: "id",
-        ignoreDuplicates: true
-    }).select("id,produto_id"));
-    const lidas = lista(await c.from("enriquecimento_tarefas").select(COLS).eq("loja_id", loja).like("tipo", TIPO_MCP + "%").in("id", novas.map((n)=>n.id)));
-    if (novas.some((n)=>!lidas.some((t)=>t.id === n.id && t.produto_id === n.produto_id && t.mcp_agente_autorizado === autorizacao.agente))) throw new Error("Enfileiramento não confirmado; confira antes de repetir.");
-    return {
-        ok: true,
-        criadas: inseridas.length,
-        tarefas: [
-            ...jaExistentes,
-            ...lidas.map((t)=>({
-                    produto_id: t.produto_id,
-                    tarefa_id: t.id
-                }))
-        ],
-        ignoradas
-    };
-}
-async function concluirPluginMcp(c, loja, dono, o) {
-    const r = await c.rpc("mcp_concluir_reserva", {
-        p_loja: loja,
-        p_dono: dono,
-        p_tarefa: o.tarefa_id,
-        p_tentativa: o.tentativa,
-        p_resultado: o.resultado
-    });
-    if (r.error || !r.data || typeof r.data !== "object") throw new Error("Conclusão não confirmada; consulte a fila.");
-    return r.data;
-}
-function adminPropostaMcp(admin, loja, dono, e) {
-    if (!dono && e.tarefa_id == null && e.tentativa == null) return admin;
-    return {
-        from: (t)=>admin.from(t),
-        rpc: async (fn, args)=>{
-            if (!dono || ![
-                "enriquecimento_propor",
-                "codigo_propor",
-                "aplicacao_propor"
-            ].includes(fn)) return {
-                data: null,
-                error: {
-                    message: "Proposta fora do fluxo MCP autorizado."
-                }
-            };
-            const r = await admin.rpc("mcp_propor_reserva", {
-                p_loja: loja,
-                p_dono: dono,
-                p_tarefa: e.tarefa_id ?? null,
-                p_tentativa: e.tentativa ?? null,
-                p_operacao: fn,
-                p_args: args
-            });
-            return r.error || r.data?.ok !== true ? {
-                data: null,
-                error: r.error ?? {
-                    message: r.data?.erro ?? "Proposta não confirmada."
-                }
-            } : r;
-        }
-    };
-}
-async function reivindicarPluginMcpIndividual(c, loja, dono, o) {
-    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!uuid.test(o.tarefa_id) || !uuid.test(o.produto_id) || typeof o.sku !== "string" || !o.sku.trim() || o.sku.length > 80 || !dono) return {
-        erro: "Identificadores obrigatórios ou inválidos."
-    };
-    const r = await c.rpc("mcp_reservar_tarefa_individual", {
-        p_loja: loja,
-        p_dono: dono,
-        p_tarefa: o.tarefa_id,
-        p_produto: o.produto_id,
-        p_sku: o.sku
-    });
-    if (r.error || !r.data || typeof r.data !== "object") throw new Error("Reserva individual não confirmada; consulte a fila.");
-    return r.data;
-}
-
-return { TIPO_MCP: TIPO_MCP, ehTipoMcp: ehTipoMcp, idDoCiclo: idDoCiclo, donoMcp: donoMcp, enfileirarPluginMcp: enfileirarPluginMcp, concluirPluginMcp: concluirPluginMcp, adminPropostaMcp: adminPropostaMcp, reivindicarPluginMcpIndividual: reivindicarPluginMcpIndividual };
-})();
-
 // ---------- supabase/functions/_shared/conector/atividade.ts ----------
 const __m24 = (() => {
 const RESUMO_MAX = 600;
@@ -2584,11 +2821,11 @@ async function registrarResumo(admin, lojaId, chaveId, e) {
         resumo: r.texto
     };
     if (typeof e.sku === "string" && e.sku.trim()) {
-        const { data } = await admin.from("produtos").select("id").eq("loja_id", lojaId).eq("sku", e.sku.trim()).limit(1);
-        const id = Array.isArray(data) && data[0]?.id;
-        if (!id) return {
-            erro: "Produto não encontrado nesta loja."
+        const { data, error } = await admin.from("produtos").select("id").eq("loja_id", lojaId).eq("sku", e.sku.trim()).limit(2);
+        if (error || !Array.isArray(data) || data.length !== 1 || !data[0]?.id) return {
+            erro: "Identidade do produto não confirmada; revisar SKU histórico ou ambíguo."
         };
+        const id = data[0].id;
         linha.produto_id = id;
     }
     const { error } = await admin.from("agente_atividades").insert(linha);
@@ -2898,7 +3135,7 @@ return { lerContextoDaLoja: lerContextoDaLoja, textoDoContexto: textoDoContexto 
 
 // ---------- supabase/functions/_shared/conector/midias_mcp.ts ----------
 const __m29 = (() => {
-const { baixarImagemOriginal: baixarImagemOriginal, urlImagemSegura: urlImagemSegura } = __m15;
+const { baixarImagemOriginal: baixarImagemOriginal, urlImagemSegura: urlImagemSegura } = __m16;
 const MIMES = new Set([
     "image/png",
     "image/jpeg",
@@ -2949,14 +3186,28 @@ async function anexarMidiaMcp(c, e, finalidade, op = {}, verificar = baixarImage
     if (!sku || !v.ok) return {
         erro: !sku ? "Informe o SKU físico." : v.erro
     };
+    if (!c.admin.resolverProdutoReservado) return {
+        erro: "Anexo exige tarefa e tentativa autenticadas."
+    };
+    const identidade = await c.admin.resolverProdutoReservado(c.lojaId, sku);
+    if (!identidade.id) return {
+        erro: identidade.erro ?? "Identidade da reserva indisponível."
+    };
+    const produtoId = identidade.id;
     if (!c.admin.storage) return {
         erro: "Armazenamento privado não configurado; nada foi anexado."
     };
-    const { data: produto, error: erProduto } = await c.admin.from("produtos").select("id").eq("loja_id", c.lojaId).eq("sku", sku).maybeSingle();
-    if (erProduto || !produto?.id) return {
-        erro: "SKU não encontrado nesta loja; nenhum produto foi criado."
+    const privado = async ()=>{
+        try {
+            const r = await c.admin.storage.getBucket("agente-anexos");
+            return !r.error && r.data?.id === "agente-anexos" && r.data.public === false;
+        } catch  {
+            return false;
+        }
     };
-    const produtoId = String(produto.id);
+    if (!await privado()) return {
+        erro: "Privacidade do armazenamento não confirmada; nenhum arquivo baixado."
+    };
     const titulo = texto(e.titulo, 120), origem = texto(e.origem, 200) || "anexo_chatgpt";
     const direitos = e.direitos === "autor_proprio" || e.direitos === "licenca_informada" ? e.direitos : "a_confirmar";
     let aplicacaoId = null, paginaSlug = null;
@@ -2997,43 +3248,80 @@ async function anexarMidiaMcp(c, e, finalidade, op = {}, verificar = baixarImage
         erro: "O arquivo original falhou na conferência de formato, tamanho ou dimensões."
     };
     const safeBytes = bytes;
-    const path = `mcp-midias/${c.lojaId}/${crypto.randomUUID()}.${EXT[info.mime]}`;
-    const storage = c.admin.storage.from("agente-anexos");
-    const up = await storage.upload(path, safeBytes, {
-        contentType: info.mime,
-        upsert: false
-    });
-    if (up.error) return {
-        erro: "Não foi possível armazenar o anexo privado. Nenhuma proposta foi criada."
+    const atual = await c.admin.resolverProdutoReservado(c.lojaId, sku);
+    if (atual.id !== produtoId) return {
+        erro: "Reserva mudou durante a conferência. Nenhum arquivo armazenado."
     };
-    const { data, error } = await c.admin.from("conecta_midia_pendentes").insert({
-        loja_id: c.lojaId,
-        produto_id: produtoId,
-        criado_por: c.userId,
-        sku,
-        finalidade,
-        status: "a_confirmar",
-        aplicacao_id: aplicacaoId,
-        titulo: titulo || null,
-        origem,
-        direitos_declarados: direitos,
-        nome_arquivo: v.arquivo.file_name || null,
-        storage_bucket: "agente-anexos",
-        storage_path: path,
-        sha256: info.sha256,
-        mime: info.mime,
-        tamanho_bytes: info.bytes,
-        largura_px: info.largura_px,
-        altura_px: info.altura_px
-    }).select("id").single();
-    if (error || !data?.id) {
-        await storage.remove([
-            path
-        ]).catch(()=>{});
+    if (!await privado()) return {
+        erro: "Privacidade do armazenamento mudou; nenhum arquivo armazenado."
+    };
+    const correlacao = crypto.randomUUID();
+    const path = `mcp-midias/${c.lojaId}/${correlacao}.${EXT[info.mime]}`;
+    const storage = c.admin.storage.from("agente-anexos");
+    let up;
+    try {
+        up = await storage.upload(path, safeBytes, {
+            contentType: info.mime,
+            upsert: false
+        });
+    } catch  {
         return {
-            erro: "Falha ao registrar o anexo na fila; o arquivo foi descartado."
+            erro: "Resultado do armazenamento indeterminado; revisão privada necessária.",
+            reconciliacao_pendente: true,
+            correlacao
         };
     }
+    if (up.error) return {
+        erro: "Armazenamento não confirmado. Revisão privada necessária.",
+        reconciliacao_pendente: true,
+        correlacao
+    };
+    let r;
+    try {
+        r = await c.admin.rpc("midia_privada_propor", {
+            p_loja: c.lojaId,
+            p_produto: produtoId,
+            p_finalidade: finalidade,
+            p_modo: finalidade === "banner" ? e.modo : null,
+            p_aplicacao_id: aplicacaoId,
+            p_titulo: titulo || null,
+            p_origem: origem,
+            p_direitos: direitos,
+            p_nome_arquivo: v.arquivo.file_name || null,
+            p_storage_path: path,
+            p_sha256: info.sha256,
+            p_mime: info.mime,
+            p_bytes: info.bytes,
+            p_largura: info.largura_px,
+            p_altura: info.altura_px
+        });
+    } catch  {
+        return {
+            erro: "Registro da mídia não confirmado; revisão privada necessária.",
+            reconciliacao_pendente: true,
+            correlacao
+        };
+    }
+    if (r.error || r.data?.ok !== true || !r.data?.midia_id) {
+        if (r.data?.erro && r.data?.ok !== true) {
+            try {
+                const removido = await storage.remove([
+                    path
+                ]);
+                if (removido && !removido.error) return {
+                    erro: "Reserva recusada; arquivo privado descartado."
+                };
+            } catch  {}
+        }
+        return {
+            erro: "Registro da mídia não confirmado; revisão privada necessária.",
+            reconciliacao_pendente: true,
+            correlacao
+        };
+    }
+    const data = {
+        id: r.data.midia_id
+    };
     return {
         ok: true,
         status: "a_confirmar",
@@ -3160,7 +3448,7 @@ return { marcaGenerica: marcaGenerica, validarMarca: validarMarca, conflitoDeMar
 
 // ---------- supabase/functions/_shared/conector/registro.ts ----------
 const __m32 = (() => {
-const { BASES: BASES, REGIMES: REGIMES, TIPOS_ANO: TIPOS_ANO, TIPOS_FONTE: TIPOS_FONTE } = __m14;
+const { BASES: BASES, REGIMES: REGIMES, TIPOS_ANO: TIPOS_ANO, TIPOS_FONTE: TIPOS_FONTE } = __m15;
 const obj = (properties, required = [])=>({
         type: "object",
         properties,
@@ -3307,6 +3595,28 @@ const execucao = (id, descricao, entrada, risco, verificacao, recuperacao, estad
         estado,
         escreveExterno: true
     });
+const reservaProposta = {
+    sku,
+    produto_id: uuid,
+    bling_id: txt("ID físico devolvido pela reserva", 80),
+    tarefa_id: uuid,
+    tentativa: {
+        type: "integer",
+        minimum: 1,
+        maximum: 3
+    }
+};
+const camposReserva = [
+    "sku",
+    "produto_id",
+    "bling_id",
+    "tarefa_id",
+    "tentativa"
+];
+const somenteMcp = {
+    chat: false,
+    mcp: true
+};
 const PRODUTO_ALVO = obj({
     sku,
     produto_id: uuid
@@ -3506,13 +3816,7 @@ const FERRAMENTAS_CONECTOR = [
         simulacao: true
     }),
     proposta("conecta.enriquecimento.propor", "conecta", "Propõe um valor de enriquecimento para um campo do produto (entra como a_confirmar, com fonte).", obj({
-        sku,
-        tarefa_id: uuid,
-        tentativa: {
-            type: "integer",
-            minimum: 1,
-            maximum: 3
-        },
+        ...reservaProposta,
         campo: txt(undefined, 40),
         valor: txt(undefined, 4000),
         fonte: txt("URL ou documento", 500),
@@ -3522,21 +3826,16 @@ const FERRAMENTAS_CONECTOR = [
             maximum: 1
         }
     }, [
-        "sku",
+        ...camposReserva,
         "campo",
         "valor",
         "fonte"
     ]), livre, "LOW", {
-        estado: "ativa"
+        estado: "ativa",
+        exposicao: somenteMcp
     }),
     proposta("conecta.codigo.propor", "engenharia", "Propõe um código de referência (OEM/fabricante/cruzado) com fonte.", obj({
-        sku,
-        tarefa_id: uuid,
-        tentativa: {
-            type: "integer",
-            minimum: 1,
-            maximum: 3
-        },
+        ...reservaProposta,
         tipo: txt(undefined, 30),
         valor: txt(undefined, 80),
         fonte: txt(undefined, 500),
@@ -3546,23 +3845,19 @@ const FERRAMENTAS_CONECTOR = [
             maximum: 1
         }
     }, [
-        "sku",
+        ...camposReserva,
         "tipo",
         "valor",
         "fonte"
     ]), livre, "LOW", {
-        estado: "ativa"
+        estado: "ativa",
+        exposicao: somenteMcp
     }),
-    proposta("conecta.aplicacao.propor", "engenharia", "Propõe a aplicação de UMA versão de veículo (marca, modelo, motor, anos com tipo_ano) com base e fonte (tipo, URL ou documento, data). Só o motor ou só o modelo é recusado; só uma pessoa aprova.", obj({
-        sku,
-        tarefa_id: uuid,
-        tentativa: {
-            type: "integer",
-            minimum: 1,
-            maximum: 3
-        },
+    proposta("conecta.aplicacao.propor", "engenharia", "Propõe a aplicação de UMA versão de veículo (marca, modelo, motor, anos com tipo_ano) com base e fonte (tipo, URL ou documento, data). Só o motor ou só o modelo é recusado; só uma pessoa aprova. No contrato C2 da reserva, informe versão, fonte_id registrada, mercado BR, tipo_codigo OEM e código conferido, além dos demais campos; sem contrato C2 o novo formato é recusado.", obj({
+        ...reservaProposta,
         marca_veiculo: txt(),
         modelo: txt(),
+        versao: txt("Versão individual do veículo", 80),
         motorizacao: txt(),
         ano_inicial: {
             type: "integer"
@@ -3591,6 +3886,19 @@ const FERRAMENTAS_CONECTOR = [
                 ...BASES
             ]
         },
+        fonte_id: uuid,
+        mercado: {
+            type: "string",
+            enum: [
+                "BR"
+            ]
+        },
+        tipo_codigo: {
+            type: "string",
+            enum: [
+                "oem"
+            ]
+        },
         fonte_tipo: {
             type: "string",
             enum: [
@@ -3607,7 +3915,7 @@ const FERRAMENTAS_CONECTOR = [
             maximum: 1
         }
     }, [
-        "sku",
+        ...camposReserva,
         "marca_veiculo",
         "modelo",
         "motorizacao",
@@ -3616,7 +3924,8 @@ const FERRAMENTAS_CONECTOR = [
         "fonte_tipo",
         "fonte_data"
     ]), livre, "LOW", {
-        estado: "ativa"
+        estado: "ativa",
+        exposicao: somenteMcp
     }),
     proposta("nano.atividade.registrar", "conecta", "Registra no histórico do Nano um RESUMO curto (até 600 caracteres, só texto) do que o agente externo está fazendo, marcado como vindo do agente externo. Não é a conversa; não aceita custo, fornecedor, dado fiscal, pessoal nem credencial.", obj({
         resumo: txt("o que foi verificado ou proposto, em texto simples", 600),
@@ -3631,18 +3940,21 @@ const FERRAMENTAS_CONECTOR = [
         }
     }),
     proposta("conecta.imagem.propor", "conecta", "Propõe a imagem ORIGINAL de um produto, sem editar: o servidor confere o endereço (https, nunca rede interna), baixa o arquivo, confirma que é JPEG/PNG/WebP, mede largura/altura e calcula o SHA-256. Entra pendente de aprovação; direitos de uso e marca d'água continuam a conferir por uma pessoa.", obj({
-        sku,
+        ...reservaProposta,
         url: txt(undefined, 1000),
         origem: txt(),
         pagina: txt(undefined, 1000)
     }, [
-        "sku",
-        "url"
+        ...camposReserva,
+        "url",
+        "origem",
+        "pagina"
     ]), livre, "LOW", {
-        estado: "ativa"
+        estado: "ativa",
+        exposicao: somenteMcp
     }),
     proposta("conecta.midia.anexar_produto", "conecta", "Recebe FOTO REAL de peça enviada como arquivo do ChatGPT (PNG/JPG/WebP até 8 MB), valida bytes e SKU e guarda original PRIVADO em a_confirmar. Não aprova, não publica e não altera Bling.", obj({
-        sku,
+        ...reservaProposta,
         file: arquivoChatGpt,
         origem: txt("Autoria/fonte declarada, sem credenciais", 200),
         direitos: {
@@ -3654,20 +3966,17 @@ const FERRAMENTAS_CONECTOR = [
             ]
         }
     }, [
-        "sku",
+        ...camposReserva,
         "file"
     ]), livre, "LOW", {
         estado: "ativa",
-        exposicao: {
-            chat: false,
-            mcp: true
-        },
+        exposicao: somenteMcp,
         fileParams: [
             "file"
         ]
     }),
     proposta("conecta.banner.anexar", "conecta", "Recebe ARTE DE BANNER enviada como arquivo (PNG/JPG/WebP até 8 MB), armazena privada e deixa a_confirmar. Banner por veículo exige aplicação e página já aprovadas, sem duplicar SKU nem publicar.", obj({
-        sku,
+        ...reservaProposta,
         file: arquivoChatGpt,
         modo: {
             type: "string",
@@ -3688,19 +3997,29 @@ const FERRAMENTAS_CONECTOR = [
             ]
         }
     }, [
-        "sku",
+        ...camposReserva,
         "file",
         "modo",
         "titulo"
     ]), livre, "LOW", {
         estado: "ativa",
-        exposicao: {
-            chat: false,
-            mcp: true
-        },
+        exposicao: somenteMcp,
         fileParams: [
             "file"
         ]
+    }),
+    proposta("conecta.bula.propor", "engenharia", "Propõe bula técnica em rascunho para o produto da reserva vigente; medidas numéricas com unidades documentadas, fonte obrigatória. Nunca altera bula aprovada.", obj({
+        ...reservaProposta,
+        medidas: livre,
+        contraindicacoes: lista(txt(undefined, 200), 30),
+        fonte: txt("URL ou documento", 400)
+    }, [
+        ...camposReserva,
+        "medidas",
+        "fonte"
+    ]), livre, "LOW", {
+        estado: "ativa",
+        exposicao: somenteMcp
     }),
     leitura("conecta.contexto.produto_ativo", "conecta", "Produto que o lojista está com ABERTO ou SELECIONADO agora no painel do Conecta.IA (contexto de 30 min, escolhido por ele). Devolve só id, SKU, nome e marca, nunca custo, fornecedor ou dado fiscal. Use quando ele disser 'este produto' ou 'os selecionados' sem informar o SKU. Sem contexto válido responde contexto_indisponivel: nunca adivinhe o SKU.", obj({}), livre, "Mostra versão e origem do contexto; só da loja da chave. Não altera nada.", {
         estado: "ativa",
@@ -6189,25 +6508,14 @@ return { resolverDestino: resolverDestino, montarItensCategoria: montarItensCate
 })();
 
 // ---------- supabase/functions/_shared/conector/handlers.ts ----------
-const __m21 = (() => {
-const { auditarIdentidadeBling: auditarIdentidadeBling } = __m22;
-const { adminPropostaMcp: adminPropostaMcp, donoMcp: donoMcp, reivindicarPluginMcpIndividual: reivindicarPluginMcpIndividual, concluirPluginMcp: concluirPluginMcp } = __m23;
+const __m22 = (() => {
+const { auditarIdentidadeBling: auditarIdentidadeBling } = __m23;
+const { adminPropostaMcp: adminPropostaMcp, donoMcp: donoMcp, reivindicarPluginMcpIndividual: reivindicarPluginMcpIndividual, concluirPluginMcp: concluirPluginMcp } = __m14;
 const { registrarResumo: registrarResumo } = __m24;
 const { projetarDiagnosticoCronologicoDoSku: projetarDiagnosticoCronologicoDoSku } = __m25;
 const { lerContextoDaLoja: lerContextoDaLoja } = __m27;
-const { baixarImagemOriginal: baixarImagemOriginal } = __m15;
+const { baixarImagemOriginal: baixarImagemOriginal } = __m16;
 const { anexarMidiaMcp: anexarMidiaMcp } = __m29;
-const denoDns = globalThis.Deno?.resolveDns;
-const resolverDns = denoDns ? async (host)=>{
-    const [a, aaaa] = await Promise.all([
-        denoDns(host, "A").catch(()=>[]),
-        denoDns(host, "AAAA").catch(()=>[])
-    ]);
-    return [
-        ...a,
-        ...aaaa
-    ];
-} : undefined;
 const { conflitoDeMarca: conflitoDeMarca, validarMarca: validarMarca } = __m30;
 const { MAPA_CAMPOS: MAPA_CAMPOS, montarCorpoCriacao: montarCorpoCriacao, montarCorpoProduto: montarCorpoProduto } = __m31;
 const { validarRascunho: validarRascunho } = __m33;
@@ -6219,10 +6527,29 @@ const { investigar: investigar } = __m40;
 const { proximoSku: proximoSku } = __m44;
 const { buscarDefinicao: buscarDefinicao } = __m32;
 const { montarItensCategoria: montarItensCategoria } = __m45;
-const { proporAplicacao: proporAplicacao, proporCodigo: proporCodigo, proporEnriquecimento: proporEnriquecimento, proporImagem: proporImagem } = __m14;
+const { proporAplicacao: proporAplicacao, proporCodigo: proporCodigo, proporEnriquecimento: proporEnriquecimento, proporImagem: proporImagem, proporBulaReservada: proporBulaReservada } = __m15;
 const { chamarPlugin: chamarPlugin } = __m12;
-const { escolherProvedorBusca: escolherProvedorBusca } = __m18;
+const { escolherProvedorBusca: escolherProvedorBusca } = __m19;
 const { SEM_PROVEDOR: SEM_PROVEDOR, erroDeBusca: erroDeBusca } = __m5;
+function adminPropostaDirigida(c, e) {
+    const ctx = c;
+    return adminPropostaMcp(c.admin, c.lojaId, donoMcp(ctx), e, true);
+}
+const denoDns = globalThis.Deno?.resolveDns;
+const resolverDns = denoDns ? async (host)=>[
+        ...await denoDns(host, "A").catch(()=>[]),
+        ...await denoDns(host, "AAAA").catch(()=>[])
+    ] : undefined;
+function contextoMidiaReservada(c, e) {
+    const admin = Object.assign(adminPropostaDirigida(c, e), {
+        storage: c.admin.storage
+    });
+    return {
+        lojaId: c.lojaId,
+        userId: c.userId,
+        admin
+    };
+}
 const rpc = async (c, fn, args)=>{
     const { data, error } = await c.rpc(fn, args);
     if (error) throw new Error(error.message);
@@ -6586,20 +6913,22 @@ const HANDLERS = {
         });
     },
     "conecta.proposta.criar": (e, c)=>criarPropostaVersionada(c, e),
-    "conecta.enriquecimento.propor": (e, c)=>proporEnriquecimento(adminPropostaMcp(c.admin, c.lojaId, donoMcp(c), e), c.lojaId, e),
-    "conecta.codigo.propor": (e, c)=>proporCodigo(adminPropostaMcp(c.admin, c.lojaId, donoMcp(c), e), c.lojaId, e),
-    "conecta.aplicacao.propor": (e, c)=>proporAplicacao(adminPropostaMcp(c.admin, c.lojaId, donoMcp(c), e), c.lojaId, e),
-    "conecta.imagem.propor": (e, c)=>proporImagem(c.admin, c.lojaId, e, (u)=>baixarImagemOriginal(u, {
-                resolver: resolverDns
+    "conecta.enriquecimento.propor": (e, c)=>proporEnriquecimento(adminPropostaDirigida(c, e), c.lojaId, e),
+    "conecta.codigo.propor": (e, c)=>proporCodigo(adminPropostaDirigida(c, e), c.lojaId, e),
+    "conecta.aplicacao.propor": (e, c)=>proporAplicacao(adminPropostaDirigida(c, e), c.lojaId, e),
+    "conecta.imagem.propor": (e, c)=>proporImagem(adminPropostaDirigida(c, e), c.lojaId, e, (u)=>baixarImagemOriginal(u, {
+                resolver: resolverDns,
+                fetchFn: c.fetch
             })),
-    "conecta.midia.anexar_produto": (e, c)=>anexarMidiaMcp(c, e, "foto_produto", {
+    "conecta.midia.anexar_produto": (e, c)=>anexarMidiaMcp(contextoMidiaReservada(c, e), e, "foto_produto", {
             resolver: resolverDns,
             fetchFn: c.fetch
         }),
-    "conecta.banner.anexar": (e, c)=>anexarMidiaMcp(c, e, "banner", {
+    "conecta.banner.anexar": (e, c)=>anexarMidiaMcp(contextoMidiaReservada(c, e), e, "banner", {
             resolver: resolverDns,
             fetchFn: c.fetch
         }),
+    "conecta.bula.propor": (e, c)=>proporBulaReservada(adminPropostaDirigida(c, e), c.lojaId, e),
     "conecta.imagem.buscar_web": async (e, c)=>{
         const provedor = escolherProvedorBusca(c);
         if (!provedor) return SEM_PROVEDOR();
@@ -7379,8 +7708,8 @@ return { validar: validar, resumirErros: resumirErros };
 })();
 
 // ---------- supabase/functions/_shared/conector/despacho.ts ----------
-const __m20 = (() => {
-const { HANDLERS: HANDLERS } = __m21;
+const __m21 = (() => {
+const { HANDLERS: HANDLERS } = __m22;
 const { buscarDefinicao: buscarDefinicao, ferramentasVisiveis: ferramentasVisiveis, idDoNomeLlm: idDoNomeLlm, nomeParaLlm: nomeParaLlm } = __m32;
 const { decidir: decidir } = __m46;
 const { resumirErros: resumirErros, validar: validar } = __m48;
@@ -7561,10 +7890,11 @@ return { ALIASES_ASSISTENTE: ALIASES_ASSISTENTE, ALIASES_PAIR: ALIASES_PAIR, def
 // ---------- supabase/functions/_shared/ia/ferramentas.ts ----------
 const __m13 = (() => {
 const { chamarPlugin: chamarPlugin } = __m12;
-const { BASES: BASES, CAMPOS_ENRIQUECIMENTO: CAMPOS_ENRIQUECIMENTO, REGIMES: REGIMES, TIPOS_ANO: TIPOS_ANO, TIPOS_FONTE: TIPOS_FONTE, proporAplicacao: proporAplicacao, proporCodigo: proporCodigo, proporEnriquecimento: proporEnriquecimento, proporImagem: proporImagem, TIPOS_CODIGO: TIPOS_CODIGO } = __m14;
-const { escolherProvedorBusca: escolherProvedorBusca } = __m18;
+const { adminPropostaMcp: adminPropostaMcp, donoMcp: donoMcp } = __m14;
+const { BASES: BASES, CAMPOS_ENRIQUECIMENTO: CAMPOS_ENRIQUECIMENTO, REGIMES: REGIMES, TIPOS_ANO: TIPOS_ANO, TIPOS_FONTE: TIPOS_FONTE, proporAplicacao: proporAplicacao, proporCodigo: proporCodigo, proporEnriquecimento: proporEnriquecimento, TIPOS_CODIGO: TIPOS_CODIGO } = __m15;
+const { escolherProvedorBusca: escolherProvedorBusca } = __m19;
 const { SEM_PROVEDOR: SEM_PROVEDOR, erroDeBusca: erroDeBusca } = __m5;
-const { despachar: despachar } = __m20;
+const { despachar: despachar } = __m21;
 const { ALIASES_ASSISTENTE: ALIASES_ASSISTENTE, politicaDoAssistente: politicaDoAssistente } = __m49;
 const SISTEMA = [
     "Você é o Nano.ia, o assistente do lojista no Conecta.IA. Seu nome é Nano.ia. Fale em português do Brasil, como um colega de balcão experiente: natural, direto e caloroso, em frases curtas e do jeito que se fala em voz alta.",
@@ -8218,13 +8548,15 @@ async function executarFerramenta(nome, entrada, c) {
                 };
             }
         case "propor_enriquecimento":
-            return proporEnriquecimento(c.admin, c.lojaId, e);
+            return proporEnriquecimento(adminPropostaMcp(c.admin, c.lojaId, donoMcp(c.conector ?? {}), e, true), c.lojaId, e);
         case "propor_codigo":
-            return proporCodigo(c.admin, c.lojaId, e);
+            return proporCodigo(adminPropostaMcp(c.admin, c.lojaId, donoMcp(c.conector ?? {}), e, true), c.lojaId, e);
         case "propor_aplicacao":
-            return proporAplicacao(c.admin, c.lojaId, e);
+            return proporAplicacao(adminPropostaMcp(c.admin, c.lojaId, donoMcp(c.conector ?? {}), e, true), c.lojaId, e);
         case "propor_imagem":
-            return proporImagem(c.admin, c.lojaId, e);
+            return {
+                erro: "Proposta de imagem exige fluxo autorizado com identidade da reserva; indisponível no chat legado."
+            };
         case "buscar_dados_tecnicos_web":
             {
                 const provedor = escolherProvedorBusca(c);
@@ -10583,10 +10915,11 @@ const { CONSULTAR_PRODUTO: CONSULTAR_PRODUTO, consultarProduto: consultarProduto
 const { gerarFichaSemLLM: gerarFichaSemLLM } = __m65;
 const { planejarComandoEngenharia: planejarComandoEngenharia, ferramentasComando: ferramentasComando, instrucaoComando: instrucaoComando } = __m71;
 const { executarFerramenta: executarFerramenta, FERRAMENTAS: FERRAMENTAS, SISTEMA: SISTEMA } = __m13;
+const { ALIASES_ASSISTENTE: ALIASES_ASSISTENTE, politicaDoAssistente: politicaDoAssistente } = __m49;
 const { configSearxngOuNulo: configSearxngOuNulo } = __m7;
 const { configFirecrawlDaLoja: configFirecrawlDaLoja } = __m4;
 const { dadosSupabase: dadosSupabase } = __m50;
-const { despachar: despachar } = __m20;
+const { despachar: despachar } = __m21;
 const { textoDoContexto: textoDoContexto } = __m27;
 const { BlingLeituraReal: BlingLeituraReal } = __m53;
 const { armazemSupabase: armazemSupabase } = __m57;
@@ -11164,6 +11497,10 @@ async function atenderChat(c, ctx) {
             executar: async (nome, entrada)=>{
                 const t0 = Date.now();
                 try {
+                    {
+                        const polChat = politicaDoAssistente(nome);
+                        if (nome in ALIASES_ASSISTENTE && polChat.decisao !== "permitida") throw new Error(`Ferramenta indisponível agora (${polChat.motivo}).`);
+                    }
                     if (permitidasEngenharia && !permitidasEngenharia.includes(nome)) throw new Error("Ferramenta fora do escopo de engenharia.");
                     if (!permitidasEngenharia && (!ativo("chat_consulta_bling") || prov === PROVEDOR_FREE && !FERRAMENTAS_FREE.includes(nome) || nome !== CONSULTAR_PRODUTO.name && !FERRAMENTAS_PROPOSTA_BLING.includes(nome) && !FERRAMENTAS_PESQUISA.includes(nome) && !FERRAMENTAS_CATALOGO.includes(nome))) throw new Error("Ferramenta não permitida.");
                     if (nome !== CONSULTAR_PRODUTO.name) {

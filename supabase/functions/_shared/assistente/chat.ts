@@ -14,6 +14,7 @@ import { CONSULTAR_PRODUTO, consultarProduto } from "./bling_consultar.ts";
 import { gerarFichaSemLLM } from "./ficha_sem_llm.ts";
 import { planejarComandoEngenharia, ferramentasComando, instrucaoComando } from "./engenharia_comandos.ts";
 import { executarFerramenta, FERRAMENTAS, SISTEMA } from "../ia/ferramentas.ts";
+import { ALIASES_ASSISTENTE, politicaDoAssistente } from "../conector/aliases.ts";
 import { configSearxngOuNulo } from "../ia/searxng.ts";
 import { configFirecrawlDaLoja, type ConfigFirecrawl } from "../ia/firecrawl.ts";
 import { dadosSupabase } from "../conector/dados.ts";
@@ -251,6 +252,10 @@ export async function atenderChat(c: Record<string, any>, ctx: ChatContexto) {
    executar: async (nome, entrada) => {
     const t0 = Date.now();
     try {
+     // Ferramenta histórica conhecida pelo registro mas MIGRADA AO MCP (exposicao.chat=false,
+     // reserva individual): o chat legado não a executa por SKU. Consulta o Policy Engine (autoridade
+     // única) e devolve a recusa com o motivo real, sem tocar dados nem rede, antes de qualquer setup.
+     { const polChat = politicaDoAssistente(nome); if (nome in ALIASES_ASSISTENTE && polChat.decisao !== "permitida") throw new Error(`Ferramenta indisponível agora (${polChat.motivo}).`); }
      if (permitidasEngenharia && !permitidasEngenharia.includes(nome)) throw new Error("Ferramenta fora do escopo de engenharia.");
      if (!permitidasEngenharia && (!ativo("chat_consulta_bling") || (prov === PROVEDOR_FREE && !FERRAMENTAS_FREE.includes(nome)) || (nome !== CONSULTAR_PRODUTO.name && !(FERRAMENTAS_PROPOSTA_BLING as readonly string[]).includes(nome) && !(FERRAMENTAS_PESQUISA as readonly string[]).includes(nome) && !(FERRAMENTAS_CATALOGO as readonly string[]).includes(nome)))) throw new Error("Ferramenta não permitida.");
      if (nome !== CONSULTAR_PRODUTO.name) {

@@ -6,6 +6,7 @@ import type { AdminRpc } from "../ia/escrita.ts";
 type Finalidade = "foto_produto" | "banner";
 type ArquivoMcp = { download_url: string; file_id: string; mime_type?: string; file_name?: string };
 type Armazenamento = {
+  getBucket(id:string):PromiseLike<{data:{id:string;public:boolean}|null;error:unknown}>;
   from(bucket: string): {
     upload(path: string, body: Uint8Array, options: { contentType: string; upsert: boolean }): Promise<{ error: { message: string } | null }>;
     remove(paths: string[]): Promise<unknown>;
@@ -35,11 +36,17 @@ export async function anexarMidiaMcp(c: Contexto, e: Record<string, unknown>, fi
   op: OpcoesBaixar = {}, verificar: Verificador = baixarImagemOriginal): Promise<unknown> {
   const sku = texto(e.sku, 80), v = validarArquivoMcp(e.file);
   if (!sku || !v.ok) return { erro: !sku ? "Informe o SKU físico." : (v as { erro: string }).erro };
+  if(!c.admin.resolverProdutoReservado)return {erro:"Anexo exige tarefa e tentativa autenticadas."};
+  const identidade=await c.admin.resolverProdutoReservado(c.lojaId,sku);
+  if(!identidade.id)return {erro:identidade.erro??"Identidade da reserva indisponível."};
+  const produtoId=identidade.id;
   if (!c.admin.storage) return { erro: "Armazenamento privado não configurado; nada foi anexado." };
-  const { data: produto, error: erProduto } = await c.admin.from("produtos").select("id").eq("loja_id", c.lojaId).eq("sku", sku).maybeSingle();
-  if (erProduto || !produto?.id) return { erro: "SKU não encontrado nesta loja; nenhum produto foi criado." };
-  const produtoId = String(produto.id);
 
+  // Não presumir que configuração histórica garante bucket privado.
+  const privado=async()=>{
+    try{const r=await c.admin.storage!.getBucket("agente-anexos");return !r.error&&r.data?.id==="agente-anexos"&&r.data.public===false;}catch{return false;}
+  };
+  if(!await privado())return {erro:"Privacidade do armazenamento não confirmada; nenhum arquivo baixado."};
   const titulo = texto(e.titulo, 120), origem = texto(e.origem, 200) || "anexo_chatgpt";
   const direitos = e.direitos === "autor_proprio" || e.direitos === "licenca_informada" ? e.direitos : "a_confirmar";
   let aplicacaoId: string | null = null, paginaSlug: string | null = null;
@@ -63,21 +70,36 @@ export async function anexarMidiaMcp(c: Contexto, e: Record<string, unknown>, fi
       info.largura_px > 12000 || info.altura_px > 12000 ||
       (v.arquivo.mime_type && v.arquivo.mime_type !== info.mime)) return { erro: "O arquivo original falhou na conferência de formato, tamanho ou dimensões." };
   const safeBytes: Uint8Array = bytes;
-  const path = `mcp-midias/${c.lojaId}/${crypto.randomUUID()}.${EXT[info.mime]}`;
+  // Revogação ou pausa durante download: revalidar antes de armazenar.
+  const atual=await c.admin.resolverProdutoReservado(c.lojaId,sku);
+  if(atual.id!==produtoId)return {erro:"Reserva mudou durante a conferência. Nenhum arquivo armazenado."};
+  if(!await privado())return {erro:"Privacidade do armazenamento mudou; nenhum arquivo armazenado."};
+  const correlacao=crypto.randomUUID();
+  const path = `mcp-midias/${c.lojaId}/${correlacao}.${EXT[info.mime]}`;
   const storage = c.admin.storage.from("agente-anexos");
-  const up = await storage.upload(path, safeBytes, { contentType: info.mime, upsert: false });
-  if (up.error) return { erro: "Não foi possível armazenar o anexo privado. Nenhuma proposta foi criada." };
-  const { data, error } = await c.admin.from("conecta_midia_pendentes").insert({
-    loja_id: c.lojaId, produto_id: produtoId, criado_por: c.userId, sku,
-    finalidade, status: "a_confirmar", aplicacao_id: aplicacaoId, titulo: titulo || null,
-    origem, direitos_declarados: direitos, nome_arquivo: v.arquivo.file_name || null,
-    storage_bucket: "agente-anexos", storage_path: path, sha256: info.sha256,
-    mime: info.mime, tamanho_bytes: info.bytes, largura_px: info.largura_px, altura_px: info.altura_px,
-  }).select("id").single();
-  if (error || !data?.id) {
-    await storage.remove([path]).catch(() => {});
-    return { erro: "Falha ao registrar o anexo na fila; o arquivo foi descartado." };
+  let up;
+  try{up=await storage.upload(path,safeBytes,{contentType:info.mime,upsert:false});}
+  catch{return {erro:"Resultado do armazenamento indeterminado; revisão privada necessária.",reconciliacao_pendente:true,correlacao};}
+  if(up.error)return {erro:"Armazenamento não confirmado. Revisão privada necessária.",reconciliacao_pendente:true,correlacao};
+  // Não confiar em parâmetros de identidade, usuário, bucket ou status enviados pelo agente.
+  let r;
+  try{
+   r=await c.admin.rpc("midia_privada_propor",{p_loja:c.lojaId,p_produto:produtoId,p_finalidade:finalidade,p_modo:finalidade==="banner"?e.modo:null,
+    p_aplicacao_id:aplicacaoId,p_titulo:titulo||null,p_origem:origem,p_direitos:direitos,p_nome_arquivo:v.arquivo.file_name||null,
+    p_storage_path:path,p_sha256:info.sha256,p_mime:info.mime,p_bytes:info.bytes,p_largura:info.largura_px,p_altura:info.altura_px});
+  }catch{return {erro:"Registro da mídia não confirmado; revisão privada necessária.",reconciliacao_pendente:true,correlacao};}
+  if(r.error||r.data?.ok!==true||!r.data?.midia_id){
+   // Somente uma recusa explícita da RPC (antes de persistir) autoriza
+   // compensação. Timeout pode significar commit bem-sucedido: não apagar.
+   if(r.data?.erro&&r.data?.ok!==true){
+    try{
+     const removido=await storage.remove([path]) as {error?:unknown}|null;
+     if(removido&&!removido.error)return {erro:"Reserva recusada; arquivo privado descartado."};
+    }catch{/* revisão humana */}
+   }
+   return {erro:"Registro da mídia não confirmado; revisão privada necessária.",reconciliacao_pendente:true,correlacao};
   }
+  const data={id:r.data.midia_id};
   return {
     ok: true, status: "a_confirmar", midia_id: data.id, tipo: finalidade, sku,
     pagina_aplicacao: paginaSlug ? `#/a/${paginaSlug}` : null,

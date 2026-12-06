@@ -8,22 +8,24 @@ import { HANDLERS } from "./handlers.ts";
 import { executarFerramenta, FERRAMENTAS, FERRAMENTAS_DO_ASSISTENTE } from "../ia/ferramentas.ts";
 import { FERRAMENTAS as FERRAMENTAS_PAIR } from "../pair/gateway.ts";
 
-test("assistente: cada ferramenta tem alias para uma definição ATIVA do registro, exposta ao chat, com a mesma permissão", () => {
+const migradasMcp=new Set(["propor_aplicacao","propor_codigo","propor_enriquecimento","propor_imagem"]);
+test("assistente: aliases históricos preservados; propostas migradas exigem MCP e as demais continuam expostas", () => {
   const nomes = FERRAMENTAS_DO_ASSISTENTE.map((f) => f.name);
   assert.deepEqual(new Set(nomes), new Set(Object.keys(ALIASES_ASSISTENTE)), "alias faltando ou sobrando");
   for (const nome of nomes) {
     const def = definicaoDoAssistente(nome);
     assert.ok(def, `${nome} -> ${ALIASES_ASSISTENTE[nome]} não existe no registro`);
     assert.equal(def.estado, "ativa", nome);
-    assert.equal(def.exposicao.chat, true, nome);
+    assert.equal(def.exposicao.chat,!migradasMcp.has(nome),nome);
     const esperada = /^(propor_|bling_propor_)/.test(nome) ? "propor" : "leitura";
     assert.equal(def.permissao, esperada, `${nome}: permissão ${def.permissao}`);
-    assert.equal(politicaDoAssistente(nome).decisao, "permitida", nome);
+    assert.equal(politicaDoAssistente(nome).decisao,migradasMcp.has(nome)?"negada":"permitida",nome);
   }
 });
 
-test("assistente: hoje nada é cortado da lista do LLM (sem regressão), e nome sem alias é negado pelo Policy Engine", async () => {
-  assert.equal(FERRAMENTAS.length, FERRAMENTAS_DO_ASSISTENTE.length);
+test("assistente: apenas quatro propostas migradas saem da lista do LLM; nomes desconhecidos continuam negados", async () => {
+  assert.deepEqual(FERRAMENTAS.map(f=>f.name).sort(),FERRAMENTAS_DO_ASSISTENTE.map(f=>f.name).filter(n=>!migradasMcp.has(n)).sort());
+  for(const nome of migradasMcp){const r=await executarFerramenta(nome,{},{} as never) as {decisao:string};assert.equal(r.decisao,"negada",nome);}
   assert.equal(politicaDoAssistente("apagar_produto").decisao, "negada");
   const r = await executarFerramenta("apagar_produto", {}, {} as never) as { erro: string; decisao: string };
   assert.equal(r.erro, "Ferramenta desconhecida.");

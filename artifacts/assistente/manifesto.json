@@ -2,7 +2,7 @@
   "versao": 1,
   "entrada": "supabase/functions/assistente/index.ts",
   "externo": "npm:@supabase/supabase-js@2.117.3",
-  "artefato_sha256": "6b0c357e574a5d9ae66f523810a42554db21e5550d9ce561f9cc2deaedd6fd27",
+  "artefato_sha256": "e70539e748107ce170ca70c97a909f46e07fbd2b74d57b7d2d51eeb55c717e48",
   "fontes": [
     {
       "path": "supabase/functions/_shared/intencoes.ts",
@@ -53,6 +53,10 @@
       "sha256": "00fe5ea7af0906df3c1ede8c424a3d50cae2aebd42d52bf92b86cc6a76d54fe3"
     },
     {
+      "path": "supabase/functions/_shared/agente/fila_plugin_mcp.ts",
+      "sha256": "9c51090344d036c2eb5104bcff69a1ba16606b999e2102393f33253cf9b1deee"
+    },
+    {
       "path": "supabase/functions/_shared/busca_segura/imagem_original.ts",
       "sha256": "cbe884bddeb573b189d4c726db8b86b0308669a147674b7e4532430add29375a"
     },
@@ -66,7 +70,7 @@
     },
     {
       "path": "supabase/functions/_shared/ia/escrita.ts",
-      "sha256": "2d986594f7b4499053a55a9273b6b8c4cb4977e26b7d06c79cccdc653231d311"
+      "sha256": "6fd872033ebb98c2581c0ea33300767b1a74056cfc759d013abf23100696003f"
     },
     {
       "path": "supabase/functions/_shared/ia/google.ts",
@@ -81,12 +85,8 @@
       "sha256": "f24c7a19854a3bf809de84e96aaa66d2294de46cbc46fe2cda588c6dbfc4c40c"
     },
     {
-      "path": "supabase/functions/_shared/agente/fila_plugin_mcp.ts",
-      "sha256": "d4d8f05a36a1cf19013ecc340673472a23a049dac0674c4529714ae36ac660c1"
-    },
-    {
       "path": "supabase/functions/_shared/conector/atividade.ts",
-      "sha256": "b4db708730f635d40c9ef9173abc9ba9eaea6d01af18cb97bfb4cebbd75c9f99"
+      "sha256": "81255f1b7f43dc1ccf288afcf8cf1b066357d9847e46e450aee5f855e3c64696"
     },
     {
       "path": "supabase/functions/_shared/aplicacoes/projecao_cruzados.ts",
@@ -106,7 +106,7 @@
     },
     {
       "path": "supabase/functions/_shared/conector/midias_mcp.ts",
-      "sha256": "abe219673efd9877251256b9df1553021015b3b1c98b97136a6702e8bfcda91d"
+      "sha256": "8e2606d919f47b8f1fc5c0f87de390b6323415c7fd5cdb38fe59dc01eeef35c3"
     },
     {
       "path": "supabase/functions/_shared/cadastro/regras_marca.ts",
@@ -114,7 +114,7 @@
     },
     {
       "path": "supabase/functions/_shared/conector/registro.ts",
-      "sha256": "ab82dffba58e4c406568f0b73a0e2261d6bd83ab7aefedcd4017843dfd8f0a8b"
+      "sha256": "1e60a1fc195638d5137cb736e536324cd661b1c7fbfad926aadd600ea66be346"
     },
     {
       "path": "supabase/functions/_shared/conector/bling_campos.ts",
@@ -174,7 +174,7 @@
     },
     {
       "path": "supabase/functions/_shared/conector/handlers.ts",
-      "sha256": "544b752b58630225126ee1d1f6b9996e49051b067f407f0b8a409a6b0d8747d1"
+      "sha256": "25a3a168eb1937bfb777bb9e6a9b1e92c44528c1727231b6b16690c429a48ef0"
     },
     {
       "path": "supabase/functions/_shared/conector/tipos.ts",
@@ -198,7 +198,7 @@
     },
     {
       "path": "supabase/functions/_shared/ia/ferramentas.ts",
-      "sha256": "1323fc315f226751a22a3a24d4b77d233bee6314fdb29806e8adaf71a8253efa"
+      "sha256": "72badd6832b987caf5ebbdb0b1d3fd01a30ed3a2abd3a2f303f35639f2e304a5"
     },
     {
       "path": "supabase/functions/_shared/diagnostico/correlacao.ts",
@@ -286,7 +286,7 @@
     },
     {
       "path": "supabase/functions/_shared/assistente/chat.ts",
-      "sha256": "a39f96ac5e74b57ac35e988b89f0b0e4db687581f6cb9f3792d6687eeb40883a"
+      "sha256": "ed536d76ea3e98d89d217a319f7c1b78b380fddcdb793cc3bb0915c5f0702025"
     },
     {
       "path": "supabase/functions/_shared/ia/adaptadores_stream.ts",

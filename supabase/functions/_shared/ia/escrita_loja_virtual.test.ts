@@ -21,7 +21,7 @@ test("limites: tags (até 20, 40 car.), título SEO 10–70, descrição SEO 50�
 
 test("proporEnriquecimento: espec vai para o banco como a_confirmar com fonte; valor fora do limite não chega ao banco", async () => {
   const rpcs: { fn: string; args: Record<string, unknown> }[] = [];
-  const admin = { from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "p1" } }) }) }) }) }), rpc: async (fn: string, args: Record<string, unknown>) => { rpcs.push({ fn, args }); return { data: null, error: null }; } };
+  const admin = { from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "p1", sku:"CI000016", situacao:"A", bling_id:"123" } }) }) }) }) }), rpc: async (fn: string, args: Record<string, unknown>) => { rpcs.push({ fn, args }); return { data: null, error: null }; } };
   const ok = await proporEnriquecimento(admin as never, "L", { sku: "CI000016", campo: "espec:diametro_externo_mm", valor: "62", fonte: "https://fab.exemplo/ci000016" }) as { ok?: boolean };
   assert.equal(ok.ok, true);
   assert.equal(rpcs[0].args.p_campo, "espec:diametro_externo_mm");

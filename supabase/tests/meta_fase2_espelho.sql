@@ -75,4 +75,62 @@ begin
  end if;
  raise notice 'ok origem Bling de ambos os registros preservada';
 end $meta_preserva$;
+-- META: distinguir a restrição legada da regra candidata da PR 577.
+-- Nenhum índice é removido pelo teste. O cenário exato só é aceito se a
+-- migration de identidade tiver sido integrada; com a base legada, provar o bloqueio.
+do $meta_sku$
+declare l uuid:='e8200000-0000-0000-0000-000000000001';
+ p uuid:='e8210000-0000-0000-0000-000000000001';
+ h uuid:='e8210000-0000-0000-0000-000000000004';
+ segundo uuid:='e8210000-0000-0000-0000-000000000005';
+ legado boolean:=to_regclass('public.produtos_loja_sku') is not null;
+ novo boolean:=to_regclass('public.produtos_loja_sku_ativo_uk') is not null;
+ d jsonb; nome_restricao text;
+begin
+ if legado=novo then raise exception 'FALHOU: estado de índices inesperado'; end if;
+ if legado then
+  begin
+   update public.produtos set sku='META-TESTE-1' where id=h and loja_id=l;
+   raise exception 'FALHOU: índice legado aceitou SKU exato duplicado';
+  exception when unique_violation then
+   get stacked diagnostics nome_restricao=CONSTRAINT_NAME;
+   if nome_restricao is distinct from 'produtos_loja_sku' then raise; end if;
+  end;
+  -- O índice legado só compara texto exato; o diagnóstico já normaliza.
+  update public.produtos set sku='meta-teste-1' where id=h and loja_id=l;
+  raise notice 'ok índice legado impede histórico exato; variante normalizada é apenas prova parcial, PR 577 pendente';
+ else
+  update public.produtos set sku='META-TESTE-1' where id=h and loja_id=l;
+  raise notice 'ok índice candidato permite histórico com SKU exato e Bling ID distinto';
+ end if;
+ d:=public.meta_diagnostico_espelho(l,p);
+ if (d->>'ativos_sku')::int is distinct from 1 or (d->>'historicos_sku')::int is distinct from 1
+ or not (d->'bloqueios' @> '["historico_requer_revisao_documental"]'::jsonb) then
+  raise exception 'FALHOU: diagnóstico não reconheceu histórico normalizado: %',d;
+ end if;
+ if not exists(select 1 from public.produtos where id=h and loja_id=l and bling_id='82100' and situacao='E') then
+  raise exception 'FALHOU: identidade física histórica alterada';
+ end if;
+ if novo then
+  begin
+   insert into public.produtos(id,loja_id,bling_id,sku,nome,situacao)
+   values(segundo,l,'82103',' Meta-Teste-1 ','Outro ativo sintético','A');
+   raise exception 'FALHOU: índice candidato aceitou dois ativos normalizados';
+  exception when unique_violation then
+   get stacked diagnostics nome_restricao=CONSTRAINT_NAME;
+   if nome_restricao is distinct from 'produtos_loja_sku_ativo_uk' then raise; end if;
+  end;
+  raise notice 'ok índice candidato rejeita ambiguidade de ativos normalizados';
+ else
+  insert into public.produtos(id,loja_id,bling_id,sku,nome,situacao)
+   values(segundo,l,'82103',' Meta-Teste-1 ','Outro ativo sintético','A');
+  d:=public.meta_diagnostico_espelho(l,p);
+  if (d->>'ativos_sku')::int is distinct from 2 or not(d->'bloqueios' @> '["sku_ativo_ambiguo_ou_ausente"]'::jsonb)
+    or (d->>'escrita_liberada')::boolean is distinct from false then
+   raise exception 'FALHOU: diagnóstico não detectou dois ativos normalizados: %',d;
+  end if;
+  raise notice 'ok base legada ainda permite ativos normalizados duplicados; diagnóstico bloqueia, não é homologação de escrita';
+ end if;
+end $meta_sku$;
+
 rollback;

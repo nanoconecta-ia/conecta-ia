@@ -154,22 +154,22 @@ end $$;
 
 -- ===== FASE 6 =====
 
--- 13) Tabelas Porteiro + MCP + Nano fila
+-- 13) Fila e autoridade canônicas, sem estruturas redundantes
 do $$
-declare
-  t text;
-  tabelas text[] := array['porteiro_regras', 'porteiro_resultados',
-    'mcp_escopos', 'nano_fila'];
+declare t text;
 begin
-  foreach t in array tabelas loop
-    assert (select count(*) from information_schema.tables
-      where table_schema = 'public' and table_name = t) = 1,
-      format('tabela %s não existe', t);
-    assert (select rowsecurity from pg_tables
-      where schemaname = 'public' and tablename = t) = true,
-      format('RLS não habilitado em %s', t);
-  end loop;
-  raise notice 'FASE 6 OK: porteiro/mcp/nano_fila com RLS';
+ foreach t in array array['porteiro_regras','porteiro_resultados','mcp_escopos','nano_fila'] loop
+  if to_regclass('public.'||t) is not null then
+   raise exception 'Estrutura paralela não permitida: %',t;
+  end if;
+ end loop;
+ foreach t in array array['enriquecimento_tarefas','loja_mcp_chaves','pair_sessoes','produto_automacao','produto_travas'] loop
+  if to_regclass('public.'||t) is null then raise exception 'Infraestrutura canônica ausente: %',t; end if;
+ end loop;
+ if to_regprocedure('public.mcp_reservar_tarefa_individual(uuid,text,uuid,uuid,text,integer,boolean)') is null then
+  raise exception 'Reserva individual ausente';
+ end if;
+ raise notice 'FASE 6 OK: infraestrutura existente preservada, nenhuma fila paralela';
 end $$;
 
 -- ===== RESUMO =====

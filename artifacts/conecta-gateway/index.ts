@@ -771,9 +771,31 @@ const { validarAplicacao: validarAplicacao, validarConfrontoFisico: validarConfr
 const { validarTextoSeo: validarTextoSeo } = __m9;
 const txt = (v, max = 500)=>typeof v === "string" ? v.trim().slice(0, max) : "";
 const conf = (v)=>typeof v === "number" && v >= 0 && v <= 1 ? v : null;
-async function idDoSku(admin, lojaId, sku) {
-    const { data } = await admin.from("produtos").select("id").eq("loja_id", lojaId).eq("sku", sku).maybeSingle();
-    return data?.id ?? null;
+async function resolverProdutoProposta(admin, lojaId, sku, e) {
+    try {
+        if (admin.resolverProdutoReservado) return await admin.resolverProdutoReservado(lojaId, sku);
+        if (e.tarefa_id != null || e.tentativa != null) return {
+            id: null,
+            erro: "Reserva exige gateway MCP autenticado."
+        };
+        const { data, error } = await admin.from("produtos").select("id,sku,situacao,bling_id").eq("loja_id", lojaId).eq("sku", sku).maybeSingle();
+        if (error || !data?.id || data.situacao !== "A" || typeof data.bling_id !== "string" || !data.bling_id.trim() || data.sku !== sku) return {
+            id: null,
+            erro: "Produto não encontrado ou identidade ativa ambígua nesta loja."
+        };
+        if (e.produto_id != null && e.produto_id !== data.id || e.bling_id != null && String(e.bling_id) !== data.bling_id) return {
+            id: null,
+            erro: "Identidade física divergente."
+        };
+        return {
+            id: data.id
+        };
+    } catch  {
+        return {
+            id: null,
+            erro: "Identidade do produto indisponível; proposta não enviada."
+        };
+    }
 }
 async function verificarAmbiguidade(admin, lojaId, produtoId) {
     try {
@@ -813,9 +835,10 @@ async function proporEnriquecimento(admin, lojaId, e) {
     if (problema) return {
         erro: problema
     };
-    const produtoId = await idDoSku(admin, lojaId, sku);
+    const identidade = await resolverProdutoProposta(admin, lojaId, sku, e);
+    const produtoId = identidade.id;
     if (!produtoId) return {
-        erro: "Produto não encontrado nesta loja."
+        erro: identidade.erro ?? "Identidade do produto não confirmada."
     };
     if (CAMPOS_TEXTO_SEO.has(campo)) {
         const apps = await listar(admin.from("produto_aplicacoes").select("modelo, motorizacao, ano_inicial, ano_final").eq("produto_id", produtoId).eq("status", "aprovado"));
@@ -864,9 +887,10 @@ async function proporCodigo(admin, lojaId, e) {
     if (!fonte) return {
         erro: "Informe a fonte de onde veio o código."
     };
-    const produtoId = await idDoSku(admin, lojaId, sku);
+    const identidade = await resolverProdutoProposta(admin, lojaId, sku, e);
+    const produtoId = identidade.id;
     if (!produtoId) return {
-        erro: "Produto não encontrado nesta loja."
+        erro: identidade.erro ?? "Identidade do produto não confirmada."
     };
     const { error } = await admin.rpc("codigo_propor", {
         p_loja: lojaId,
@@ -927,9 +951,10 @@ async function proporAplicacao(admin, lojaId, e) {
     if (!sku) return {
         erro: "Informe o SKU."
     };
-    const produtoId = await idDoSku(admin, lojaId, sku);
+    const identidade = await resolverProdutoProposta(admin, lojaId, sku, e);
+    const produtoId = identidade.id;
     if (!produtoId) return {
-        erro: "Produto não encontrado nesta loja."
+        erro: identidade.erro ?? "Identidade do produto não confirmada."
     };
     const { data: automacao, error: falhaAutomacao } = await admin.from("produto_automacao").select("pausado").eq("loja_id", lojaId).eq("produto_id", produtoId).maybeSingle();
     if (falhaAutomacao) return {
@@ -1013,6 +1038,67 @@ async function proporAplicacao(admin, lojaId, e) {
         erro: "Aplicação recusada por divergência com a configuração física aprovada do SKU.",
         bloqueios: confronto.bloqueios
     };
+    const desejaEstruturada = [
+        "fonte_id",
+        "mercado",
+        "tipo_codigo"
+    ].some((k)=>Object.prototype.hasOwnProperty.call(e, k)) || !!admin.resolverProdutoReservado && Object.prototype.hasOwnProperty.call(e, "versao");
+    const estruturada = admin.contratoAplicacaoEstruturada?.() === true;
+    if (desejaEstruturada && !estruturada) return {
+        erro: "Contrato C2 indisponível na reserva; aplicação não enviada."
+    };
+    if (estruturada) {
+        const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const exato = (x, max)=>typeof x === "string" && x.length > 0 && x === x.trim() && x.length <= max && !/[\x00-\x1f\x7f]/.test(x);
+        const localizador = fonte.url ?? fonte.documento;
+        if (typeof e.fonte_id !== "string" || !uuid.test(e.fonte_id) || e.mercado !== "BR" || e.tipo_codigo !== "oem" || !exato(e.marca_veiculo, 60) || !exato(e.modelo, 80) || !exato(e.motorizacao, 60) || !exato(e.versao, 80) || !exato(e.codigo_conferido, 80) || !v.regime || proposta.base !== "versao_do_veiculo" || ![
+            "catalogo_fabricante",
+            "manual_montadora",
+            "cruzamento_codigo_oem"
+        ].includes(fonte.tipo) || !localizador || !exato(e.fonte_data, 10) || e.fonte_url != null && !exato(e.fonte_url, 600) || e.fonte_documento != null && !exato(e.fonte_documento, 400) || e.fonte != null && !exato(e.fonte, 400) || e.fonte_url != null && e.fonte_documento != null || e.em_producao != null && typeof e.em_producao !== "boolean" || e.confianca != null && conf(e.confianca) == null) return {
+            erro: "Evidência C2 incompleta ou inválida: versão individual, OEM, fonte primária registrada e mercado BR obrigatórios."
+        };
+        const nivel = confronto.estado === "coerente" ? r.nivel : "hipotese";
+        const limite = nivel === "confirmavel" ? 0.7 : 0.4;
+        const pedida = conf(e.confianca);
+        const { data, error } = await admin.rpc("aplicacao_propor", {
+            p_loja: lojaId,
+            p_produto: produtoId,
+            p_marca: v.marca,
+            p_modelo: v.modelo,
+            p_versao: v.versao,
+            p_motorizacao: v.motor,
+            p_ano_inicial: ini,
+            p_ano_final: fim,
+            p_em_producao: v.em_producao === true,
+            p_tipo_ano: v.tipo_ano,
+            p_regime: v.regime,
+            p_base: proposta.base,
+            p_mercado: "BR",
+            p_tipo_codigo: "oem",
+            p_codigo: fonte.codigo_conferido,
+            p_fonte_id: e.fonte_id,
+            p_fonte: localizador,
+            p_fonte_data: fonte.data,
+            p_confianca: pedida == null ? limite : Math.min(pedida, limite)
+        });
+        if (error || data?.ok !== true || typeof data.aplicacao_id !== "string" || !uuid.test(data.aplicacao_id)) return {
+            erro: "Registro C2 não confirmado; consulte o histórico da tarefa."
+        };
+        return {
+            ok: true,
+            status: "a_confirmar",
+            aplicacao_id: data.aplicacao_id,
+            repetida: data.repetida === true,
+            nivel,
+            avisos: [
+                ...r.avisos,
+                ...confronto.estado === "indeterminado" ? [
+                    "Confronto físico pendente: " + confronto.ausencias.join(", ")
+                ] : []
+            ]
+        };
+    }
     const resumoFonte = [
         fonte.tipo,
         fonte.url ?? fonte.documento,
@@ -1063,10 +1149,50 @@ async function proporImagem(admin, lojaId, e, verificar) {
     if (!segura.ok) return {
         erro: segura.erro
     };
-    const produtoId = await idDoSku(admin, lojaId, sku);
+    const identidade = await resolverProdutoProposta(admin, lojaId, sku, e);
+    const produtoId = identidade.id;
     if (!produtoId) return {
-        erro: "Produto não encontrado nesta loja."
+        erro: identidade.erro ?? "Identidade do produto não confirmada."
     };
+    if (admin.resolverProdutoReservado) {
+        if (!verificar || !origem || !pagina || pagina === url || !urlImagemSegura(pagina).ok) return {
+            erro: "Imagem em reserva exige verificação original, origem e página HTTPS distinta."
+        };
+        const v = await verificar(url);
+        if (!v.ok) return {
+            erro: v.erro
+        };
+        const i = v.imagem;
+        const { data, error } = await admin.rpc("imagem_propor", {
+            p_loja: lojaId,
+            p_produto: produtoId,
+            p_url: url,
+            p_origem: origem,
+            p_pagina: pagina,
+            p_sha256: i.sha256,
+            p_bytes: i.bytes,
+            p_mime: i.mime,
+            p_largura: i.largura_px,
+            p_altura: i.altura_px
+        });
+        if (error || data?.ok !== true || !data?.midia_id) return {
+            erro: "Não foi possível confirmar a proposta de imagem vinculada à tentativa."
+        };
+        return {
+            ok: true,
+            status: "a_confirmar",
+            midia_id: data.midia_id,
+            original: {
+                sha256: i.sha256,
+                bytes: i.bytes,
+                mime: i.mime,
+                largura_px: i.largura_px,
+                altura_px: i.altura_px,
+                editada: false
+            },
+            aviso: "Imagem ilustrativa pendente; identidade e direitos exigem revisão humana."
+        };
+    }
     let conferida = null;
     if (verificar) {
         const v = await verificar(url);
@@ -1113,8 +1239,60 @@ async function proporImagem(admin, lojaId, e, verificar) {
         }
     };
 }
+async function proporBulaReservada(admin, lojaId, e) {
+    const sku = txt(e.sku, 80), fonte = txt(e.fonte, 400);
+    if (!admin.resolverProdutoReservado) return {
+        erro: "Bula exige tarefa e tentativa autenticadas."
+    };
+    if (!sku || !fonte) return {
+        erro: "Informe SKU e fonte documentada das medidas."
+    };
+    const identidade = await resolverProdutoProposta(admin, lojaId, sku, e);
+    if (!identidade.id) return {
+        erro: identidade.erro ?? "Identidade indisponível."
+    };
+    const m = e.medidas;
+    if (!m || typeof m !== "object" || Array.isArray(m) || Object.keys(m).length < 1 || Object.keys(m).length > 50) return {
+        erro: "Informe de 1 a 50 medidas com valor e unidade."
+    };
+    for (const [k, v] of Object.entries(m)){
+        if (!/^[a-z0-9_]{2,60}$/.test(k) || !v || typeof v !== "object" || typeof v.valor !== "number" || !Number.isFinite(v.valor) || ![
+            "mm",
+            "cm",
+            "m",
+            "g",
+            "kg",
+            "nm",
+            "bar",
+            "l",
+            "graus",
+            "un"
+        ].includes(v.unidade)) return {
+            erro: "Medida inválida: informe nome técnico, valor numérico e unidade."
+        };
+    }
+    const contra = e.contraindicacoes ?? [];
+    if (!Array.isArray(contra) || contra.length > 30 || contra.some((x)=>typeof x !== "string" || !x.trim() || x.length > 200)) return {
+        erro: "Contraindicações inválidas."
+    };
+    const { data, error } = await admin.rpc("bula_propor", {
+        p_loja: lojaId,
+        p_produto: identidade.id,
+        p_medidas: m,
+        p_contra: contra,
+        p_fonte: fonte
+    });
+    if (error || data?.ok !== true) return {
+        erro: "Não foi possível registrar a bula na tentativa."
+    };
+    return {
+        ok: true,
+        status: "rascunho",
+        aviso: "Bula pendente de aprovação humana."
+    };
+}
 
-return { CAMPOS_ENRIQUECIMENTO: CAMPOS_ENRIQUECIMENTO, CAMPO_ESPEC: CAMPO_ESPEC, campoEnriquecimentoValido: campoEnriquecimentoValido, problemaNoValor: problemaNoValor, TIPOS_CODIGO: TIPOS_CODIGO, verificarAmbiguidade: verificarAmbiguidade, proporEnriquecimento: proporEnriquecimento, proporCodigo: proporCodigo, TIPOS_FONTE: TIPOS_FONTE, BASES: BASES, TIPOS_ANO: TIPOS_ANO, REGIMES: REGIMES, proporAplicacao: proporAplicacao, proporImagem: proporImagem };
+return { CAMPOS_ENRIQUECIMENTO: CAMPOS_ENRIQUECIMENTO, CAMPO_ESPEC: CAMPO_ESPEC, campoEnriquecimentoValido: campoEnriquecimentoValido, problemaNoValor: problemaNoValor, TIPOS_CODIGO: TIPOS_CODIGO, verificarAmbiguidade: verificarAmbiguidade, proporEnriquecimento: proporEnriquecimento, proporCodigo: proporCodigo, TIPOS_FONTE: TIPOS_FONTE, BASES: BASES, TIPOS_ANO: TIPOS_ANO, REGIMES: REGIMES, proporAplicacao: proporAplicacao, proporImagem: proporImagem, proporBulaReservada: proporBulaReservada };
 })();
 
 // ---------- supabase/functions/_shared/pair/gateway.ts ----------
@@ -3169,7 +3347,6 @@ return { CONSULTAR_PRODUTO: CONSULTAR_PRODUTO, LIMITE_MODELO: LIMITE_MODELO, par
 
 // ---------- supabase/functions/_shared/pair/gateway_dados.ts ----------
 const __m10 = (() => {
-const { proporAplicacao: proporAplicacao, proporCodigo: proporCodigo, proporEnriquecimento: proporEnriquecimento, proporImagem: proporImagem } = __m6;
 const { consultarProduto: consultarProduto } = __m11;
 const seguro = (s)=>s.replace(/[%,()*\\]/g, " ");
 const COLUNAS_PRODUTO = "nome, sku, preco, estoque, marca, publicado, situacao";
@@ -3265,29 +3442,21 @@ function dadosSupabase(admin, agora = ()=>new Date(), bling) {
             const { data } = await admin.from("produtos").select("id").eq("loja_id", loja).eq("sku", sku).maybeSingle();
             return data?.id ?? null;
         },
-        proporEnriquecimento: async (loja, a)=>await pausado(loja, a.sku) ?? proporEnriquecimento(admin, loja, a),
-        proporCodigo: async (loja, a)=>await pausado(loja, a.sku) ?? proporCodigo(admin, loja, a),
-        proporAplicacao: async (loja, a)=>await pausado(loja, a.sku) ?? proporAplicacao(admin, loja, a),
-        proporImagem: async (loja, a)=>await pausado(loja, a.sku) ?? proporImagem(admin, loja, a),
-        async proporBula (loja, a) {
-            const bloqueio = await pausado(loja, a.sku);
-            if (bloqueio) return bloqueio;
-            const id = await idDoSku(loja, String(a.sku ?? ""));
-            if (!id) return {
-                erro: "Produto não encontrado nesta loja."
-            };
-            const { data, error } = await admin.rpc("bula_propor", {
-                p_loja: loja,
-                p_produto: id,
-                p_medidas: a.medidas,
-                p_contra: Array.isArray(a.contraindicacoes) ? a.contraindicacoes.map(String) : [],
-                p_fonte: String(a.fonte ?? "")
-            });
-            if (error) return {
-                erro: "Não foi possível registrar a bula (verifique as medidas: cada uma precisa de valor numérico e unidade; bula já aprovada não é alterada)."
-            };
-            return data;
-        },
+        proporEnriquecimento: async ()=>({
+                erro: "Use a reserva individual no gateway MCP autorizado."
+            }),
+        proporCodigo: async ()=>({
+                erro: "Use a reserva individual no gateway MCP autorizado."
+            }),
+        proporAplicacao: async ()=>({
+                erro: "Use a reserva individual no gateway MCP autorizado."
+            }),
+        proporImagem: async ()=>({
+                erro: "Proposta de mídia sem atribuição transacional à reserva está indisponível."
+            }),
+        proporBula: async ()=>({
+                erro: "Bula exige integração à reserva individual; proposta não registrada."
+            }),
         async consultarPeca (loja, termo) {
             const t = seguro(termo).trim();
             const bruto = termo.replace(/[^0-9A-Za-z]/g, "");

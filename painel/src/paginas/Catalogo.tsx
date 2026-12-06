@@ -15,6 +15,8 @@ import { GaleriaProduto } from "../componentes/GaleriaProduto.tsx";
 import "./catalogo-workspace.css";
 import { IconePeca } from "../componentes/IconePeca.tsx";
 import { IconeMA } from "../componentes/IconeMA.tsx";
+import { MAFacetasCatalogo } from "../componentes/MAFacetasCatalogo.tsx";
+import { interpretarFacetasMA, SEM_FILTRO_MA, type FiltroGlobalMA, type FacetasMA } from "../lib/maFacetas.ts";
 import { iconeMAParaPeca } from "../lib/maIcones.ts";
 import { iconeDaCategoria } from "../lib/icones.ts";
 import { pedirAoNanoNaConversa } from "../lib/contextoPagina.ts";
@@ -47,6 +49,10 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
   const painelEnriquecer=useRef<HTMLDivElement>(null);
   const [marcaRecorte,setMarcaRecorte]=useState("");
   const [sistemaRecorte,setSistemaRecorte]=useState("");
+  const [globais,setGlobais]=useState<FiltroGlobalMA>({...SEM_FILTRO_MA});
+  const [facetas,setFacetas]=useState<FacetasMA|null>(null);
+  const [avisoFacetas,setAvisoFacetas]=useState("");
+  const filtroGlobalAtivo=!!(globais.marca||globais.montadora||globais.categoria);
   // Sistema de enriquecimento indexado: o Nano precisa saber o que o lojista seleciona, então o compartilhamento NASCE LIGADO e lembra a escolha (por loja).
   // O interruptor continua visível: o lojista pode desligar, e a escolha dele é respeitada nas próximas sessões.
   const chaveCompartilhar = `nano:contexto:compartilhar:${loja.id}`;
@@ -110,7 +116,20 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
     const codigoFiltro = expressaoBuscaCatalogo(buscaAplicada);
     let idsOemJanela: string[] | null = null;
     let totalOem: number | null = null;
-    if (modoBusca === "oem" && !idsRecorte) {
+    let paginaGlobal:FacetasMA|null=null;
+    if(loja.slug==="mobis"&&!idsRecorte){
+      try{
+        const r=await supabase.rpc("ma_catalogo_facetas",{p_loja:loja.id,p_busca:buscaAplicada.slice(0,80),p_modo:modoBusca,p_marca:globais.marca||null,p_montadora:globais.montadora||null,p_categoria:globais.categoria||null,p_offset:offset});
+        if(sequenciaConsulta.current!==chamada)return;
+        paginaGlobal=r.error?null:interpretarFacetasMA(r.data);
+        setFacetas(paginaGlobal);setAvisoFacetas(paginaGlobal?"":"Filtros globais indisponíveis; pesquisa normal mantém apenas o espelho autorizado.");
+      }catch{if(sequenciaConsulta.current!==chamada)return;setFacetas(null);setAvisoFacetas("Não foi possível confirmar os filtros globais.");}
+      if(filtroGlobalAtivo&&!paginaGlobal){setErroConsulta("Filtro global não confirmado. Limpe os filtros ou tente novamente.");setCarregando(false);return;}
+      if(filtroGlobalAtivo&&paginaGlobal){
+        if(!paginaGlobal.ids.length){if(inicial)setItens([]);setTotalBanco(paginaGlobal.total);setUltimoLote(0);setCarregando(false);return;}
+      }
+    }else{setFacetas(null);setAvisoFacetas("");}
+    if (modoBusca === "oem" && !idsRecorte && !filtroGlobalAtivo) {
       const codigo = termoBuscaOem(buscaAplicada);
       if (!codigo) {
         setItens([]);setTotalBanco(0);setProximoOffset(0);setUltimoLote(0);
@@ -150,9 +169,10 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
       .eq("loja_id", loja.id)
       .order("nome", { ascending: true, nullsFirst: false })
       .order("id", { ascending: true })
-      .range(idsRecorte?0:modoBusca === "oem" ? 0 : offset,
-        idsRecorte?100:(modoBusca === "oem" ? 0 : offset) + TAMANHO_LOTE_CATALOGO - 1);
+      .range(idsRecorte||filtroGlobalAtivo?0:modoBusca === "oem" ? 0 : offset,
+        idsRecorte?100:(filtroGlobalAtivo||modoBusca === "oem" ? 0 : offset) + TAMANHO_LOTE_CATALOGO - 1);
     if (idsRecorte) produtosQuery=produtosQuery.in("id",idsRecorte);
+    else if(filtroGlobalAtivo&&paginaGlobal)produtosQuery=produtosQuery.in("id",paginaGlobal.ids);
     else if (modoBusca === "oem" && idsOemJanela) produtosQuery = produtosQuery.in("id",idsOemJanela);
     else if (codigoFiltro) produtosQuery = produtosQuery.or(codigoFiltro);
     try {
@@ -199,7 +219,7 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
         setResultadoContexto(`${r.produtos.length} produto(s) conferido(s), ${r.omitidos} indisponível(is). Recorte recuperado por ID, sem compartilhar com o Nano. Selecione um agente novamente.`);
         restaurar.current=null;setRecuperandoContexto(false);
       }
-      setTotalBanco(totalOem ?? prod.count ?? null);
+      setTotalBanco(filtroGlobalAtivo&&paginaGlobal?paginaGlobal.total:totalOem ?? prod.count ?? null);
       setUltimoLote(idsOemJanela ? idsOemJanela.length : registros.length);
       setProximoOffset(offset + (idsOemJanela ? idsOemJanela.length : registros.length));
       const novosPausados = (pausas.data ?? []).map(x => x.produto_id as string);
@@ -214,7 +234,7 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
     } finally {
       if (sequenciaConsulta.current === chamada) {setCarregando(false);if(restaurar.current){restaurar.current=null;setRecuperandoContexto(false);setResultadoContexto("Recuperação não confirmada. Nenhum produto restaurado.");}}
     }
-  }, [loja.id, loja.perfil_ramo, buscaAplicada, modoBusca, idsRecorte]);
+  }, [loja.id, loja.perfil_ramo, loja.slug, buscaAplicada, modoBusca, idsRecorte, globais, filtroGlobalAtivo]);
   useEffect(() => {
     void carregar(0);
     return () => { sequenciaConsulta.current++; };
@@ -277,7 +297,7 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
   const sistemasRecorte=[...new Map(recorte.flatMap(p=>{const n=sistemaDoProduto(p);return n?[[n.id,n] as const]:[]})).values()].sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
   const marcaAtual=marcasRecorte.includes(marcaRecorte)?marcaRecorte:"";
   const sistemaAtual=sistemasRecorte.some(n=>n.id===sistemaRecorte)?sistemaRecorte:"";
-  const visiveis = recorte.filter(p=>(!marcaAtual||p.marca===marcaAtual)&&(!sistemaAtual||sistemaDoProduto(p)?.id===sistemaAtual));
+  const visiveis = facetas||filtroGlobalAtivo?recorte:recorte.filter(p=>(!marcaAtual||p.marca===marcaAtual)&&(!sistemaAtual||sistemaDoProduto(p)?.id===sistemaAtual));
   const elegivelMcp=(p:Produto)=>p.situacao==="A"&&!pausados.has(p.id)&&!erroConsulta&&!carregando&&!recuperandoContexto;
   const alvoProduto=itens?.find(p=>p.id===alvoIndividual);
   const idsMcp=alvoIndividual?(alvoProduto&&elegivelMcp(alvoProduto)?[alvoProduto.id]:[]):(itens??[]).filter(p=>selecionados.has(p.id)&&elegivelMcp(p)).map(p=>p.id);
@@ -315,7 +335,7 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
   function abrirFicha(id:string|null){setFichaId(id);salvarContexto([...selecionados],id);}
   function recuperarContexto(){
     if(!contexto.salvo||carregando||recuperandoContexto||enriquecendo)return;
-    setAlvoIndividual(null);setMarcaRecorte("");setSistemaRecorte("");
+    setAlvoIndividual(null);setMarcaRecorte("");setSistemaRecorte("");setGlobais({...SEM_FILTRO_MA});
     const c=contexto.salvo;
     impedirCompartilhar.current=true;setCompartilharEstado(false);setAvisoContexto("");setStatusContexto("");
     setVersaoContexto(v=>v+1);setSelecionados(new Set());setFichaId(null);
@@ -388,7 +408,9 @@ export function Catalogo({ loja, usuarioId }: { loja: Loja; usuarioId?:string })
           </button>
         ))}
       </div>
-      {loja.slug==="mobis"&&<section className="ma-erp-filtros" aria-label="Categorias e marcas do recorte"><strong>MA DISPLAY · Categorias e marcas presentes</strong><small>Somente produtos carregados. Aplicações e montadoras são verificadas na tela Aplicações.</small><div className="ma-erp-sistemas" role="group" aria-label="Sistemas cadastrados"><button type="button" aria-pressed={!sistemaAtual} onClick={()=>setSistemaRecorte("")}><IconeMA id="sistema.todas" tamanho={28}/>Todos</button>{sistemasRecorte.map(n=><button type="button" key={n.id} aria-pressed={sistemaAtual===n.id} onClick={()=>setSistemaRecorte(n.id)}><IconeMA id={iconeMAParaPeca(iconeDaCategoria(n.slug,n.nome))} tamanho={36} apresentacao="realista"/>{n.nome}</button>)}</div><label>Marca da autopeça<select value={marcaAtual} onChange={e=>setMarcaRecorte(e.target.value)}><option value="">Todas as marcas</option>{marcasRecorte.map(m=><option key={m} value={m}>{m}</option>)}</select></label></section>}
+      {loja.slug==="mobis"&&!idsRecorte&&facetas&&<MAFacetasCatalogo dados={facetas} valor={globais} ocupado={carregando||recuperandoContexto||enriquecendo} aoMudar={v=>{setAlvoIndividual(null);setFichaId(null);setSelecionados(new Set());setGlobais(v);setFiltro("todos");}}/>}
+      {loja.slug==="mobis"&&avisoFacetas&&<p role="status">{avisoFacetas} {filtroGlobalAtivo&&<button type="button" className="sec" disabled={enriquecendo} onClick={()=>setGlobais({...SEM_FILTRO_MA})}>Limpar filtros globais</button>}</p>}
+      {loja.slug==="mobis"&&!facetas&&!filtroGlobalAtivo&&<section className="ma-erp-filtros" aria-label="Categorias e marcas do recorte"><strong>MA DISPLAY · Categorias e marcas presentes</strong><small>Somente produtos carregados. Aplicações e montadoras são verificadas na tela Aplicações.</small><div className="ma-erp-sistemas" role="group" aria-label="Sistemas cadastrados"><button type="button" aria-pressed={!sistemaAtual} onClick={()=>setSistemaRecorte("")}><IconeMA id="sistema.todas" tamanho={28}/>Todos</button>{sistemasRecorte.map(n=><button type="button" key={n.id} aria-pressed={sistemaAtual===n.id} onClick={()=>setSistemaRecorte(n.id)}><IconeMA id={iconeMAParaPeca(iconeDaCategoria(n.slug,n.nome))} tamanho={36} apresentacao="realista"/>{n.nome}</button>)}</div><label>Marca da autopeça<select value={marcaAtual} onChange={e=>setMarcaRecorte(e.target.value)}><option value="">Todas as marcas</option>{marcasRecorte.map(m=><option key={m} value={m}>{m}</option>)}</select></label></section>}
       <p className="catalogo-informacao" role="note"><Icone nome="escudo" tamanho={18} /><span>A pesquisa é feita no espelho da <strong>sua loja</strong> em lotes de 100. Os indicadores e filtros técnicos mostram apenas os produtos <strong>já carregados</strong>; use "Carregar mais" para continuar. Custos e fornecedores não são exibidos. Publicação e pausa continuam sob aprovação do lojista.</span></p>
 
       {modoBusca==="oem" && avisoOem && <p className="catalogo-informacao" role="note"><Icone nome="escudo" tamanho={18}/><span>{avisoOem}</span></p>}

@@ -48,6 +48,41 @@ afirma 'retry mantém tentativa' "$(sql "select tentativas from public.enriqueci
 afirma 'retry mantém prazo' "$(sql "select lease_ate from public.enriquecimento_tarefas where id='$T'")" "$prazo"
 reset
 
+# META #578: duas credenciais válidas, tarefas DIFERENTES, mesma loja.
+# O teste original de disputa pela mesma tarefa não prova exclusividade por loja.
+R=fa491000-0000-0000-0000-000000000003
+W=fa492000-0000-0000-0000-000000000003
+D3=mcp:fa493000-0000-0000-0000-000000000003
+sql "insert into public.produtos(id,loja_id,bling_id,sku,nome,situacao) values ('$R','$A','54903','META-EXECUTOR-578','Fixture segundo produto','A');
+insert into public.enriquecimento_tarefas(id,loja_id,produto_id,tipo,mcp_agente_autorizado,mcp_autorizado_por,mcp_autorizado_em) values ('$W','$A','$R','mcp:cadastro','$D2','$U',now());
+insert into public.usuarios_loja(loja_id,user_id,papel) values ('$B','$U','lojista');
+insert into public.loja_mcp_chaves(id,loja_id,nome,hash_chave,escopos,criada_por,expira_em) values ('${D3#mcp:}','$B','CI MCP outra loja',repeat('e',64),array['propor'],'$U',now()+interval '1 hour');
+update public.enriquecimento_tarefas set mcp_agente_autorizado='$D3' where id='$V'" >/dev/null
+claim "$A" "$D1" "$T" "$P" 'TESTE-549/' > "$tmp/executor-a" & a=$!
+claim "$A" "$D2" "$W" "$R" 'META-EXECUTOR-578' > "$tmp/executor-b" & b=$!
+claim "$B" "$D3" "$V" "$Q" 'TESTE-549/' > "$tmp/executor-outra-loja" & c=$!
+wait "$a"; wait "$b"; wait "$c"
+afirma 'META executor: um vencedor entre tarefas distintas da mesma loja' "$(grep -h -c '"ok": true' "$tmp/executor-a" "$tmp/executor-b" | awk '{s+=$1} END{print s}')" 1
+afirma 'META executor: recusa explícita da outra reserva' "$(grep -h -c 'Loja possui outra reserva MCP vigente' "$tmp/executor-a" "$tmp/executor-b" | awk '{s+=$1} END{print s}')" 1
+afirma 'META executor: uma tentativa consumida na loja A' "$(sql "select sum(tentativas) from public.enriquecimento_tarefas where id in ('$T','$W')")" 1
+afirma 'META executor: somente um lease vigente na loja A' "$(sql "select count(*) from public.enriquecimento_tarefas where loja_id='$A' and status='reivindicada' and lease_ate>clock_timestamp()")" 1
+[[ "$(cat "$tmp/executor-outra-loja")" == *'"ok": true'* ]]
+afirma 'META executor: outra loja possui lease independente' "$(sql "select count(*) from public.enriquecimento_tarefas where id='$V' and status='reivindicada' and lease_por='$D3' and tentativas=1")" 1
+# Expirar apenas a vencedora na fixture, sem deletar histórico antes da prova.
+vencedora=$(sql "select id from public.enriquecimento_tarefas where id in ('$T','$W') and status='reivindicada'")
+sql "update public.enriquecimento_tarefas set lease_ate=clock_timestamp()-interval '1 second' where id='$vencedora'" >/dev/null
+if [[ "$vencedora" == "$T" ]]; then
+ r=$(claim "$A" "$D2" "$W" "$R" 'META-EXECUTOR-578')
+else
+ r=$(claim "$A" "$D1" "$T" "$P" 'TESTE-549/')
+fi
+[[ "$r" == *'"ok": true'* ]]
+afirma 'META executor: outra credencial assume após expiração' "$(sql "select count(*) from public.enriquecimento_tarefas where id in ('$T','$W') and status='reivindicada' and lease_ate>clock_timestamp()")" 1
+afirma 'META executor: tentativas individuais preservadas' "$(sql "select sum(tentativas) from public.enriquecimento_tarefas where id in ('$T','$W')")" 2
+# Desmontagem exclusivamente das fixtures novas; testes legados continuam intactos.
+sql "delete from public.enriquecimento_tarefas where id='$W'; delete from public.produtos where id='$R'; update public.enriquecimento_tarefas set mcp_agente_autorizado='$D2' where id='$V'; delete from public.loja_mcp_chaves where id='${D3#mcp:}'; delete from public.usuarios_loja where loja_id='$B' and user_id='$U'" >/dev/null
+reset
+
 # 3 e 4: isolamento e identidade; não consome outro item.
 recusa "$A" "$D1" "$V" "$Q" 'TESTE-549/'
 recusa "$A" "$D1" "$T" "$Q" 'TESTE-549/'
@@ -101,11 +136,18 @@ concluir(){ psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select 
 propor(){ psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select public.mcp_propor_reserva('$A','$1','$T',$2,'codigo_propor',jsonb_build_object('p_loja','$A','p_produto','$P','p_tipo','oem','p_valor','TESTE549-OEM','p_fonte','catálogo sintético','p_confianca',0.8))"; }
 erro_json(){ [[ "$1" == *'"erro"'* ]] || { echo "FALHOU: esperava recusa: $1"; exit 1; }; }
 ok_json(){ [[ "$1" == *'"ok": true'* ]] || { echo "FALHOU: esperava sucesso: $1"; exit 1; }; }
+# META: nenhuma proposta MCP avulsa, mesmo com SKU/UUID existentes.
+avulsa=$(psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select public.mcp_propor_reserva('$A','$D1',null,null,'codigo_propor',jsonb_build_object('p_loja','$A','p_produto','$P','p_tipo','oem','p_valor','META-AVULSA','p_fonte','fixture','p_confianca',0.4))")
+erro_json "$avulsa"
+afirma 'META: avulsa MCP não persistiu' "$(sql "select count(*) from public.produto_codigos where produto_id='$P' and valor='META-AVULSA'")" 0
 ok_json "$(claim "$A" "$D1" "$T" "$P" 'TESTE-549/')"
 sql "select public.enriquecimento_propor('$A','$P','peso_kg','1'::jsonb,'documento avulso',0.8)" >/dev/null
 erro_json "$(concluir "$D1" 1 propostas)"
 erro_json "$(propor "$D2" 1)"
 erro_json "$(propor "$D1" 2)"
+snapshot_errado=$(psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select public.mcp_propor_reserva('$A','$D1','$T',1,'codigo_propor',jsonb_build_object('p_loja','$A','p_produto','$P','p_bling_id','DIVERGENTE','p_sku','TESTE-549/','p_tipo','oem','p_valor','META-SNAPSHOT-ERRADO','p_fonte','fixture','p_confianca',0.4))")
+erro_json "$snapshot_errado"
+afirma 'META: snapshot divergente não persistiu' "$(sql "select count(*) from public.produto_codigos where produto_id='$P' and valor='META-SNAPSHOT-ERRADO'")" 0
 sql "update public.produtos set sku='TESTE-549-MUDOU' where id='$P'" >/dev/null
 erro_json "$(propor "$D1" 1)"
 sql "update public.produtos set sku='TESTE-549/' where id='$P'" >/dev/null
@@ -147,6 +189,34 @@ sql "update public.enriquecimento_tarefas set lease_ate=now()-interval '1 minute
 ok_json "$(encerrar "$A" "$T" "$P")"
 afirma 'recuperação preserva vínculo antigo' "$(sql "select status||':'||mcp_agente_autorizado from public.enriquecimento_tarefas where id='$T'")" "falhou:$D1"
 reset
+# META: uma proposta de aplicação já possui reserva, mas concorre com
+# uma pausa ainda não confirmada. Não basta testar a aquisição inicial.
+# O escritor mantém RowExclusiveLock, e a proposta deve aguardar o commit
+# da pausa antes de decidir. Ambas as sessões são PostgreSQL reais.
+ok_json "$(claim "$A" "$D1" "$T" "$P" 'TESTE-549/')"
+prazo_corrida=$(sql "select lease_ate from public.enriquecimento_tarefas where id='$T'")
+PGAPPNAME=meta_pausa_escritora psql -XqAt -v ON_ERROR_STOP=1 -c "begin; insert into public.produto_automacao(loja_id,produto_id,pausado) values ('$A','$P',true); select pg_sleep(1.5); commit;" > "$tmp/pausa-escritora" & w=$!
+for i in $(seq 1 60); do
+ [[ "$(sql "select count(*) from pg_locks l join pg_stat_activity a on a.pid=l.pid where a.application_name='meta_pausa_escritora' and l.relation='public.produto_automacao'::regclass and l.mode='RowExclusiveLock' and l.granted")" == 1 ]] && break
+ sleep 0.02
+done
+afirma 'META pausa concorrente adquiriu lock' "$(sql "select count(*) from pg_locks l join pg_stat_activity a on a.pid=l.pid where a.application_name='meta_pausa_escritora' and l.relation='public.produto_automacao'::regclass and l.mode='RowExclusiveLock' and l.granted")" 1
+PGAPPNAME=meta_aplicacao_proposta psql -XqAt -v ON_ERROR_STOP=1 -c 'set role service_role' -c "select public.mcp_propor_reserva('$A','$D1','$T',1,'aplicacao_propor',jsonb_build_object('p_loja','$A','p_produto','$P','p_bling_id','54901','p_sku','TESTE-549/','p_modelo','META-CONCORRENCIA','p_motorizacao','Motor fixture','p_ano_inicial',2014,'p_ano_final',2016,'p_fonte','Documento sintético','p_confianca',0.4))" > "$tmp/aplicacao-proposta" & ap=$!
+esperou=0
+for i in $(seq 1 60); do
+ if [[ "$(sql "select count(*) from pg_locks l join pg_stat_activity a on a.pid=l.pid where a.application_name='meta_aplicacao_proposta' and l.relation='public.produto_automacao'::regclass and l.mode='ShareLock' and not l.granted")" == 1 ]]; then esperou=1; break; fi
+ sleep 0.02
+done
+wait "$w"; wait "$ap"
+afirma 'META proposta aguardou lock da pausa' "$esperou" 1
+erro_json "$(cat "$tmp/aplicacao-proposta")"
+[[ "$(cat "$tmp/aplicacao-proposta")" == *'pausado ou travado'* ]]
+afirma 'META aplicação concorrente não persistiu' "$(sql "select count(*) from public.produto_aplicacoes where loja_id='$A' and produto_id='$P' and modelo='META-CONCORRENCIA'")" 0
+afirma 'META pausa concorrente preserva tentativa' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 1
+afirma 'META pausa concorrente preserva prazo' "$(sql "select lease_ate from public.enriquecimento_tarefas where id='$T'")" "$prazo_corrida"
+sql "delete from public.produto_automacao where loja_id='$A' and produto_id='$P'" >/dev/null
+reset
+
 # Revogação concorrente: a transação de revogação segura a linha antes da reserva.
 psql -XqAt -v ON_ERROR_STOP=1 -c "begin; update public.loja_mcp_chaves set revogada_em=now() where id='${D1#mcp:}'; select pg_sleep(2); commit;" > "$tmp/w" & w=$!
 for i in $(seq 1 100); do
@@ -164,3 +234,81 @@ sql "update public.enriquecimento_tarefas set mcp_agente_autorizado=null,mcp_aut
 recusa "$A" "$D2" "$T" "$P" 'TESTE-549/'
 afirma 'tarefa legada sem vínculo não reserva' "$(sql "select tentativas from public.enriquecimento_tarefas where id='$T'")" 0
 echo 'Cenários de reserva, isolamento exclusivo e revogação executados.'
+
+# META #578: DOWN/UP da própria RPC, sem alterar histórico, privilégios ou dados.
+# Executar apenas após os testes de concorrência, com as fixtures e CI guardados acima.
+(
+ cd "$(dirname "$0")/../.."
+ down=docs/conector-ia/mcp-executor-unico-578-REVERSAO.sql
+ up=supabase/migrations/20261205113513_mcp_executor_unico.sql
+ assinatura='public.mcp_reservar_tarefa_individual(uuid,text,uuid,uuid,text,integer,boolean)'
+ definicao(){ sql "select md5(pg_get_functiondef('$assinatura'::regprocedure))"; }
+ acl(){ sql "select coalesce(proacl::text,'NULL') from pg_proc where oid='$assinatura'::regprocedure"; }
+ snapshot(){ sql "select md5(coalesce(jsonb_agg(to_jsonb(t) order by t.id)::text,'[]')) from public.enriquecimento_tarefas t"; }
+ antes_def=$(definicao); antes_acl=$(acl); antes_fila=$(snapshot)
+ psql -Xq -v ON_ERROR_STOP=1 -f "$down"
+ afirma 'META executor DOWN: restaura serialização por credencial' "$(sql "select (position('mcp_executor_loja:' in prosrc)=0 and position('Credencial possui outra reserva vigente.' in prosrc)>0)::text from pg_proc where oid='$assinatura'::regprocedure")" true
+ afirma 'META executor DOWN: preserva todas as linhas da fila' "$(snapshot)" "$antes_fila"
+ afirma 'META executor DOWN: preserva ACL' "$(acl)" "$antes_acl"
+ psql -Xq -v ON_ERROR_STOP=1 -f "$up"
+ afirma 'META executor UP: restaura definição exata' "$(definicao)" "$antes_def"
+ afirma 'META executor UP: preserva todas as linhas da fila' "$(snapshot)" "$antes_fila"
+ afirma 'META executor UP: preserva ACL' "$(acl)" "$antes_acl"
+)
+
+# Contrato puro de escopo #555/#581. Carrega a minuta só nesta transação;
+# não ativa concessões, não altera privilégios e não deixa a função instalada.
+(
+ cd "$(dirname "$0")/../.."
+ psql -Xq -v ON_ERROR_STOP=1 <<'SQL'
+begin;
+\i docs/conector-ia/porteiro-concessoes/ESCOPO_META_581.sql
+do $escopos$
+declare c record; obtido text; n int:=0;
+begin
+ for c in select * from (values
+  ('enriquecimento_propor','{"p_campo":"peso_kg"}'::jsonb,'campo:peso_kg'),
+  ('enriquecimento_propor','{"p_campo":"descricao_curta"}','campo:descricao_curta'),
+  ('enriquecimento_propor','{"p_campo":"espec:codigo_motor"}','bula:especificacoes'),
+  ('enriquecimento_propor','{"p_campo":"espec:valvulas"}','bula:especificacoes'),
+  ('enriquecimento_propor','{"p_campo":"espec:norma_euro"}','bula:especificacoes'),
+  ('codigo_propor','{"p_tipo":"oem"}','codigo:oem'),
+  ('codigo_propor','{"p_tipo":"fabricante"}','codigo:fabricante'),
+  ('codigo_propor','{"p_tipo":"similar"}','codigo:cruzado'),
+  ('codigo_propor','{"p_tipo":"substituto"}','codigo:cruzado'),
+  ('aplicacao_propor','{}','aplicacao:individual'),
+  ('imagem_propor','{}','imagem:url'),
+  ('bula_propor','{}','bula:rascunho'),
+  ('midia_privada_propor','{"p_finalidade":"foto_produto"}','midia:foto'),
+  ('midia_privada_propor','{"p_finalidade":"banner","p_modo":"institucional"}','midia:banner'),
+  ('midia_privada_propor','{"p_finalidade":"banner","p_modo":"por_veiculo","p_aplicacao_id":"fixture"}','midia:banner'),
+  ('enriquecimento_propor','{"p_campo":"preco"}',null),
+  ('enriquecimento_propor','{"p_campo":"estoque"}',null),
+  ('enriquecimento_propor','{"p_campo":"custo"}',null),
+  ('enriquecimento_propor','{"p_campo":"fornecedor"}',null),
+  ('enriquecimento_propor','{"p_campo":"ncm_sugerido"}',null),
+  ('enriquecimento_propor','{"p_campo":"espec:preco"}',null),
+  ('enriquecimento_propor','{"p_campo":"seo_titulo"}',null),
+  ('enriquecimento_propor','{"p_campo":"Peso_kg"}',null),
+  ('codigo_propor','{"p_tipo":"desconhecido"}',null),
+  ('midia_privada_propor','{"p_finalidade":"foto_produto","p_modo":"institucional"}',null),
+  ('midia_privada_propor','{"p_finalidade":"banner","p_modo":"por_veiculo"}',null),
+  ('midia_privada_propor','{"p_finalidade":"banner","p_modo":"institucional","p_aplicacao_id":"fixture"}',null),
+  ('midia_privada_propor','{"p_finalidade":"publicar"}',null),
+  ('publicar_produto','{}',null),
+  ('imagem_propor','null',null),
+  ('imagem_propor','[]',null),
+  ('enriquecimento_propor','{}',null)
+ ) as v(operacao,args,esperado) loop
+  obtido:=private.mcp_concessao_campo(c.operacao,c.args);
+  if obtido is distinct from c.esperado then
+   raise exception 'Escopo divergente: operação %, esperado %, obtido %',c.operacao,c.esperado,obtido;
+  end if;
+  n:=n+1;
+ end loop;
+ raise notice 'META escopos: % classificações positivas e negativas conferidas; não prova concessão operacional',n;
+end $escopos$;
+rollback;
+SQL
+ afirma 'META escopos: minuta não instalada' "$(sql "select (to_regprocedure('private.mcp_concessao_campo(text,jsonb)') is null)::text")" true
+)

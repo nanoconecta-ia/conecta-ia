@@ -2,7 +2,7 @@
   "versao": 1,
   "entrada": "supabase/functions/bling-sync/index.ts",
   "externo": "npm:@supabase/supabase-js@2.117.3",
-  "artefato_sha256": "c5e36df0319e886b055ea8a26b42fcbc842c692329bb5d7b0541f9bd690c37ed",
+  "artefato_sha256": "e329c6b9f98b743338f06f54d9b8a4e8405fcee4d45c545df7ffb32012b07112",
   "fontes": [
     {
       "path": "supabase/functions/_shared/bling_armazem.ts",
@@ -30,7 +30,7 @@
     },
     {
       "path": "supabase/functions/_shared/bling_sync.ts",
-      "sha256": "32b8d7c657d84b5c4e71930d2698d119e2d4dce6ad03988a0f2b12c54e894acc"
+      "sha256": "bc4cd350ea15196eda6f26202de484b446ce9c491ec4e04ace6b623ca386b89e"
     },
     {
       "path": "supabase/functions/_shared/bling_categorias.ts",

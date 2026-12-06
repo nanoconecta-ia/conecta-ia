@@ -7,11 +7,6 @@ import { projetarDiagnosticoCronologicoDoSku } from "../aplicacoes/projecao_cron
 import { lerContextoDaLoja } from "../contexto/ler.ts";
 import { baixarImagemOriginal } from "../busca_segura/imagem_original.ts";
 import { anexarMidiaMcp } from "./midias_mcp.ts";
-/** Resolvedor DNS do runtime (Deno). Fora dele (testes), fica indefinido e vale só a checagem estática do endereço. */
-const denoDns = (globalThis as { Deno?: { resolveDns?: (h: string, t: string) => Promise<string[]> } }).Deno?.resolveDns;
-const resolverDns: ((host: string) => Promise<string[]>) | undefined = denoDns
-  ? async (host) => { const [a, aaaa] = await Promise.all([denoDns(host, "A").catch(() => []), denoDns(host, "AAAA").catch(() => [])]); return [...a, ...aaaa]; }
-  : undefined;
 import { conflitoDeMarca, validarMarca } from "../cadastro/regras_marca.ts";
 import { MAPA_CAMPOS, montarCorpoCriacao, montarCorpoProduto } from "./bling_campos.ts";
 import { validarRascunho } from "../cadastro/regras_cadastro.ts";
@@ -27,7 +22,7 @@ import type { PortaBling } from "./porta_bling.ts";
 import type { Rpc } from "./executor.ts";
 import { buscarDefinicao } from "./registro.ts";
 import { montarItensCategoria, type Pendencia } from "./categoria_bling.ts";
-import { proporAplicacao, proporCodigo, proporEnriquecimento, proporImagem, type AdminRpc } from "../ia/escrita.ts";
+import { proporAplicacao, proporCodigo, proporEnriquecimento, proporImagem, proporBulaReservada, type AdminRpc } from "../ia/escrita.ts";
 import { chamarPlugin, type PluginRegistro } from "../ia/plugin.ts";
 import { escolherProvedorBusca } from "../ia/provedor_busca.ts";
 import type { ConfigSearxng } from "../ia/searxng.ts";
@@ -53,6 +48,17 @@ export interface ContextoFerramenta {
   fetch?: typeof fetch;
 }
 
+type ContextoIdentidadeMcp=ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null};
+function adminPropostaDirigida(c:ContextoFerramenta,e:Record<string,unknown>){
+ const ctx=c as ContextoIdentidadeMcp;
+ return adminPropostaMcp(c.admin,c.lojaId,donoMcp(ctx),e,true);
+}
+const denoDns=(globalThis as {Deno?:{resolveDns?:(h:string,t:string)=>Promise<string[]>}}).Deno?.resolveDns;
+const resolverDns=denoDns?async(host:string)=>[...await denoDns(host,"A").catch(()=>[]),...await denoDns(host,"AAAA").catch(()=>[])]:undefined;
+function contextoMidiaReservada(c:ContextoFerramenta,e:Record<string,unknown>){
+ const admin=Object.assign(adminPropostaDirigida(c,e),{storage:(c.admin as Parameters<typeof anexarMidiaMcp>[0]["admin"]).storage});
+ return {lojaId:c.lojaId,userId:c.userId,admin};
+}
 type Handler = (e: any, c: ContextoFerramenta) => Promise<unknown>;
 const rpc = async (c: ContextoFerramenta, fn: string, args: Record<string, unknown>) => {
   const { data, error } = await c.rpc(fn, args);
@@ -224,12 +230,13 @@ export const HANDLERS: Record<string, Handler> = {
     return c.dados.prontoPublicacao({ sku: e.sku });
   },
   "conecta.proposta.criar": (e, c) => criarPropostaVersionada(c, e),
-  "conecta.enriquecimento.propor": (e, c) => proporEnriquecimento(adminPropostaMcp(c.admin,c.lojaId,donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null}),e), c.lojaId, e),
-  "conecta.codigo.propor": (e, c) => proporCodigo(adminPropostaMcp(c.admin,c.lojaId,donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null}),e), c.lojaId, e),
-  "conecta.aplicacao.propor": (e, c) => proporAplicacao(adminPropostaMcp(c.admin,c.lojaId,donoMcp(c as ContextoFerramenta & {origem?:string;mcpChaveId?:string|null;pairSessaoId?:string|null}),e), c.lojaId, e),
-  "conecta.imagem.propor": (e, c) => proporImagem(c.admin, c.lojaId, e, (u) => baixarImagemOriginal(u, { resolver: resolverDns })),
-  "conecta.midia.anexar_produto": (e, c) => anexarMidiaMcp(c, e, "foto_produto", { resolver: resolverDns, fetchFn: c.fetch }),
-  "conecta.banner.anexar": (e, c) => anexarMidiaMcp(c, e, "banner", { resolver: resolverDns, fetchFn: c.fetch }),
+  "conecta.enriquecimento.propor": (e, c) => proporEnriquecimento(adminPropostaDirigida(c,e), c.lojaId, e),
+  "conecta.codigo.propor": (e, c) => proporCodigo(adminPropostaDirigida(c,e), c.lojaId, e),
+  "conecta.aplicacao.propor": (e, c) => proporAplicacao(adminPropostaDirigida(c,e), c.lojaId, e),
+  "conecta.imagem.propor": (e,c) => proporImagem(adminPropostaDirigida(c,e),c.lojaId,e,u=>baixarImagemOriginal(u,{resolver:resolverDns,fetchFn:c.fetch})),
+  "conecta.midia.anexar_produto": (e,c) => anexarMidiaMcp(contextoMidiaReservada(c,e),e,"foto_produto",{resolver:resolverDns,fetchFn:c.fetch}),
+  "conecta.banner.anexar": (e,c) => anexarMidiaMcp(contextoMidiaReservada(c,e),e,"banner",{resolver:resolverDns,fetchFn:c.fetch}),
+  "conecta.bula.propor": (e,c) => proporBulaReservada(adminPropostaDirigida(c,e),c.lojaId,e),
   "conecta.imagem.buscar_web": async (e, c) => {
     const provedor = escolherProvedorBusca(c);
     if (!provedor) return SEM_PROVEDOR();

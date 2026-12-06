@@ -1,6 +1,6 @@
 // Implementação de Dados (gateway.ts) sobre o cliente service_role do Supabase. TODA consulta filtra por loja_id vindo da sessão.
 // Colunas selecionadas são lista fechada: nunca bling_id, custo, fornecedor ou campos internos.
-import { proporAplicacao, proporCodigo, proporEnriquecimento, proporImagem, type AdminRpc } from "../ia/escrita.ts";
+import type { AdminRpc } from "../ia/escrita.ts";
 import { consultarProduto } from "../assistente/bling_consultar.ts";
 import type { Config } from "../bling_token.ts";
 import type { Dados, PropostaAprovacao } from "./gateway.ts";
@@ -61,19 +61,13 @@ export function dadosSupabase(admin: AdminRpc, agora: () => Date = () => new Dat
       const { data } = await admin.from("produtos").select("id").eq("loja_id", loja).eq("sku", sku).maybeSingle();
       return data?.id ?? null;
     },
-    proporEnriquecimento: async (loja, a) => (await pausado(loja, a.sku)) ?? proporEnriquecimento(admin, loja, a), // mesma validação do agente interno: fonte obrigatória, a_confirmar
-    proporCodigo: async (loja, a) => (await pausado(loja, a.sku)) ?? proporCodigo(admin, loja, a),
-    proporAplicacao: async (loja, a) => (await pausado(loja, a.sku)) ?? proporAplicacao(admin, loja, a),
-    proporImagem: async (loja, a) => (await pausado(loja, a.sku)) ?? proporImagem(admin, loja, a),
-    async proporBula(loja, a) {
-      const bloqueio = await pausado(loja, a.sku);
-      if (bloqueio) return bloqueio;
-      const id = await idDoSku(loja, String(a.sku ?? ""));
-      if (!id) return { erro: "Produto não encontrado nesta loja." };
-      const { data, error } = await admin.rpc("bula_propor", { p_loja: loja, p_produto: id, p_medidas: a.medidas, p_contra: Array.isArray(a.contraindicacoes) ? a.contraindicacoes.map(String) : [], p_fonte: String(a.fonte ?? "") });
-      if (error) return { erro: "Não foi possível registrar a bula (verifique as medidas: cada uma precisa de valor numérico e unidade; bula já aprovada não é alterada)." };
-      return data;
-    },
+    // A ponte QR não transporta a identidade da reserva MCP nem o consentimento
+    // por tentativa. Preservar leitura, mas não propor por SKU isolado.
+    proporEnriquecimento: async () => ({erro:"Use a reserva individual no gateway MCP autorizado."}),
+    proporCodigo: async () => ({erro:"Use a reserva individual no gateway MCP autorizado."}),
+    proporAplicacao: async () => ({erro:"Use a reserva individual no gateway MCP autorizado."}),
+    proporImagem: async () => ({erro:"Proposta de mídia sem atribuição transacional à reserva está indisponível."}),
+    proporBula: async () => ({erro:"Bula exige integração à reserva individual; proposta não registrada."}),
     async consultarPeca(loja, termo) {
       const t = seguro(termo).trim();
       const bruto = termo.replace(/[^0-9A-Za-z]/g, "");
