@@ -194,3 +194,22 @@
 .ma-erp-individual{display:grid;gap:4px;flex:1 1 100%}
 .ma-erp-bloqueio{display:block;overflow-wrap:anywhere}
 @media(max-width:780px){.ma-erp-acoes{top:58px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:4px;padding:5px}.ma-erp-acoes a,.ma-erp-acoes button{font-size:.69rem;gap:3px;padding:4px;min-width:0;flex-direction:column;text-align:center}.ma-erp-enriquecimento{scroll-margin-top:155px}.ma-erp-filtros{padding:10px}.ma-erp-sistemas button{font-size:.72rem}.ma-erp-individual button{width:100%}}
+
+.ma-facetas-globais{display:grid;gap:10px;border:1px solid var(--borda);border-radius:14px;padding:14px;background:var(--cartao);min-width:0}
+.ma-facetas-globais header{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;align-items:start}
+.ma-facetas-globais header div{display:grid;gap:4px}
+.ma-facetas-globais small{color:var(--suave);font-size:.75rem;line-height:1.5}
+.ma-facetas-globais h3{margin:5px 0;font-size:.9rem}
+.ma-faceta-grade{display:flex;flex-wrap:wrap;gap:6px}
+.ma-faceta-grade button,.ma-faceta-no>button:first-child{background:var(--cartao)!important;color:var(--texto)!important;border:1px solid var(--borda);border-radius:8px;padding:6px;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.ma-faceta-grade button[aria-pressed=true],.ma-faceta-no>button[aria-pressed=true]{box-shadow:inset 0 -3px #E2181A;border-color:#E2181A}
+.ma-faceta-identidade{display:grid;justify-items:center;gap:3px;font-size:.75rem}
+.ma-faceta-identidade img{width:96px;height:38px;object-fit:contain;background:#fff}
+.ma-faceta-cascata ul{list-style:none;margin:3px 0;padding-left:12px;display:grid;gap:4px}
+.ma-faceta-cascata>ul{padding-left:0}
+.ma-faceta-no{display:flex;gap:4px;min-width:0}
+.ma-faceta-no>button:first-child{display:flex;flex:1;align-items:center;text-align:left;gap:7px;min-width:0}
+.ma-faceta-no small{margin-left:auto}
+.ma-faceta-expandir{min-width:44px}
+@media(min-width:1000px){.ma-faceta-cascata>ul{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+@media(max-width:500px){.ma-facetas-globais{padding:10px}.ma-faceta-grade button{flex:1 1 28%;min-width:0}.ma-faceta-cascata ul{padding-left:8px}.ma-faceta-cascata>ul{padding-left:0}}
