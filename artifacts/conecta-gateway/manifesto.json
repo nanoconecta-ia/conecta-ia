@@ -2,7 +2,7 @@
   "versao": 1,
   "entrada": "supabase/functions/conecta-gateway/index.ts",
   "externo": "npm:@supabase/supabase-js@2.117.3",
-  "artefato_sha256": "a6963664989db4a63702e24153ee4f24cf9ca2ec2d8b5dbe50045b545da66281",
+  "artefato_sha256": "b724890bd9da4b86c21006f79616905fffd43ae2a8e7bdd296e2b734ba77692a",
   "fontes": [
     {
       "path": "supabase/functions/_shared/ia/reducao.ts",
@@ -34,7 +34,7 @@
     },
     {
       "path": "supabase/functions/_shared/ia/escrita.ts",
-      "sha256": "3e00edd2787c86b748c02d70c928040b70cca8085b5e31724f42b469c26bc595"
+      "sha256": "be3e48bebc1bd6a91fa090f5022ae0e92393961e415c30109135a143df9584b5"
     },
     {
       "path": "supabase/functions/_shared/pair/gateway.ts",
@@ -74,7 +74,7 @@
     },
     {
       "path": "supabase/functions/_shared/pair/gateway_dados.ts",
-      "sha256": "f3d6d6b7b86213844d4f1112f932845cd8ebb46e292793608429b60bf31e3a7c"
+      "sha256": "889a4891816c4554c1903a5dbc42e7c42c02a2070159137cb6d17f0247097e73"
     },
     {
       "path": "supabase/functions/_shared/plataforma.ts",
