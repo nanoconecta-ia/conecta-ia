@@ -6,7 +6,7 @@
 -- Validação concorrente independente ainda obrigatória; NÃO USAR EM PRODUÇÃO.
 create table private.mcp_concessoes (
  id uuid primary key default gen_random_uuid(),
- loja_id uuid not null references public.lojas(id) on delete cascade,
+ loja_id uuid not null references public.lojas(id) on delete restrict,
  agente text not null check(agente ~ '^(mcp|oauth):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'),
  escopo text not null check(escopo in ('produto','lote')),
  tipos text[] not null check(cardinality(tipos)>0),
@@ -22,25 +22,71 @@ create table private.mcp_concessoes (
 -- Unicidade temporal sob lock por loja; expiração não é revogação.
 create index mcp_concessao_por_agente on private.mcp_concessoes(loja_id,agente,valido_ate) where revogado_em is null;
 create table private.mcp_concessao_alvos (
- concessao_id uuid not null references private.mcp_concessoes(id) on delete cascade,
- tarefa_id uuid not null references public.enriquecimento_tarefas(id) on delete cascade,
- produto_id uuid not null references public.produtos(id) on delete cascade,
+ concessao_id uuid not null references private.mcp_concessoes(id) on delete restrict,
+ tarefa_id uuid not null references public.enriquecimento_tarefas(id) on delete restrict,
+ produto_id uuid not null references public.produtos(id) on delete restrict,
  sku text not null, bling_id text not null, tipo text not null,
  primary key(concessao_id,tarefa_id,produto_id)
 );
 create table private.mcp_concessao_consumos (
- loja_id uuid not null references public.lojas(id) on delete cascade,
+ loja_id uuid not null references public.lojas(id) on delete restrict,
  agente text not null, dia date not null,
- produto_id uuid not null references public.produtos(id) on delete cascade,
- concessao_id uuid not null references private.mcp_concessoes(id) on delete cascade,
+ produto_id uuid not null references public.produtos(id) on delete restrict,
+ concessao_id uuid not null references private.mcp_concessoes(id) on delete restrict,
  primary key(loja_id,agente,dia,produto_id)
 );
 alter table private.mcp_concessoes enable row level security;
 alter table private.mcp_concessao_alvos enable row level security;
 alter table private.mcp_concessao_consumos enable row level security;
 revoke all on private.mcp_concessoes,private.mcp_concessao_alvos,private.mcp_concessao_consumos from public,anon,authenticated;
-grant select,insert,update on private.mcp_concessoes to service_role;
+grant select,insert on private.mcp_concessoes to service_role;
+grant update (revogado_em) on private.mcp_concessoes to service_role;
 grant select,insert on private.mcp_concessao_alvos,private.mcp_concessao_consumos to service_role;
+
+-- Integridade da autorização no momento da gravação, sem novos objetos públicos.
+-- RESTRICT protege a trilha de consentimento contra exclusão em cascata.
+-- Exige reconciliar rotinas de expurgo e DOWN antes de promover a migration.
+-- Não bloqueia a mudança legítima de situação/SKU do produto: a reserva
+-- revalida a identidade atual; o alvo histórico conserva o snapshot original.
+create function private.mcp_concessao_integridade_vinculo()
+returns trigger language plpgsql security invoker set search_path='' as $$
+declare valido boolean;
+begin
+ if tg_table_schema<>'private' then
+  raise exception 'Tabela inesperada na guarda de concessão' using errcode='23503';
+ end if;
+ if tg_table_name='mcp_concessao_alvos' then
+  select true into valido
+  from private.mcp_concessoes g
+  join public.enriquecimento_tarefas t on t.id=new.tarefa_id and t.loja_id=g.loja_id and t.produto_id=new.produto_id
+  join public.produtos p on p.id=new.produto_id and p.loja_id=g.loja_id
+  where g.id=new.concessao_id and t.tipo=new.tipo
+    and p.sku=new.sku and p.bling_id::text=new.bling_id
+    and t.mcp_agente_autorizado=g.agente
+    and t.mcp_autorizado_por=g.autorizado_por and t.mcp_autorizado_em=g.autorizado_em
+  for share of g,t,p nowait;
+ elsif tg_table_name='mcp_concessao_consumos' then
+  select true into valido
+  from private.mcp_concessoes g
+  join private.mcp_concessao_alvos a on a.concessao_id=g.id and a.produto_id=new.produto_id
+  join public.enriquecimento_tarefas t on t.id=a.tarefa_id and t.produto_id=a.produto_id and t.loja_id=g.loja_id
+  join public.produtos p on p.id=new.produto_id and p.loja_id=g.loja_id
+  where g.id=new.concessao_id and g.loja_id=new.loja_id and g.agente=new.agente
+  for share of g,t,p nowait;
+ else
+  raise exception 'Tabela inesperada na guarda de concessão' using errcode='23503';
+ end if;
+ if valido is distinct from true then
+  raise exception 'Vínculo de concessão incompatível com loja, agente, produto ou tarefa' using errcode='23503';
+ end if;
+ return new;
+end $$;
+revoke all on function private.mcp_concessao_integridade_vinculo() from public,anon,authenticated;
+grant execute on function private.mcp_concessao_integridade_vinculo() to service_role;
+create trigger mcp_concessao_alvo_integridade before insert or update on private.mcp_concessao_alvos
+ for each row execute function private.mcp_concessao_integridade_vinculo();
+create trigger mcp_concessao_consumo_integridade before insert or update on private.mcp_concessao_consumos
+ for each row execute function private.mcp_concessao_integridade_vinculo();
 
 -- p_usuario vem do JWT verificado na Edge; só service_role pode chamar.
 create function private.mcp_concessao_credencial(p_loja uuid,p_usuario uuid,p_agente text)
