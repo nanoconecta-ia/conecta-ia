@@ -36,6 +36,17 @@ async function idDoSku(admin: AdminRpc, lojaId: string, sku: string): Promise<st
   return data?.id ?? null;
 }
 
+/** Verifica se há mais de um produto ATIVO com o mesmo bling_id na loja — ambiguidade que impede escrita segura. */
+export async function verificarAmbiguidade(admin: AdminRpc, lojaId: string, produtoId: string): Promise<{ ambiguo: boolean; motivo?: string }> {
+  try {
+    const { data: produto } = await admin.from("produtos").select("bling_id").eq("id", produtoId).eq("loja_id", lojaId).maybeSingle();
+    if (!produto?.bling_id) return { ambiguo: false };
+    const { data: ativos } = await admin.from("produtos").select("id").eq("loja_id", lojaId).eq("bling_id", produto.bling_id).eq("situacao", "A");
+    if (Array.isArray(ativos) && ativos.length > 1) return { ambiguo: true, motivo: `${ativos.length} produtos ativos com bling_id=${produto.bling_id}` };
+    return { ambiguo: false };
+  } catch { return { ambiguo: false }; }
+}
+
 export async function proporEnriquecimento(admin: AdminRpc, lojaId: string, e: Record<string, unknown>): Promise<unknown> {
   const sku = txt(e.sku, 80), campo = txt(e.campo, 40), fonte = txt(e.fonte, 400);
   if (!sku) return { erro: "Informe o SKU do produto." };
@@ -95,6 +106,8 @@ export async function proporAplicacao(admin: AdminRpc, lojaId: string, e: Record
     .select("pausado").eq("loja_id", lojaId).eq("produto_id", produtoId).maybeSingle();
   if (falhaAutomacao) return { erro: "Estado da automação indisponível; proposta não enviada." };
   if (automacao?.pausado === true) return { erro: "Produto com automação pausada: somente consulta, sem proposta." };
+  const ambiguidade = await verificarAmbiguidade(admin, lojaId, produtoId);
+  if (ambiguidade.ambiguo) return { erro: `Seleção ambígua: ${ambiguidade.motivo}. Resolva a duplicidade antes de propor aplicação.`, bloqueios: [{ codigo: "duplicata_ativa_bling_id", mensagem: ambiguidade.motivo! }] };
   const codigos = await listar(admin.from("produto_codigos").select("tipo, valor").eq("produto_id", produtoId).eq("status", "aprovado"));
   const valores = (t: string) => codigos.filter((c) => c?.tipo === t && typeof c.valor === "string").map((c) => c.valor as string);
   const fonte: Fonte = {

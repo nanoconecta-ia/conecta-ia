@@ -74,7 +74,7 @@ create or replace function public.sync_pode_sobrescrever(
   p_produto_id uuid,
   p_campo text
 ) returns boolean
-language plpgsql stable security definer as $$
+language plpgsql stable security definer set search_path = '' as $$
 declare
   v_enriquecido_em timestamptz;
   v_sincronizado_em timestamptz;
