@@ -88,7 +88,7 @@ jobs:
               a = old.decode("utf-8").splitlines(keepends=True)
               b = new.decode("utf-8").splitlines(keepends=True)
               ops = [[i,j,b[k:l]] for tag,i,j,k,l in difflib.SequenceMatcher(None,a,b,autojunk=True).get_opcodes() if tag != "equal"]
-              record = json.dumps({"path":path,"old":hashlib.sha1(b"blob "+str(len(old)).encode()+b"\\0"+old).hexdigest(),"new":hashlib.sha1(b"blob "+str(len(new)).encode()+b"\\0"+new).hexdigest(),"ops":ops},ensure_ascii=True,separators=(",",":")).encode()
+              record = json.dumps({"path":path,"old":hashlib.sha1(b"blob "+str(len(old)).encode()+bytes([0])+old).hexdigest(),"new":hashlib.sha1(b"blob "+str(len(new)).encode()+bytes([0])+new).hexdigest(),"ops":ops},ensure_ascii=True,separators=(",",":")).encode()
               payload=base64.b64encode(record).decode()
               print("META_DELTA_BEGIN "+path)
               for i in range(0,len(payload),6000):
