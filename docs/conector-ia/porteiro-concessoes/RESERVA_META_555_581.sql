@@ -22,7 +22,7 @@ grant execute on function private.mcp_fonte_valida(text) to service_role;
 -- Candidato de integração #555, #578 e #581, exclusivamente no teste transacional.
 -- Requer INFRA_META_555_581.sql e ESCOPO_META_581.sql. NÃO instalar em runtime.
 -- Preserva a RPC canônica e ACL; adiciona concessão obrigatória, cota e escopo.
--- Três escopos de evidência técnica permanecem recusados até reconciliação integral.
+-- C2/C4 persistência candidata, exige validadores APLICACAO_EVIDENCIA_META_581.sql.
 create or replace function public.mcp_reservar_tarefa_individual(p_loja uuid,p_dono text,p_tarefa uuid,p_produto uuid,p_sku text,p_tentativa int default null,p_encerrar_bloqueado boolean default false)
 returns jsonb language plpgsql security invoker set search_path = '' set lock_timeout = '3s' as $$
 declare
@@ -121,7 +121,7 @@ end $$;
 
 create or replace function public.mcp_propor_reserva(p_loja uuid,p_dono text,p_tarefa uuid,p_tentativa int,p_operacao text,p_args jsonb)
 returns jsonb language plpgsql security invoker set search_path='' set lock_timeout='3s' as $$
-declare produto uuid; sku_atual text; reserva jsonb; n int; resultado jsonb; midia uuid; autor uuid; caminho text; campo_concessao text;
+declare produto uuid; sku_atual text; reserva jsonb; n int; resultado jsonb; midia uuid; autor uuid; caminho text; campo_concessao text; evidencia jsonb; aplicacao_id uuid; valor_descricao jsonb; consentidor uuid;
 begin
  produto:=(p_args->>'p_produto')::uuid;
  if produto is null or p_dono is null or p_args->>'p_loja' is distinct from p_loja::text then
@@ -169,10 +169,32 @@ begin
    for share;
   if not found then return jsonb_build_object('erro','sem_oem_comprovado');end if;
  end if;
- -- Fail closed: C2–C4 ainda exigem reconciliação integral de evidência #555.
- -- Não permitir que a autorização de escopo substitua a validação técnica.
+ -- C2/C4: congelar evidência e ausência de contraindicações até o commit.
+ -- Candidato conservador: NOWAIT recusa contenção, sem elevar timeout.
+ -- A granularidade destes locks ainda deve passar concorrência entre lojas.
  if campo_concessao in ('aplicacao:individual','campo:descricao_curta','campo:descricao_longa') then
-  return jsonb_build_object('erro','Evidência técnica #555 ainda não reconciliada neste candidato.');
+  lock table public.produto_aplicacoes,public.produto_enriquecimento in share row exclusive mode nowait;
+  lock table public.fontes,public.produto_codigos,public.marcas,public.produto_bula,public.peca_contraindicacoes,public.pecas_ref,public.produto_pecas_ref in share mode nowait;
+  if campo_concessao='aplicacao:individual' then
+   evidencia:=private.meta_aplicacao_evidencia(p_loja,produto,p_tarefa,p_tentativa,p_dono,p_args);
+   if evidencia->>'estado' is distinct from 'evidencia_estruturada_a_confirmar' then return evidencia;end if;
+   if evidencia->>'marca_id' is null or p_args->>'p_tipo_codigo' is distinct from 'oem' then
+    return jsonb_build_object('erro','Aplicação exige marca aprovada e OEM conferido para persistir.');
+   end if;
+   if exists(select 1 from unnest(array['p_marca','p_modelo','p_versao','p_motorizacao','p_codigo']) k where length(p_args->>k)>120 or p_args->>k~'[[:cntrl:]]') then
+    return jsonb_build_object('erro','atributo_individual_invalido');
+   end if;
+   select t.mcp_autorizado_por into consentidor from public.enriquecimento_tarefas t where t.loja_id=p_loja and t.id=p_tarefa and t.produto_id=produto;
+  else
+   begin valor_descricao:=(p_args->>'p_valor')::jsonb; exception when invalid_text_representation then return jsonb_build_object('erro','descricao_invalida');end;
+   if jsonb_typeof(valor_descricao) is distinct from 'string' or not private.meta_descricao_fiel(p_loja,produto,p_args->>'p_campo',valor_descricao#>>'{}',p_args->>'p_fonte') then
+    return jsonb_build_object('erro','descricao_sem_fato_aprovado');
+   end if;
+  end if;
+ end if;
+ -- Revalidação após os locks de evidência, antes de qualquer gravação.
+ if private.mcp_concessao_vigente(p_loja,p_dono,p_tarefa,produto,campo_concessao) is null then
+  return jsonb_build_object('erro','Concessão expirou ou foi revogada.');
  end if;
  begin -- subtransação: nenhuma linha pode sobreviver sem atribuição
  perform set_config('conecta.mcp_proposta',jsonb_build_object('loja',p_loja,'produto',produto,'tarefa',p_tarefa,'tentativa',p_tentativa,'agente',p_dono)::text,true);
@@ -183,7 +205,21 @@ begin
  when 'codigo_propor' then
   perform public.codigo_propor(p_loja,produto,p_args->>'p_tipo',p_args->>'p_valor',p_args->>'p_fonte',(p_args->>'p_confianca')::numeric);
  when 'aplicacao_propor' then
-  perform public.aplicacao_propor(p_loja,produto,p_args->>'p_modelo',p_args->>'p_motorizacao',(p_args->>'p_ano_inicial')::int,(p_args->>'p_ano_final')::int,p_args->>'p_fonte',(p_args->>'p_confianca')::numeric);
+  -- Grava aplicação pendente e recibo estruturado no histórico imutável existente.
+  -- Nenhum metadado privado novo na tabela com projeção pública.
+  insert into public.produto_aplicacoes(loja_id,produto_id,marca_veiculo_id,modelo,motorizacao,ano_inicial,ano_final,codigo_oem,fonte,coletado_em,confianca,status)
+  values(p_loja,produto,(evidencia->>'marca_id')::uuid,p_args->>'p_modelo',p_args->>'p_motorizacao',(p_args->>'p_ano_inicial')::int,(p_args->>'p_ano_final')::int,evidencia->>'codigo',p_args->>'p_fonte',clock_timestamp(),(evidencia->>'confianca_maxima')::numeric,'a_confirmar')
+  returning id into aplicacao_id;
+  perform public.agente_chamada_registrar(p_loja,'gateway_mcp',null,p_tarefa,consentidor,
+   case when split_part(p_dono,':',1)='mcp' then split_part(p_dono,':',2)::uuid else null end,
+   'conecta.aplicacao.evidencia',null,'permitida','Recibo de proposta pendente; não homologada',
+   jsonb_build_object('produto_id',produto,'tentativa',p_tentativa,'agente',p_dono,'fonte_id',evidencia->'fonte_id',
+    'marca',p_args->'p_marca','modelo',p_args->'p_modelo','versao',p_args->'p_versao','motor',p_args->'p_motorizacao',
+    'tipo_ano',p_args->'p_tipo_ano','ano_inicial',p_args->'p_ano_inicial','ano_final',p_args->'p_ano_final',
+    'em_producao',p_args->'p_em_producao','regime',p_args->'p_regime','mercado',p_args->'p_mercado',
+    'codigo_oem',evidencia->'codigo','base',p_args->'p_base','fonte_data',p_args->'p_fonte_data'),
+   jsonb_build_object('aplicacao_id',aplicacao_id,'status','a_confirmar','confronto_fisico',evidencia->'confronto_fisico',
+    'confianca_maxima',evidencia->'confianca_maxima','fonte_conteudo_verificado',false,'aprovacao_automatica',false),null);
  when 'imagem_propor' then
   if coalesce(p_args->>'p_url','') not like 'https://%' or coalesce(p_args->>'p_pagina','') not like 'https://%'
     or p_args->>'p_url'=p_args->>'p_pagina' or nullif(btrim(p_args->>'p_origem'),'') is null then
@@ -233,7 +269,7 @@ begin
  perform set_config('conecta.mcp_proposta','',true);
  perform set_config('conecta.mcp_gravacoes','0',true);
  if n=0 then raise exception 'Nenhuma proposta atribuída' using errcode='PZ001'; end if;
- return jsonb_build_object('ok',true,'gravadas',n,'midia_id',midia);
+ return jsonb_build_object('ok',true,'gravadas',n,'midia_id',midia)||case when aplicacao_id is null then '{}'::jsonb else jsonb_build_object('aplicacao_id',aplicacao_id) end;
  exception when sqlstate 'PZ001' then
   perform set_config('conecta.mcp_proposta','',true); perform set_config('conecta.mcp_gravacoes','0',true);
   return jsonb_build_object('erro','Nenhuma proposta nova atribuída; operação revertida.');
