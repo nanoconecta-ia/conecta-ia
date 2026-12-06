@@ -21,7 +21,7 @@ create table private.meta_fonte_visual_ativo(
  registrado_por uuid not null,
  registrado_em timestamptz not null default clock_timestamp(),
  primary key(loja_id,id),
- check(not licenca_web or (bytes_validados and web_sha256 is not null and formato_web='woff2' and bytes_web is not null))
+ check((not licenca_web or (bytes_validados and web_sha256 is not null and formato_web='woff2' and bytes_web is not null)) is true)
 );
 create table private.meta_fonte_visual_manifesto(
  loja_id uuid not null,
@@ -71,7 +71,7 @@ create function private.meta_fontes_visuais_publicadas(p_loja uuid) returns json
 language sql stable security invoker set search_path='' as $$
  with conjunto as (
  select m.ativo_id,m.papel,m.peso,m.estilo,a.web_sha256,
- (a.bytes_validados and a.licenca_web and a.web_sha256 is not null and r.ativo_id is null) as elegivel
+ ((a.bytes_validados and a.licenca_web and a.web_sha256 is not null and a.formato_web='woff2' and a.bytes_web between 1 and 5242880 and r.ativo_id is null) is true) as elegivel
  from public.loja_layout_publicado p
  join public.lojas l on l.id=p.loja_id and l.ativa
  join public.loja_layout_versoes v on v.loja_id=p.loja_id and v.id=p.versao_id and v.aprovado_em is not null and v.aprovado_por is not null
