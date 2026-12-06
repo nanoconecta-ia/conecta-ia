@@ -152,3 +152,39 @@ begin
  if p_tarefa is not null and n=0 then return jsonb_build_object('erro','Nenhuma proposta nova persistida.'); end if;
  return jsonb_build_object('ok',true,'gravadas',n,'midia_id',midia);
 end $$;
+
+-- Conclusão conta apenas rascunhos atuais da mesma tentativa, nunca aprovação.
+create or replace function public.mcp_concluir_reserva(p_loja uuid,p_dono text,p_tarefa uuid,p_tentativa int,p_resultado text)
+returns jsonb language plpgsql security invoker set search_path='' set lock_timeout='3s' as $$
+declare produto uuid; sku_atual text; reserva jsonb; n int:=0; cont int; tab text; estado public.status_tarefa;
+begin
+ if p_tentativa is null or p_resultado is null or p_resultado not in ('propostas','bloqueado') then
+  return jsonb_build_object('erro','Conclusão inválida.');
+ end if;
+ select t.produto_id,p.sku into produto,sku_atual from public.enriquecimento_tarefas t
+ join public.produtos p on p.id=t.produto_id and p.loja_id=t.loja_id
+ where t.id=p_tarefa and t.loja_id=p_loja;
+ reserva:=public.mcp_reservar_tarefa_individual(p_loja,p_dono,p_tarefa,produto,sku_atual,p_tentativa,p_resultado='bloqueado');
+ if reserva->>'ok' is distinct from 'true' then return reserva; end if;
+ if p_resultado='propostas' then
+  foreach tab in array array['produto_enriquecimento','produto_codigos','produto_aplicacoes'] loop
+   -- Trava as evidências atuais, impedindo substituição concorrente antes da conclusão.
+   execute format('select count(*) from (select id from public.%I where loja_id=$1 and produto_id=$2 and mcp_tarefa_id=$3 and mcp_tentativa=$4 and mcp_agente=$5 and status=''a_confirmar'' and nullif(btrim(fonte),'''') is not null for share) e',tab)
+    into cont using p_loja,produto,p_tarefa,p_tentativa,p_dono;
+   n:=n+cont;
+  end loop;
+  select count(*) into cont from (select id from public.produto_imagens where loja_id=p_loja and produto_id=produto and mcp_tarefa_id=p_tarefa and mcp_tentativa=p_tentativa and mcp_agente=p_dono and aprovada=false and removida_em is null and nullif(btrim(origem),'') is not null and nullif(btrim(url_original),'') is not null for share) i;
+  n:=n+cont;
+  select count(*) into cont from (select produto_id from public.produto_bula where loja_id=p_loja and produto_id=produto and mcp_tarefa_id=p_tarefa and mcp_tentativa=p_tentativa and mcp_agente=p_dono and status='rascunho' and nullif(btrim(fonte),'') is not null for share) b;
+  n:=n+cont;
+  select count(*) into cont from (select id from public.conecta_midia_pendentes where loja_id=p_loja and produto_id=produto and mcp_tarefa_id=p_tarefa and mcp_tentativa=p_tentativa and mcp_agente=p_dono and status='a_confirmar' and nullif(btrim(origem),'') is not null for share) m;
+  n:=n+cont;
+  if n=0 then return jsonb_build_object('erro','Nenhuma proposta vinculada à tentativa.'); end if;
+ end if;
+ estado:=case when p_resultado='propostas' then 'concluida'::public.status_tarefa else 'falhou'::public.status_tarefa end;
+ update public.enriquecimento_tarefas set status=estado,concluido_em=clock_timestamp(),lease_ate=null,lease_por=null
+ where id=p_tarefa and loja_id=p_loja and mcp_agente_autorizado=p_dono and lease_por=p_dono
+  and status='reivindicada' and tentativas=p_tentativa and lease_ate>clock_timestamp();
+ if not found then return jsonb_build_object('erro','Reserva mudou ou venceu.'); end if;
+ return jsonb_build_object('ok',true,'tarefa_id',p_tarefa,'status',estado,'propostas_registradas',n,'cadastro_homologado',false);
+end $$;
