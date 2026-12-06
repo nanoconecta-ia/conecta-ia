@@ -1775,6 +1775,26 @@ async function idDoSku(admin, lojaId, sku) {
     const { data } = await admin.from("produtos").select("id").eq("loja_id", lojaId).eq("sku", sku).maybeSingle();
     return data?.id ?? null;
 }
+async function verificarAmbiguidade(admin, lojaId, produtoId) {
+    try {
+        const { data: produto } = await admin.from("produtos").select("bling_id").eq("id", produtoId).eq("loja_id", lojaId).maybeSingle();
+        if (!produto?.bling_id) return {
+            ambiguo: false
+        };
+        const { data: ativos } = await admin.from("produtos").select("id").eq("loja_id", lojaId).eq("bling_id", produto.bling_id).eq("situacao", "A");
+        if (Array.isArray(ativos) && ativos.length > 1) return {
+            ambiguo: true,
+            motivo: `${ativos.length} produtos ativos com bling_id=${produto.bling_id}`
+        };
+        return {
+            ambiguo: false
+        };
+    } catch  {
+        return {
+            ambiguo: false
+        };
+    }
+}
 async function proporEnriquecimento(admin, lojaId, e) {
     const sku = txt(e.sku, 80), campo = txt(e.campo, 40), fonte = txt(e.fonte, 400);
     if (!sku) return {
@@ -1917,6 +1937,16 @@ async function proporAplicacao(admin, lojaId, e) {
     };
     if (automacao?.pausado === true) return {
         erro: "Produto com automação pausada: somente consulta, sem proposta."
+    };
+    const ambiguidade = await verificarAmbiguidade(admin, lojaId, produtoId);
+    if (ambiguidade.ambiguo) return {
+        erro: `Seleção ambígua: ${ambiguidade.motivo}. Resolva a duplicidade antes de propor aplicação.`,
+        bloqueios: [
+            {
+                codigo: "duplicata_ativa_bling_id",
+                mensagem: ambiguidade.motivo
+            }
+        ]
     };
     const codigos = await listar(admin.from("produto_codigos").select("tipo, valor").eq("produto_id", produtoId).eq("status", "aprovado"));
     const valores = (t)=>codigos.filter((c)=>c?.tipo === t && typeof c.valor === "string").map((c)=>c.valor);
@@ -2084,7 +2114,7 @@ async function proporImagem(admin, lojaId, e, verificar) {
     };
 }
 
-return { CAMPOS_ENRIQUECIMENTO: CAMPOS_ENRIQUECIMENTO, CAMPO_ESPEC: CAMPO_ESPEC, campoEnriquecimentoValido: campoEnriquecimentoValido, problemaNoValor: problemaNoValor, TIPOS_CODIGO: TIPOS_CODIGO, proporEnriquecimento: proporEnriquecimento, proporCodigo: proporCodigo, TIPOS_FONTE: TIPOS_FONTE, BASES: BASES, TIPOS_ANO: TIPOS_ANO, REGIMES: REGIMES, proporAplicacao: proporAplicacao, proporImagem: proporImagem };
+return { CAMPOS_ENRIQUECIMENTO: CAMPOS_ENRIQUECIMENTO, CAMPO_ESPEC: CAMPO_ESPEC, campoEnriquecimentoValido: campoEnriquecimentoValido, problemaNoValor: problemaNoValor, TIPOS_CODIGO: TIPOS_CODIGO, verificarAmbiguidade: verificarAmbiguidade, proporEnriquecimento: proporEnriquecimento, proporCodigo: proporCodigo, TIPOS_FONTE: TIPOS_FONTE, BASES: BASES, TIPOS_ANO: TIPOS_ANO, REGIMES: REGIMES, proporAplicacao: proporAplicacao, proporImagem: proporImagem };
 })();
 
 // ---------- supabase/functions/_shared/ia/google.ts ----------
