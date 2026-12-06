@@ -1,5 +1,7 @@
 name: OAuth do agente - cliente MCP e segurança
 on:
+  push:
+    branches: [gpt/meta-concessao-testes-reconciliacao-20261206]
   pull_request:
     paths: ['supabase/**', 'painel/**', 'scripts/tests/oauth-*.mjs', '.github/workflows/oauth-agente.yml']
 permissions:
@@ -27,3 +29,7 @@ jobs:
         env:
           MCP_SDK_DIR: ${{ runner.temp }}/mcp/node_modules/@modelcontextprotocol/sdk
         run: node scripts/tests/oauth-mcp-sdk.mjs
+      - name: SDK MCP nativo com recurso e renovacao preservando identidade
+        env:
+          MCP_SDK_DIR: ${{ runner.temp }}/mcp/node_modules/@modelcontextprotocol/sdk
+        run: node scripts/tests/oauth-mcp-nativo-sdk.mjs
