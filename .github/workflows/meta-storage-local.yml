@@ -3,7 +3,7 @@ on:
   push:
     branches: [gpt/meta-concessao-testes-reconciliacao-20261206]
   pull_request:
-    paths: ['scripts/tests/meta-storage-local.mjs', 'scripts/tests/meta-stack-diagnostico.py', 'scripts/tests/meta-privacidade-rest-local.mjs', 'scripts/tests/meta-privacidade-gate.sql', 'supabase/functions/**', 'supabase/migrations/**', '.github/workflows/meta-storage-local.yml']
+    paths: ['scripts/tests/meta-storage-local.mjs', 'scripts/tests/meta-fontes-storage-local.mjs', 'scripts/tests/meta-stack-diagnostico.py', 'scripts/tests/meta-privacidade-rest-local.mjs', 'scripts/tests/meta-privacidade-gate.sql', 'supabase/functions/**', 'supabase/migrations/**', '.github/workflows/meta-storage-local.yml']
 permissions:
   contents: read
 concurrency:
@@ -95,6 +95,12 @@ jobs:
           META_STORAGE_STATUS_FILE: ${{ runner.temp }}/meta-storage-status.json
           SUPABASE_ACCESS_TOKEN: ''
         run: node --experimental-strip-types scripts/tests/meta-storage-local.mjs
+      - name: Provar isolamento de fontes tipograficas em buckets privados locais
+        env:
+          META_STORAGE_LOCAL: '1'
+          META_STORAGE_STATUS_FILE: ${{ runner.temp }}/meta-storage-status.json
+          SUPABASE_ACCESS_TOKEN: ''
+        run: node --experimental-strip-types scripts/tests/meta-fontes-storage-local.mjs
       - name: Portao P0 de privacidade (somente leitura, sem modificar ACL)
         if: always()
         shell: bash
