@@ -6,6 +6,7 @@ import type { AdminRpc } from "../ia/escrita.ts";
 type Finalidade = "foto_produto" | "banner";
 type ArquivoMcp = { download_url: string; file_id: string; mime_type?: string; file_name?: string };
 type Armazenamento = {
+  getBucket(id:string):PromiseLike<{data:{id:string;public:boolean}|null;error:unknown}>;
   from(bucket: string): {
     upload(path: string, body: Uint8Array, options: { contentType: string; upsert: boolean }): Promise<{ error: { message: string } | null }>;
     remove(paths: string[]): Promise<unknown>;
@@ -41,6 +42,11 @@ export async function anexarMidiaMcp(c: Contexto, e: Record<string, unknown>, fi
   const produtoId=identidade.id;
   if (!c.admin.storage) return { erro: "Armazenamento privado não configurado; nada foi anexado." };
 
+  // Não presumir que configuração histórica garante bucket privado.
+  const privado=async()=>{
+    try{const r=await c.admin.storage!.getBucket("agente-anexos");return !r.error&&r.data?.id==="agente-anexos"&&r.data.public===false;}catch{return false;}
+  };
+  if(!await privado())return {erro:"Privacidade do armazenamento não confirmada; nenhum arquivo baixado."};
   const titulo = texto(e.titulo, 120), origem = texto(e.origem, 200) || "anexo_chatgpt";
   const direitos = e.direitos === "autor_proprio" || e.direitos === "licenca_informada" ? e.direitos : "a_confirmar";
   let aplicacaoId: string | null = null, paginaSlug: string | null = null;
@@ -67,6 +73,7 @@ export async function anexarMidiaMcp(c: Contexto, e: Record<string, unknown>, fi
   // Revogação ou pausa durante download: revalidar antes de armazenar.
   const atual=await c.admin.resolverProdutoReservado(c.lojaId,sku);
   if(atual.id!==produtoId)return {erro:"Reserva mudou durante a conferência. Nenhum arquivo armazenado."};
+  if(!await privado())return {erro:"Privacidade do armazenamento mudou; nenhum arquivo armazenado."};
   const correlacao=crypto.randomUUID();
   const path = `mcp-midias/${c.lojaId}/${correlacao}.${EXT[info.mime]}`;
   const storage = c.admin.storage.from("agente-anexos");
